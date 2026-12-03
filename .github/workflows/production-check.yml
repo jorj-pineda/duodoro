@@ -22,24 +22,38 @@ jobs:
       - name: Check the site, then the realtime server it connects to
         run: |
           set -euo pipefail
+
+          # probe URL SECONDS: succeed only on HTTP 200 within the total budget.
+          # Redirects are not followed, so one never counts as ready.
+          probe() {
+            local url=$1 deadline=$((SECONDS + $2)) left status
+            while left=$((deadline - SECONDS)); [ "$left" -gt 0 ]; do
+              status=$(curl -s -o /dev/null -D "$headers" -w '%{http_code}' --max-time "$left" "$url" || true)
+              echo "$url returned $status"
+              if [ "$status" = 200 ]; then return 0; fi
+              sleep 10
+            done
+            return 1
+          }
+          headers=$(mktemp)
+
           site=https://duodoro.live
-          if ! headers=$(curl -fsS -o /dev/null -D - --max-time 30 --retry 3 --retry-all-errors --retry-delay 10 "$site"); then
+          if ! probe "$site" 60; then
             echo "::error::$site is not responding."
             exit 1
           fi
           # The deployed CSP names the realtime server this build really uses.
-          server=$(printf '%s' "$headers" | grep -i '^content-security-policy:' | grep -oE 'https://[a-z0-9.-]+\.onrender\.com' | head -n 1 || true)
+          server=$(grep -i '^content-security-policy:' "$headers" | grep -oE 'https://[a-z0-9.-]+\.onrender\.com' | head -n 1 || true)
           if [ -z "$server" ]; then
             echo "::error::$site does not name a realtime server in its content security policy."
             exit 1
           fi
-          # Render's free service sleeps; the first request can take about a minute.
-          if ! curl -fsS -o /dev/null --max-time 120 --retry 3 --retry-all-errors --retry-delay 20 "$server/health"; then
+          # Render's free service sleeps; waking it can take a minute or more.
+          if ! probe "$server/health" 240; then
             echo "::error::The realtime server is not responding. Check the Render service."
             exit 1
           fi
-          if ! curl -sS --fail-with-body --max-time 30 --retry 4 --retry-all-errors --retry-delay 20 "$server/ready"; then
-            echo
+          if ! probe "$server/ready" 90; then
             echo "::error::The realtime server cannot reach its database. Check whether the Supabase project is paused."
             exit 1
           fi
