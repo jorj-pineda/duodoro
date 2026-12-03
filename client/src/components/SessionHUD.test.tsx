@@ -121,6 +121,10 @@ it("keeps setup slots distinct across repeated renders even with equal account k
     expect(screen.getAllByRole("checkbox", { name: "Quiet setting" })).toHaveLength(1);
   }
 });
+it.each(['waiting', 'focus', 'celebration', 'break', 'returning', 'ready'] as const)('keeps the mini timer control available during %s', phase => {
+  renderReady(vi.fn(), { phase, sessionStarted: phase !== 'waiting' && phase !== 'ready', quietFocus: true, miniTimer: <button>Open mini timer</button> });
+  expect(screen.getByRole('button', { name: 'Open mini timer' })).toBeVisible();
+});
 it('shows the private check-in only during a break, with timer controls intact', () => {
   const checkIn = <span>Private energy prompt</span>;
   const { rerender } = render(<ReadyHUD phase="break" sessionStarted breakCheckIn={checkIn} />);
