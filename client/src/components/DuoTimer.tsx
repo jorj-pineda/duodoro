@@ -711,8 +711,8 @@ function DuoTimerContent() {
           quietFocusSetting={profile && <div className="w-full flex flex-col items-center">
             <QuietFocusSetting key={`quiet-focus:${profile.id}`} userId={profile.id} />
             <KeepAwakeSetting key={`keep-awake:${profile.id}`} userId={profile.id} failed={wakeLock.failed} />
-            <MiniTimerToggle opened={!!miniTimer.window} failed={miniTimer.failed} onOpen={() => void miniTimer.open()} onClose={miniTimer.close} />
           </div>}
+          miniTimer={<MiniTimerToggle opened={!!miniTimer.window} failed={miniTimer.failed} onOpen={() => void miniTimer.open()} onClose={miniTimer.close} />}
           preferenceStatus={profile && <PreferenceSyncStatus key={`sync:${profile.id}`} userId={profile.id} />}
           companionNames={<>
             {game.myPet && game.myPetName && <CompanionNameEditor key={`${profile?.id}:${game.myPet}`} pet={game.myPet} name={game.myPetName}

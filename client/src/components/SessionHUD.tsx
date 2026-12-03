@@ -49,6 +49,8 @@ function DurationSlider({
 interface SessionHUDProps {
   quietFocus?: boolean;
   quietFocusSetting?: ReactNode;
+  /** Available in every phase, so it can be opened or closed during a break. */
+  miniTimer?: ReactNode;
   preferenceStatus?: ReactNode;
   setupGuidance?: ReactNode;
   timerPresets?: ReactNode;
@@ -105,6 +107,7 @@ const phaseLabel: Record<GamePhase, (playerCount: number) => string> = {
 export default function SessionHUD({
   quietFocus = false,
   quietFocusSetting,
+  miniTimer,
   preferenceStatus,
   setupGuidance,
   timerPresets,
@@ -306,6 +309,7 @@ export default function SessionHUD({
             {quietFocusSetting}
           </div>
         )}
+        {miniTimer}
 
         {/* Start / stop */}
         {preferenceStatus && <div className="w-full max-w-xs">{preferenceStatus}</div>}
