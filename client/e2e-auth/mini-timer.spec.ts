@@ -47,6 +47,7 @@ test('mini timer mirrors the room timer and closes with the room', async ({ duo 
   const close = a.page.getByRole('button', { name: 'Close mini timer' });
   await Promise.all([mini.waitForEvent('close'), close.click()]);
   const [second] = await Promise.all([a.page.waitForEvent('popup'), open.click()]);
+  await expect(second.getByText('Break', { exact: true })).toBeVisible();
   await expect(second.getByRole('timer')).toHaveText(/^\d\d:\d\d$/);
 
   // Closing it from its own window returns the page control to Open.
