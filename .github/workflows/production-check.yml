@@ -1,0 +1,45 @@
+name: Production check
+
+# The site is static enough to answer 200 while its database is paused, so ask
+# the realtime server whether it can reach the database. A failed run notifies
+# through GitHub's normal workflow emails.
+on:
+  schedule:
+    - cron: "17 13 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: production-check
+
+jobs:
+  ready:
+    name: Site and database readiness
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the site, then the realtime server it connects to
+        run: |
+          set -euo pipefail
+          site=https://duodoro.live
+          if ! headers=$(curl -fsS -o /dev/null -D - --max-time 30 --retry 3 --retry-all-errors --retry-delay 10 "$site"); then
+            echo "::error::$site is not responding."
+            exit 1
+          fi
+          # The deployed CSP names the realtime server this build really uses.
+          server=$(printf '%s' "$headers" | grep -i '^content-security-policy:' | grep -oE 'https://[a-z0-9.-]+\.onrender\.com' | head -n 1 || true)
+          if [ -z "$server" ]; then
+            echo "::error::$site does not name a realtime server in its content security policy."
+            exit 1
+          fi
+          # Render's free service sleeps; the first request can take about a minute.
+          if ! curl -fsS -o /dev/null --max-time 120 --retry 3 --retry-all-errors --retry-delay 20 "$server/health"; then
+            echo "::error::The realtime server is not responding. Check the Render service."
+            exit 1
+          fi
+          if ! curl -sS --fail-with-body --max-time 30 --retry 4 --retry-all-errors --retry-delay 20 "$server/ready"; then
+            echo
+            echo "::error::The realtime server cannot reach its database. Check whether the Supabase project is paused."
+            exit 1
+          fi

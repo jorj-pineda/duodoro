@@ -34,6 +34,8 @@ values for outcomes and reasons.
 Render's health check should continue using `/health` so a transient database
 incident does not create a restart loop. Deployment verification and an uptime
 monitor should check `/ready` as well.
+`.github/workflows/production-check.yml` does this once a day and fails when the
+database is unreachable, for example because the free Supabase project paused.
 
 ## Signals
 
