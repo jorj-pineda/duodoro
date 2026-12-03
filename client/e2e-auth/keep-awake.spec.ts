@@ -68,8 +68,8 @@ test('keep screen awake holds a lock only during focus and restores it on tab re
   await expect.poll(held).toBe(0);
 
   // The choice survives a reload and applies to the next focus round. Stop
-  // first: the setting is hidden during break, and a short Flow break can end
-  // around the reload, so reloading mid-break made the check timing-dependent.
+  // first: the setting is hidden during break, so it can't be checked reliably
+  // after a mid-break reload.
   await a.page.getByRole('button', { name: 'Stop timer', exact: true }).click();
   const startSolo = a.page.getByRole('button', { name: 'Start solo', exact: true });
   await expect(startSolo).toBeVisible();
