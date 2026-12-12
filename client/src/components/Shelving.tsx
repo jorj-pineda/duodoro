@@ -99,12 +99,12 @@ export default function Shelving({
       style={{ bottom, zIndex, shapeRendering: "crispEdges", display: "block" }}
       aria-hidden="true"
     >
-      <rect x={0} y={0} width={columns} height={rows} fill={shaded.back} />
       {bays.map((bx, bi) => {
         if (hidden(bx)) return null;
         const inner = bayWidth - 2;
         return (
           <g key={bi}>
+            <rect x={bx} y={0} width={bayWidth} height={rows} fill={shaded.back} />
             {/* Carcass: an upright each side of the bay. */}
             <rect x={bx} y={0} width={1} height={rows} fill={shaded.carcass} />
             <rect

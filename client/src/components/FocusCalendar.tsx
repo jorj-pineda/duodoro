@@ -162,7 +162,7 @@ export default function FocusCalendar({ userId, onDraftStateChange, onPrepareInt
       </div>
       <div role="group" aria-label="Focus type" className="flex gap-2">
         {(["all", "solo", "duo"] as const).map(value => <button key={value} aria-pressed={filter === value}
-          onClick={() => { if (value !== filter && approveNavigation()) { setFilter(value); setShown(PAGE); } }} className={`min-h-11 flex-1 text-xs border border-line capitalize ${filter === value ? "bg-accent text-white" : "bg-raise"}`}>{value.charAt(0).toUpperCase() + value.slice(1)}</button>)}
+          onClick={() => { if (value !== filter && approveNavigation()) { setFilter(value); setShown(PAGE); } }} className={`min-h-11 flex-1 rounded-lg text-sm font-medium capitalize ${filter === value ? "bg-ink text-bg" : "bg-raise"}`}>{value.charAt(0).toUpperCase() + value.slice(1)}</button>)}
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={tagFilterId} className="text-xs text-ink">Filter by private tag</label>

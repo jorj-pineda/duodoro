@@ -271,7 +271,7 @@ export default function GameWorld({
         className="absolute inset-0 overflow-hidden"
         style={{ background: world.skyGradient }}
       >
-        <WorldDecor worldId={worldId} sceneWidth={sceneWidth} />
+        <WorldDecor worldId={worldId} sceneWidth={sceneWidth} sceneHeight={sceneHeight} />
       </div>
 
       {/* Ground */}
@@ -288,6 +288,14 @@ export default function GameWorld({
           style={{ backgroundColor: world.groundPatternColor }}
         />
         {/* Ground dots / texture */}
+        {worldId === "beach" && (
+          <div className="absolute inset-0 opacity-40" style={{
+            backgroundImage: `linear-gradient(90deg, ${world.groundPatternColor} 3%, transparent 3%), linear-gradient(90deg, transparent 70%, ${world.groundPatternColor} 70% 77%, transparent 77%)`,
+            backgroundSize: "96px 3px, 156px 3px",
+            backgroundPosition: "0 60%, 0 76%",
+            backgroundRepeat: "repeat-x",
+          }} />
+        )}
         {worldId === "forest" && (
           <div
             className="absolute inset-0 opacity-20"
@@ -348,7 +356,6 @@ export default function GameWorld({
       <div className="absolute bottom-[17%] left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none">
         <motion.div
           animate={{
-            scale: phase === "celebration" ? [1, 1.4, 1] : 1,
             opacity: phase === "focus" ? 0.4 : 0.9,
           }}
           transition={{
@@ -479,16 +486,16 @@ export default function GameWorld({
       {/* Waiting state — partner slot empty */}
       {!partner && (phase === "waiting" || phase === "ready") && (
         <div
-          className="absolute right-4 flex flex-col items-center opacity-40"
+          className="absolute right-4 z-10 flex flex-col items-center"
           style={{ bottom: GROUND }}
         >
           <div
-            className="border-2 border-white/50 flex items-center justify-center font-display text-white text-xl leading-none"
+            className="rounded-md border-2 border-dashed border-white/80 bg-black/30 flex items-center justify-center font-display text-white text-xl leading-none"
             style={{ width: CHAR_W * artPx, height: CHAR_H * artPx }}
           >
             ?
           </div>
-          <div className="text-[10px] text-center mt-1 font-bold text-white font-display">
+          <div className="absolute top-full mt-1 rounded bg-black/60 px-1.5 text-[10px] font-mono text-white">
             WAITING
           </div>
         </div>

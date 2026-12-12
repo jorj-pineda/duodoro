@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
+import ScenePixel from "./SceneScale";
 import { WorldDecor } from "./WorldDecorations";
 import { WORLDS } from "@/lib/avatarData";
 import { ART_PX } from "@/lib/scene";
@@ -78,5 +79,28 @@ describe("terrain covers the scene", () => {
         SCENE_WIDTH,
       );
     }
+  });
+});
+
+describe("responsive backdrops", () => {
+  it.each(worldIds.filter(id => id !== "beach"))("%s covers the sky on a whole pixel grid", worldId => {
+    const view = (height: number) => (
+      <ScenePixel value={2}>
+        <WorldDecor worldId={worldId} sceneWidth={351} sceneHeight={height} />
+      </ScenePixel>
+    );
+    const { container, rerender } = render(view(241));
+    const sky = () => container.querySelector(`svg[data-backdrop="${worldId}"]`)!;
+    expect(sky().getAttribute("width")).toBe("352");
+    expect(sky().getAttribute("height")).toBe("196");
+    expect(new Set(densities(container))).toEqual(new Set([2]));
+    const paths = sky().innerHTML;
+    expect(paths).toContain("<path");
+    expect(paths).not.toMatch(/NaN|Infinity/);
+    rerender(view(844));
+    expect(sky().getAttribute("height")).toBe("684");
+    expect(sky().innerHTML).not.toBe(paths);
+    rerender(view(241));
+    expect(sky().innerHTML).toBe(paths);
   });
 });

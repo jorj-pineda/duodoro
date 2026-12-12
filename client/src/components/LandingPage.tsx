@@ -1,7 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import { animate, motion, useMotionValue, useTransform } from "framer-motion";
+import { useMotionPreference } from "@/hooks/useMotionPreference";
+import { useSceneBox } from "@/hooks/useCharacterPosition";
+import { CHAR_W } from "@/lib/characterMaps";
+import ScenePixel from "./SceneScale";
+import ContactShadow from "./ContactShadow";
 import PixelCharacter from "./PixelCharacter";
 import PixelSprite from "./PixelSprite";
 import ThemeToggle from "./ThemeToggle";
@@ -9,7 +14,7 @@ import { WorldDecor } from "./WorldDecorations";
 import { signInWithProvider } from "@/lib/supabase";
 import { DEFAULT_AVATAR, WORLDS } from "@/lib/avatarData";
 import { HEART, HEART_PALETTE } from "@/lib/uiSprites";
-import { ART_PX, GROUND } from "@/lib/scene";
+import { ART_PX, ART_PX_COMPACT, GROUND } from "@/lib/scene";
 
 // Two sample characters walking toward each other on the landing page
 const LEFT_CHAR = { ...DEFAULT_AVATAR, outfitColor: "#3B5BDB" };
@@ -19,13 +24,6 @@ const RIGHT_CHAR = {
   outfitColor: "#C9428B",
   skinColor: "#F3C08C",
 };
-
-const FEATURES = [
-  "Synchronized focus timer",
-  "Friends & invites",
-  "Shared session goals",
-  "Stats & streaks",
-];
 
 function DiscordIcon() {
   return (
@@ -58,99 +56,98 @@ function GoogleIcon() {
   );
 }
 
-const HERO_WORLD_MS = 6000;
-
-/** A window into the app: cycles through the real worlds while two
- *  characters walk toward each other.
- *
- *  Deliberately *not* wrapped in a `ScenePixel`. The responsive art pixel is
- *  chosen from a box that is the viewport (GameWorld is a full-bleed
- *  background); this is a 224px-tall card in a page, so those thresholds would
- *  read it as a phone on every screen and shrink the hero on desktop. Outside
- *  a provider the sprites take the desktop pixel, which is what this card has
- *  always drawn at. */
-function HeroScene() {
-  const [worldIndex, setWorldIndex] = useState(0);
-  const world = WORLDS[worldIndex];
+function Walkers({ width, pixel, reduced }: { width: number; pixel: number; reduced: boolean }) {
+  const [arrived, setArrived] = useState(false);
+  const progress = useMotionValue(0);
+  const distance = Math.max(0, Math.round(width * 0.28) - CHAR_W * pixel);
+  const left = useTransform(progress, (p) => -Math.round(distance * (1 - p)));
+  const right = useTransform(left, (x) => -x);
+  const anim = reduced || arrived ? "idle" : "walk";
 
   useEffect(() => {
-    const id = setInterval(
-      () => setWorldIndex((i) => (i + 1) % WORLDS.length),
-      HERO_WORLD_MS,
-    );
-    return () => clearInterval(id);
-  }, []);
+    if (!width) return;
+    const walk = animate(progress, 1, {
+      duration: reduced ? 0 : 4,
+      ease: "linear",
+      onComplete: () => setArrived(true),
+    });
+    return () => walk.stop();
+  }, [progress, reduced, width]);
 
   return (
-    <div className="relative w-full h-56 sm:h-64 rounded-2xl overflow-hidden border border-line shadow-xl">
-      {/* Crossfading world scene (sky + decor + ground) */}
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.div
-          key={world.id}
-          className="absolute inset-0"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.8 }}
-        >
-          <div
-            className="absolute inset-0 overflow-hidden"
-            style={{ background: world.skyGradient }}
-          >
-            <WorldDecor worldId={world.id} sceneWidth={0} />
-          </div>
-          <div
-            className="absolute bottom-0 left-0 right-0"
-            style={{ height: GROUND, backgroundColor: world.groundColor }}
-          >
-            <div
-              className="absolute top-0 left-0 right-0 h-1.5"
-              style={{ backgroundColor: world.groundPatternColor }}
-            />
-          </div>
-        </motion.div>
-      </AnimatePresence>
-
-      {/* World name tag */}
-      <div className="absolute top-2 right-2 bg-black/40 text-white text-[10px] font-mono px-2 py-0.5 rounded">
-        {world.label}
-      </div>
-
-      {/* Heart at center */}
-      <motion.div
-        className="absolute bottom-[24%] left-1/2 -translate-x-1/2"
-        animate={{ y: [0, -8, 0], scale: [1, 1.15, 1] }}
-        transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
-      >
-        <PixelSprite map={HEART} palette={HEART_PALETTE} scale={3} />
+    <div className="absolute inset-x-0 flex items-center justify-center gap-2" style={{ bottom: GROUND }}>
+      <motion.div className="relative" style={{ x: left }}>
+        <ContactShadow width={12} />
+        <PixelCharacter {...LEFT_CHAR} anim={anim} facing="right" size={pixel} />
       </motion.div>
-
-      {/* Demo characters walking toward each other */}
-      <motion.div
-        className="absolute bottom-[17%]"
-        animate={{ left: ["5%", "38%"] }}
-        transition={{
-          duration: 4,
-          repeat: Infinity,
-          repeatType: "reverse",
-          ease: "linear",
-        }}
-      >
-        <PixelCharacter {...LEFT_CHAR} anim="walk" facing="right" size={ART_PX} />
-      </motion.div>
-      <motion.div
-        className="absolute bottom-[17%]"
-        animate={{ right: ["5%", "38%"] }}
-        transition={{
-          duration: 4,
-          repeat: Infinity,
-          repeatType: "reverse",
-          ease: "linear",
-        }}
-      >
-        <PixelCharacter {...RIGHT_CHAR} anim="walk" facing="left" size={ART_PX} />
+      <PixelSprite map={HEART} palette={HEART_PALETTE} scale={pixel} />
+      <motion.div className="relative" style={{ x: right }}>
+        <ContactShadow width={12} />
+        <PixelCharacter {...RIGHT_CHAR} anim={anim} facing="left" size={pixel} />
       </motion.div>
     </div>
+  );
+}
+
+function HeroScene() {
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const reduced = useMotionPreference();
+  const rotating = !paused && !reduced;
+  useEffect(() => {
+    if (!rotating) return;
+    const timer = setInterval(() => setIndex(i => (i + 1) % WORLDS.length), 6000);
+    return () => clearInterval(timer);
+  }, [rotating]);
+  const world = WORLDS[index];
+  const scene = useRef<HTMLDivElement>(null);
+  const { width, height } = useSceneBox(scene);
+  const pixel = width > 0 && width < 360 ? ART_PX_COMPACT : ART_PX;
+
+  return (
+    <figure className="w-full max-w-[640px] justify-self-center overflow-hidden rounded-xl border-2 border-ink bg-surface shadow-[4px_4px_0_var(--ink)]">
+      <ScenePixel value={pixel}>
+        <div ref={scene} aria-hidden="true" className="relative isolate aspect-[1.8] overflow-hidden border-b-2 border-ink lg:aspect-[1.55]">
+          {/* Keep every scenery layer behind the walking pair, including high-z foreground trees. */}
+          <div className="absolute inset-0 isolate" style={{ background: world.skyGradient }}>
+            <WorldDecor worldId={world.id} sceneWidth={width} sceneHeight={height} />
+            <div className="absolute inset-x-0 bottom-0 border-t-[6px]"
+              style={{ height: GROUND, backgroundColor: world.groundColor, borderColor: world.groundPatternColor }} />
+          </div>
+          <Walkers key={world.id} width={width} pixel={pixel} reduced={reduced} />
+        </div>
+      </ScenePixel>
+      <figcaption className="flex items-center gap-3 px-3 py-1 max-[380px]:gap-0 max-[380px]:px-2 lg:px-5 lg:py-2">
+        <span aria-live={rotating ? "off" : "polite"} aria-atomic="true" className="flex flex-1 items-center gap-3">
+          <span className="font-mono text-xs text-muted max-[450px]:hidden">
+            {String(index + 1).padStart(2, "0")} / {String(WORLDS.length).padStart(2, "0")}
+          </span>
+          <span className="font-display text-xl">{world.label}</span>
+        </span>
+        {!reduced && (
+          <button aria-label={paused ? "Resume world previews" : "Pause world previews"}
+            className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-raise active:bg-line"
+            onClick={() => setPaused(value => !value)}>
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 12 12" fill="currentColor">
+              <path d={paused ? "M3 1v10l8-5z" : "M3 2h2v8H3zM7 2h2v8H7z"} />
+            </svg>
+          </button>
+        )}
+        {[-1, 1].map((step) => (
+          <button key={step} aria-label={step === 1 ? "Next world preview" : "Previous world preview"}
+            className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-raise active:bg-line"
+            onClick={() => {
+              setPaused(true);
+              setIndex((i) => (i + step + WORLDS.length) % WORLDS.length);
+            }}>
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 12 12" fill="currentColor"
+              className={step === 1 ? "rotate-180" : ""}>
+              <path d="M5 1h2v2H5v2h6v2H5v2h2v2H5V9H3V7H1V5h2V3h2z" />
+            </svg>
+          </button>
+        ))}
+      </figcaption>
+    </figure>
   );
 }
 
@@ -170,81 +167,61 @@ export default function LandingPage() {
   };
 
   return (
-    <div className="min-h-dvh bg-bg texture-dots flex flex-col">
-      {/* Top bar */}
-      <header className="flex items-center justify-between px-5 py-4 max-w-2xl w-full mx-auto">
-        <span className="font-display text-xl text-ink tracking-wide">
+    <div className="mx-auto flex min-h-dvh max-w-[1180px] flex-col px-6 text-ink sm:px-10">
+      <header className="flex items-center justify-between py-4 lg:py-7">
+        <span className="flex items-center gap-2 font-display text-2xl font-semibold">
+          <PixelSprite map={HEART} palette={HEART_PALETTE} scale={3} />
           Duodoro
         </span>
-        <ThemeToggle />
+        <ThemeToggle className="min-h-11 min-w-11" />
       </header>
 
-      {/* Hero */}
-      <main className="flex-1 flex flex-col items-center justify-center px-5 pb-12 w-full">
-        <div className="w-full max-w-md flex flex-col items-center gap-7">
-          <div className="text-center">
-            <h1 className="font-display text-5xl sm:text-6xl text-ink leading-none">
-              Focus together
-            </h1>
-            <p className="mt-3 text-muted text-base sm:text-lg">
-              A shared pomodoro timer for long-distance couples and friends.
-              Walk toward each other while you work — meet in the middle on
-              every break.
-            </p>
-          </div>
-
-          <HeroScene />
-
-          {/* Auth buttons */}
-          <div className="flex flex-col gap-3 w-full max-w-xs">
-            <button
-              onClick={() => handleAuth("google")}
-              disabled={loading !== null}
-              className="flex items-center justify-center gap-3 w-full bg-surface hover:bg-raise active:scale-[0.98] text-ink font-semibold py-3.5 px-6 rounded-xl border border-line transition-all shadow-sm disabled:opacity-60"
-            >
-              <GoogleIcon />
-              {loading === "google" ? "Signing in..." : "Continue with Google"}
-            </button>
-
-            <button
-              onClick={() => handleAuth("discord")}
-              disabled={loading !== null}
-              className="flex items-center justify-center gap-3 w-full bg-[#5865F2] hover:bg-[#4752c4] active:scale-[0.98] text-white font-semibold py-3.5 px-6 rounded-xl transition-all shadow-sm disabled:opacity-60"
-            >
-              <DiscordIcon />
-              {loading === "discord" ? "Signing in..." : "Continue with Discord"}
-            </button>
-
-            {error && (
-              <p className="text-danger text-sm text-center">{error}</p>
-            )}
-          </div>
-
-          {/* Feature pills */}
-          <div className="flex flex-wrap justify-center gap-2">
-            {FEATURES.map((f) => (
-              <span
-                key={f}
-                className="bg-surface text-muted text-xs px-3 py-1.5 rounded-full border border-line"
-              >
-                {f}
-              </span>
-            ))}
-          </div>
-
-          <p className="text-faint text-xs max-w-xs text-center leading-relaxed">
-            By continuing, you agree to the{" "}
-            <Link className="text-muted underline hover:text-ink" href="/terms">
-              Terms
-            </Link>{" "}
-            and acknowledge the{" "}
-            <Link className="text-muted underline hover:text-ink" href="/privacy">
-              Privacy Policy
-            </Link>
-            . Marketing email is optional.
+      <main className="my-auto grid items-center gap-6 py-5 lg:grid-cols-[2fr_3fr] lg:gap-x-16 lg:gap-y-8 lg:py-12">
+        <div className="text-center lg:text-left">
+          <h1 className="font-display text-[clamp(2rem,10vw,4.5rem)] font-bold leading-[0.95] tracking-[-0.045em] lg:text-[clamp(4.5rem,7.6vw,6rem)]">
+            Focus <span className="text-accent lg:block">together.</span>
+          </h1>
+          <p className="mx-auto mt-4 max-w-sm text-pretty text-base leading-relaxed text-muted lg:mx-0 lg:mt-6 lg:text-lg">
+            Share a Pomodoro timer with a friend. Your characters walk closer as you work and meet in the middle for a break.
           </p>
         </div>
+
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <HeroScene />
+        </div>
+
+        <div className="mx-auto flex w-full max-w-sm flex-col gap-3 lg:mx-0 lg:max-w-[340px]">
+          <button
+            onClick={() => handleAuth("google")}
+            disabled={loading !== null}
+            className="flex items-center justify-center gap-3 w-full bg-surface hover:bg-raise active:scale-[0.98] text-ink font-semibold py-3.5 px-6 rounded-lg border border-ink transition-colors disabled:opacity-60"
+          >
+            <GoogleIcon />
+            {loading === "google" ? "Signing in..." : "Continue with Google"}
+          </button>
+
+          <button
+            onClick={() => handleAuth("discord")}
+            disabled={loading !== null}
+            className="flex items-center justify-center gap-3 w-full bg-ink hover:opacity-90 active:scale-[0.98] text-bg font-semibold py-3.5 px-6 rounded-lg transition-colors disabled:opacity-60"
+          >
+            <DiscordIcon />
+            {loading === "discord" ? "Signing in..." : "Continue with Discord"}
+          </button>
+
+          {error && (
+            <p role="alert" className="text-danger text-sm text-center">{error}</p>
+          )}
+        </div>
       </main>
+
+      <footer className="py-6 text-center text-xs leading-relaxed text-muted lg:py-8">
+        By continuing, you agree to the{" "}
+        <Link className="underline hover:text-ink" href="/terms">Terms</Link>{" "}
+        and acknowledge the{" "}
+        <Link className="underline hover:text-ink" href="/privacy">Privacy Policy</Link>.
+        {" "}Marketing email is optional.
+      </footer>
     </div>
   );
 }

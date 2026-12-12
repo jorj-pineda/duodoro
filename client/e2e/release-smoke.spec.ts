@@ -119,3 +119,65 @@ for (const [name, viewport] of [
     expect(browserErrors).toEqual([]);
   });
 }
+
+test("landing world previews wrap on a small phone and keep both characters in front", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await openLanding(page);
+  const preview = page.getByRole("figure");
+  const next = preview.getByRole("button", { name: "Next world preview" });
+  await preview.getByRole("button", { name: "Previous world preview" }).click();
+  await expect(preview).toContainText("Grocery");
+  for (const name of ["Forest", "Space", "Beach", "City", "Mountain", "Library", "Café", "Grocery"]) {
+    await next.click();
+    await expect(preview).toContainText(name);
+    await expect(next).toBeInViewport({ ratio: 1 });
+    // A visible SVG can still sit entirely behind the scenery. Hit-test the
+    // centre of each character rather than checking its bounding box alone.
+    const pair = preview.locator("svg.pixel-idle");
+    await expect(pair).toHaveCount(2);
+    for (const character of await pair.all()) {
+      await expect.poll(() => character.evaluate((svg) => {
+        const box = svg.getBoundingClientRect();
+        return svg.contains(document.elementFromPoint(
+          box.left + box.width / 2, box.top + box.height / 2,
+        ));
+      })).toBe(true);
+    }
+  }
+});
+
+test("world previews rotate until the visitor takes control", async ({ page }) => {
+  await page.clock.install();
+  await openLanding(page);
+  const preview = page.getByRole("figure");
+  await expect(preview).toContainText("Forest");
+  await page.clock.fastForward(6100);
+  await expect(preview).toContainText("Space", { timeout: 1500 });
+  await preview.getByRole("button", { name: "Next world preview" }).click();
+  await page.clock.fastForward(6100);
+  await expect(preview).toContainText("Beach");
+  await preview.getByRole("button", { name: "Resume world previews" }).click();
+  await page.clock.fastForward(6100);
+  await expect(preview).toContainText("City");
+  await preview.getByRole("button", { name: "Pause world previews" }).click();
+  await page.clock.fastForward(6100);
+  await expect(preview).toContainText("City");
+});
+
+test("landing rotation follows motion preference changes without reloading", async ({ page }) => {
+  await page.clock.install();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await openLanding(page);
+  const preview = page.getByRole("figure");
+  const pause = preview.getByRole("button", { name: "Pause world previews" });
+  await expect(pause).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(pause).toBeHidden({ timeout: 2000 });
+  await page.clock.fastForward(6100);
+  await expect(preview).toContainText("Forest");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(pause).toBeVisible();
+  await page.clock.fastForward(6100);
+  await expect(preview).toContainText("Space");
+});

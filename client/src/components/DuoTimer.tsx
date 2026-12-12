@@ -470,7 +470,7 @@ function DuoTimerContent() {
   if (appStep === "avatar") {
     const isEditing = !!profile?.avatar_config;
     return (
-      <div className="min-h-dvh bg-bg texture-dots flex items-center justify-center p-6">
+      <div className="min-h-dvh bg-bg flex items-center justify-center p-5">
         <AvatarCreator
           initialConfig={myAvatar}
           initialDisplayName={profile?.display_name ?? ""}
@@ -625,11 +625,11 @@ function DuoTimerContent() {
   // ── Game Screen ─────────────────────────────────────────────────────────
   return (
     <div
-      className="h-dvh bg-bg text-white relative overflow-hidden"
+      className="room-shell h-dvh bg-bg text-white relative overflow-hidden"
       onClick={() => setProfileMenuOpen(false)}
     >
       {/* ── Game World (full-screen background) ── */}
-      <div className="absolute inset-0">
+      <div className="room-world absolute inset-0">
         <GameWorld
           worldId={game.myWorld}
           phase={game.phase}

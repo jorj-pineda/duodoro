@@ -142,3 +142,28 @@ it("shows setup guidance only before a round starts and keeps Start usable", () 
   view.rerender(<ReadyHUD phase="focus" sessionStarted setupGuidance={<span>Setup help</span>} />); expect(screen.queryByText("Setup help")).toBeNull();
   view.rerender(<ReadyHUD setupGuidance={<span>Setup help</span>} />); expect(screen.queryByText("Setup help")).toBeNull();
 });
+
+it("returns to the timer on phase changes without jumping on each tick", () => {
+  const view = render(<ReadyHUD phase="waiting" />);
+  const scroll = view.container.querySelector(".session-hud-scroll")!;
+  scroll.scrollTop = 320;
+  view.rerender(<ReadyHUD phase="focus" sessionStarted timeLeft={900} />);
+  expect(scroll.scrollTop).toBe(0);
+  scroll.scrollTop = 80;
+  view.rerender(<ReadyHUD phase="focus" sessionStarted timeLeft={899} />);
+  expect(scroll.scrollTop).toBe(80);
+  view.rerender(<ReadyHUD phase="break" sessionStarted timeLeft={120} />);
+  expect(scroll.scrollTop).toBe(0);
+});
+
+it("keeps an active intention editor in view when a partner starts focus", () => {
+  const draft = <input aria-label="Intention" defaultValue="Read" />;
+  const view = render(<ReadyHUD phase="waiting" intentionPrompt={draft} />);
+  const field = screen.getByLabelText("Intention");
+  field.focus();
+  const scroll = view.container.querySelector(".session-hud-scroll")!;
+  scroll.scrollTop = 200;
+  view.rerender(<ReadyHUD phase="focus" sessionStarted intentionPrompt={draft} />);
+  expect(document.activeElement).toBe(field);
+  expect(scroll.scrollTop).toBe(200);
+});
