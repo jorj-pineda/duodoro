@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import type { GamePhase } from "./GameWorld";
 import type { PetType } from "@/lib/types";
 import { formatTime } from "@/lib/format";
@@ -25,7 +25,7 @@ function DurationSlider({
 }) {
   return (
     <label className="flex items-center gap-3 w-full">
-      <span className="text-muted text-xs font-medium w-14 text-right shrink-0">
+      <span className="text-muted text-sm font-medium w-12 shrink-0">
         {label}
       </span>
       <input
@@ -35,10 +35,10 @@ function DurationSlider({
         step={step}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="flex-1 h-1.5"
+        className="min-w-0 flex-1 h-1.5"
         style={{ accentColor: "var(--accent)" }}
       />
-      <span aria-hidden="true" className="text-accent text-xs font-mono font-bold w-12 shrink-0">
+      <span aria-hidden="true" className="text-accent text-sm font-mono font-bold w-11 text-right shrink-0">
         {value}
         {unit}
       </span>
@@ -147,6 +147,16 @@ export default function SessionHUD({
   onLeave,
   onWrapUp,
 }: SessionHUDProps) {
+  const scroll = useRef<HTMLDivElement>(null);
+  // Starting from a lower control must not leave the new clock off screen.
+  useLayoutEffect(() => {
+    const panel = scroll.current;
+    if (!panel) return;
+    // A partner can start focus while this player is still writing.
+    const editor = panel.querySelector<HTMLElement>("input:focus, textarea:focus");
+    if (editor) editor.scrollIntoView?.({ block: "nearest" });
+    else panel.scrollTop = 0;
+  }, [phase]);
   const quiet = quietFocus && phase === "focus";
   const showTimer = phase === "focus" || phase === "break";
   const idle = phase === "waiting" || phase === "ready";
@@ -154,12 +164,9 @@ export default function SessionHUD({
   const canStop = sessionStarted && !idle;
 
   return (
-    // The bottom inset goes on the scroll container, not the card, so the last
-    // controls ("Stop timer" / "Leave room") can scroll clear of the home
-    // indicator instead of sitting under it.
-    <div className="session-hud-scroll min-h-0 flex-1 flex items-start justify-center px-6 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] overflow-y-auto">
-      <div className="hud-card bg-surface border-2 border-line border-b-4 px-6 sm:px-8 py-5 flex flex-col items-center gap-3 mb-4">
-        <div role="status" aria-live="polite" className="font-display text-lg tracking-wide text-ink">
+    <div ref={scroll} className="session-hud-scroll min-h-0 flex-1 flex items-start justify-center px-3 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] overflow-y-auto">
+      <div className="hud-card pixel-frame w-full max-w-[400px] bg-surface text-ink px-4 sm:px-7 py-5 flex flex-col items-center gap-4 mb-4">
+        <div role="status" aria-live="polite" className="font-display text-2xl font-semibold text-center text-ink">
           {phaseLabel[phase](playerCount)}
         </div>
 
@@ -175,7 +182,7 @@ export default function SessionHUD({
                 ? formatTime(Math.round(flowElapsed))
                 : formatTime(timeLeft)
             }`}
-            className="hud-timer text-5xl sm:text-6xl font-display font-bold tabular-nums tracking-wide flex flex-col items-center"
+            className="hud-timer text-6xl sm:text-7xl font-display font-bold tabular-nums tracking-wide flex flex-col items-center"
           >
             {phase === "focus" && serverMode === "flow" && (
               <span className="text-xs text-calm mb-1 tracking-widest font-bold uppercase">
@@ -194,21 +201,16 @@ export default function SessionHUD({
           <TimerProgress key={phase} progress={phaseProgress} phase={phase} />
         )}
 
-        {phase === "break" && breakExtension}
-        {phase === "break" && breakCheckIn}
-        {phase === "break" && breakActivities}
-
-        {phase !== "focus" && phase !== "waiting" && recap}
 
         {!sessionStarted && phase === "waiting" && (
           <div className="w-full max-w-xs space-y-4 mt-1">
-            <div className="flex bg-raise p-1 border-2 border-line">
+            <div className="flex bg-raise p-1 rounded-lg">
               <button
                 aria-pressed={timerMode === "pomodoro"}
                 onClick={() => onTimerModeChange("pomodoro")}
-                className={`flex-1 py-2 sm:py-1 text-xs font-bold transition-colors ${
+                className={`flex-1 rounded-md min-h-10 text-sm font-bold transition-colors ${
                   timerMode === "pomodoro"
-                    ? "bg-accent text-white"
+                    ? "bg-ink text-bg"
                     : "text-muted hover:text-ink"
                 }`}
               >
@@ -217,9 +219,9 @@ export default function SessionHUD({
               <button
                 aria-pressed={timerMode === "flow"}
                 onClick={() => onTimerModeChange("flow")}
-                className={`flex-1 py-2 sm:py-1 text-xs font-bold transition-colors ${
+                className={`flex-1 rounded-md min-h-10 text-sm font-bold transition-colors ${
                   timerMode === "flow"
-                    ? "bg-calm text-white"
+                    ? "bg-ink text-bg"
                     : "text-muted hover:text-ink"
                 }`}
               >
@@ -256,10 +258,56 @@ export default function SessionHUD({
           </div>
         )}
 
+        <div className="room-actions flex w-full max-w-xs flex-wrap items-center justify-center gap-2">
+          {canStart && phase === "waiting" && (
+            <Button
+              fullWidth
+              variant={timerMode === "flow" ? "calm" : "accent"}
+              disabled={startBlocked}
+              onClick={onStart}
+            >
+              Start{playerCount < 2 ? " solo" : " session"}
+            </Button>
+          )}
+          {canStart && phase === "ready" && (
+            <Button fullWidth variant="accent" onClick={onGoAgain} disabled={startBlocked}>
+              Go again
+            </Button>
+          )}
+          {playerCount < 2 && idle && (
+            <div className="flex w-full flex-col items-center gap-1.5">
+              <Button
+                fullWidth
+                variant="surface"
+                size="sm"
+                onClick={onShareInvite}
+                disabled={shareInviteBusy}
+              >
+                {shareInviteBusy ? "Creating link…" : "Copy invite link"}
+              </Button>
+              <p className="text-faint text-xs text-center">
+                One use · expires in 15 minutes
+              </p>
+            </div>
+          )}
+          {phase === "focus" && serverMode === "flow" && (
+            <Button variant="calm" className="mt-2" onClick={onFinishFlow}>
+              Take break
+            </Button>
+          )}
+          {canStop && (
+            <button onClick={onStop} className="min-h-11 rounded-lg border border-line px-5 text-sm font-semibold text-ink hover:border-danger hover:text-danger">
+              Stop timer
+            </button>
+          )}
+        </div>
+        {phase === "break" && breakExtension}
+        {phase === "break" && breakCheckIn}
+        {phase === "break" && breakActivities}
+        {phase !== "focus" && phase !== "waiting" && recap}
+        {intentionPrompt}
         {!sessionStarted && phase === "waiting" && setupGuidance}
         {!sessionStarted && phase === "waiting" && timerPresets}
-
-        {intentionPrompt}
 
         {idle && (
           <PetPicker
@@ -311,59 +359,12 @@ export default function SessionHUD({
         )}
         {miniTimer}
 
-        {/* Start / stop */}
         {preferenceStatus && <div className="w-full max-w-xs">{preferenceStatus}</div>}
-        <div className="flex flex-col items-center gap-2">
-          {canStart && phase === "waiting" && (
-            <Button
-              variant={timerMode === "flow" ? "calm" : "accent"}
-              disabled={startBlocked}
-              onClick={onStart}
-            >
-              Start{playerCount < 2 ? " solo" : " session"}
-            </Button>
-          )}
-          {canStart && phase === "ready" && (
-            <Button variant="accent" onClick={onGoAgain} disabled={startBlocked}>
-              Go again
-            </Button>
-          )}
-          {playerCount < 2 && idle && (
-            <div className="flex flex-col items-center gap-1.5">
-              <Button
-                variant="surface"
-                size="sm"
-                onClick={onShareInvite}
-                disabled={shareInviteBusy}
-              >
-                {shareInviteBusy ? "Creating link…" : "Copy invite link"}
-              </Button>
-              <p className="text-faint text-xs text-center">
-                One use · expires in 15 minutes
-              </p>
-            </div>
-          )}
-          {phase === "focus" && serverMode === "flow" && (
-            <Button variant="calm" className="mt-2" onClick={onFinishFlow}>
-              Take break
-            </Button>
-          )}
-          {/* These are the two most consequential controls in the app and were
-              bare 12px text. Padded to a thumb-sized target on touch, back to
-              the tight original from sm up. Matches Button/AvatarCreator's
-              existing `w-11 h-11 sm:w-7 sm:h-7` pattern. */}
-          {canStop && (
-            <button
-              onClick={onStop}
-              className="text-muted hover:text-danger text-xs transition-colors mt-2 px-4 py-2.5 sm:px-0 sm:py-0 rounded-lg"
-            >
-              Stop timer
-            </button>
-          )}
+        <div className="flex w-full max-w-xs flex-wrap items-center justify-center gap-2 border-t border-line pt-3">
           {onWrapUp && <button className="min-h-11 px-3 text-sm text-ink border border-line rounded" onClick={onWrapUp}>Done for today?</button>}
           <button
             onClick={onLeave}
-            className="text-xs text-danger/60 hover:text-danger transition-colors mt-2 px-4 py-2.5 sm:px-0 sm:py-0 rounded-lg"
+            className="min-h-11 text-sm text-danger hover:underline px-3"
           >
             {"←"} Leave room
           </button>

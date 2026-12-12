@@ -1,18 +1,16 @@
 "use client";
+import { sceneryPaths, type BackdropId } from "@/lib/scenery";
 import { useMemo } from "react";
 import PixelSprite, { type PixelMap, type PixelPalette } from "./PixelSprite";
 import { getWorld, HORIZON, type WorldId } from "@/lib/avatarData";
 import { GROUND } from "@/lib/scene";
 import { useArtPx } from "./SceneScale";
-import { columnsFor, ridgeHeights } from "@/lib/terrain";
 import Ridge from "./Ridge";
 import Skyline from "./Skyline";
 import Shelving from "./Shelving";
 import ContactShadow from "./ContactShadow";
 import {
-  AISLE_SIGN_PALETTE,
   BARK,
-  BATTEN_PALETTE,
   BOOKSHELF_PALETTE,
   BOOK_TONES,
   BUILDING_PALETTE,
@@ -30,7 +28,6 @@ import {
   GLOW,
   GRASS,
   INK,
-  LAMP_PALETTE,
   MACHINE_PALETTE,
   MENU_PALETTE,
   MINI_PLANET_PALETTE,
@@ -39,6 +36,7 @@ import {
   PINE_PALETTE,
   PLANET_PALETTE,
   PRODUCT_TONES,
+  SCENERY,
   SAND,
   SEA,
   SNOW,
@@ -267,16 +265,23 @@ const BOOKSHELF: PixelMap = [
   "F663311224455F",
   "FFFFFFFFFFFFFF",
 ];
-const LAMP: PixelMap = [
-  "....C....",
-  "....C....",
-  "....C....",
-  "....C....",
-  "..GGGGG..",
-  ".GGGGGGG.",
-  "..YYYYY..",
-  "...YYY...",
+const HEARTH: PixelMap = [
+  "wwwwwwwwwwwwwwwwwwwwwwwwww",
+  "WWWWWWWWWWWWWWWWWWWWWWWWWW",
+  ".WBBBBBBBBBBBBBBBBBBBBBBW.",
+  ".WBBwwwwwwwwwwwwwwwwwwBBW.",
+  ".WBBwWTTTTTTTTTTTTTTWwBBW.",
+  ".WBBwTTTTTTTTTTTTTTTTwBBW.",
+  ".WBBwTTTTTTTRTTTTTTTTwBBW.",
+  ".WBBwTTTTTTTRRTTTTRTTwBBW.",
+  ".WBBwTTTRTTTORRTTRRTTwBBW.",
+  ".WBBwTTTRRTROORTTORTTwBBW.",
+  ".WBBwTTROOROOYOROORTTwBBW.",
+  ".WBBwTROYYOOYYOOYYORTwBBW.",
+  ".WBBwTTWWWWWWWWWWWWTTwBBW.",
+  "WWWWWWWWWWWWWWWWWWWWWWWWWW",
 ];
+
 export const CUP: PixelMap = [
   ".CCCCC..",
   ".CkkkCH.",
@@ -360,16 +365,6 @@ const CHECKOUT: PixelMap = [
   "DDDDDDDDDDDDDDDDDDDD",
   "DDDDDDDDDDDDDDDDDDDD",
 ];
-/** Hanging aisle sign. */
-const AISLE_SIGN: PixelMap = [
-  "....ss....",
-  "SSSSSSSSSS",
-  "SttSttSttS",
-  "SSSSSSSSSS",
-];
-/** Fluorescent ceiling batten. */
-const BATTEN: PixelMap = ["ffffffffffff", "FFFFFFFFFFFF"];
-
 // A conifer at ART_PX is 60x111px against a 48x72 person — 1.54x human height.
 // The old PINE was 48x56: shorter than the people standing under it, and with
 // 33% bigger pixels. Boughs are tiered rather than one smooth triangle, and
@@ -504,6 +499,7 @@ function keyline(sky: string, depth: Depth): string {
  *  cover it, and sprite positions are rounded to whole pixels against it. */
 interface DecorProps {
   sceneWidth: number;
+  rows?: number;
 }
 
 // ── Shared layer helpers ────────────────────────────────────────────────────
@@ -673,32 +669,6 @@ export function ForestDecor({ sceneWidth }: DecorProps) {
       <DriftingCloud left={64} top={17} delay={9} slow />
       <DriftingCloud left={84} top={26} delay={2} opacity={0.7} />
 
-      {/* Three bands of hill. Each is the same green ramp pushed further
-          toward the sky, so the depth is carried by contrast, not by size. */}
-      <Ridge
-        spec={{ seed: 11, base: 26, amplitude: 15, wavelength: 44 }}
-        sceneWidth={sceneWidth}
-        ramp={FOLIAGE}
-        sky={sky}
-        depth="far"
-      />
-      <Ridge
-        spec={{ seed: 23, base: 16, amplitude: 11, wavelength: 30 }}
-        sceneWidth={sceneWidth}
-        ramp={FOLIAGE}
-        sky={sky}
-        depth="mid"
-        zIndex={1}
-      />
-      <Ridge
-        spec={{ seed: 37, base: 8, amplitude: 6, wavelength: 19, detail: 3 }}
-        sceneWidth={sceneWidth}
-        ramp={GRASS}
-        sky={sky}
-        depth="near"
-        zIndex={2}
-      />
-
       {/* A treeline, not four trees. Mid-depth trunks fill the band behind,
           near ones frame the edges where the characters don't walk. */}
       {[4, 11, 18, 25, 32].map((left) => (
@@ -764,8 +734,6 @@ export function ForestDecor({ sceneWidth }: DecorProps) {
 export function SpaceDecor({ sceneWidth }: DecorProps) {
   const artPx = useArtPx();
   const sky = HORIZON.space;
-  const px = (pct: number) =>
-    sceneWidth > 0 ? `${Math.round((sceneWidth * pct) / 100)}px` : `${pct}%`;
   return (
     <>
       <div
@@ -781,18 +749,6 @@ export function SpaceDecor({ sceneWidth }: DecorProps) {
       />
       <Stars count={54} maxY={78} sceneWidth={sceneWidth} />
 
-      {/* The ringed planet used to sit at right-8% / top-8%, jammed into the
-          corner. It hangs over the scene now, and it is twice the size. */}
-      <div
-        className="absolute"
-        style={{
-          left: px(58),
-          top: "16%",
-          filter: `drop-shadow(0 0 22px ${GLOW.spacePlanet})`,
-        }}
-      >
-        <PixelSprite map={PLANET} palette={PLANET_PALETTE} scale={artPx} />
-      </div>
       <div className="absolute left-[16%] top-[34%] opacity-80">
         <PixelSprite map={MINI_PLANET} palette={MINI_PLANET_PALETTE} scale={artPx} />
       </div>
@@ -833,52 +789,31 @@ export function SpaceDecor({ sceneWidth }: DecorProps) {
 
 // ── Beach — sunset sun, ocean horizon bands, palm + umbrella ────────────────
 
-/**
- * The sea, filling the right of the ground plane.
- *
- * Drawn above the ground band rather than behind it (GameWorld paints the band
- * after the decor), with a stepped shoreline so the waterline is pixel art
- * rather than a CSS diagonal. The partner spawns on this side and walks up out
- * of it, which needs no animation — the scene does the work.
- */
-function Shore({ sceneWidth }: DecorProps) {
+// Keep the walking path dry. The sea recedes behind a low, stepped dune.
+function Shore({ sceneWidth, rows }: DecorProps & { rows: number }) {
   const artPx = useArtPx();
-  const columns = columnsFor(sceneWidth, artPx);
-  const rows = 34;
-  // Waterline x per row, wobbling as it comes toward the viewer.
-  const edge = ridgeHeights({
-    columns: rows,
-    seed: 61,
-    base: Math.round(columns * 0.42),
-    amplitude: 7,
-    wavelength: 9,
-    detail: 2,
-  });
+  const columns = Math.ceil((sceneWidth || 320) / artPx);
   return (
     <svg
-      viewBox={`0 0 ${columns} ${rows}`}
+      viewBox={`0 -10 ${columns} ${rows + 10}`}
       width={columns * artPx}
-      height={rows * artPx}
-      className="absolute left-0 bottom-0 pointer-events-none"
-      style={{ zIndex: 5, shapeRendering: "crispEdges", display: "block" }}
+      height={(rows + 10) * artPx}
+      className="absolute left-0 pointer-events-none"
+      style={{ bottom: GROUND, shapeRendering: "crispEdges" }}
       aria-hidden="true"
     >
-      {Array.from({ length: rows }, (_, y) => {
-        const x = edge[y];
-        return (
-          <g key={y}>
-            <rect x={x} y={y} width={columns - x} height={1} fill={SEA.water} />
-            {/* Foam at the waterline, and a second line of it further out. */}
-            <rect x={x} y={y} width={2} height={1} fill={SEA.foam} />
-            {y % 5 === 2 && (
-              <rect x={x + 6} y={y} width={9} height={1} fill={SEA.ripple} />
-            )}
-            {y % 7 === 4 && (
-              <rect x={x + 18} y={y} width={13} height={1} fill={SEA.ripple} />
-            )}
-          </g>
-        );
-      })}
+      <rect width={columns} height={rows} fill={SEA.water} />
+      <rect width={columns} height={3} fill={SEA.ripple} />
+      {Array.from({ length: Math.ceil(columns / 5) }, (_, i) => (
+        <rect key={i} x={Math.floor(((i * 0.618034) % 1) * columns)} y={2 + (i * 13) % (rows - 4)}
+          width={2 + (i * 7) % 11} height={1}
+          fill={i % 5 === 0 ? SEA.foam : SEA.ripple} />
+      ))}
+      {/* Sailing boat on the far side of the bay. */}
+      <g transform={`translate(${Math.floor(columns * 0.73)} 4)`}>
+        <path fill={SEA.foam} d="M0 0V-13H-1V-11H-2V-9H-3V-7H-4V-5H-5V-3H-6V0ZM2 0V-9H3V-7H4V-5H5V-3H6V0Z" />
+        <path fill={BARK[1]} d="M-8 1H8V2H7V3H6V4H-6V3H-7V2H-8Z" />
+      </g>
     </svg>
   );
 }
@@ -886,6 +821,7 @@ function Shore({ sceneWidth }: DecorProps) {
 export function BeachDecor({ sceneWidth }: DecorProps) {
   const artPx = useArtPx();
   const sky = HORIZON.beach;
+  const seaRows = sceneWidth < 210 * artPx ? 23 : 34;
   const palm = (depth: Depth) => hazedPalette(PALM_PALETTE, sky, depth);
   return (
     <>
@@ -898,17 +834,24 @@ export function BeachDecor({ sceneWidth }: DecorProps) {
       <DriftingCloud left={40} top={10} slow opacity={0.8} />
       <DriftingCloud left={70} top={20} delay={6} slow opacity={0.7} />
 
-      {/* No ocean on the horizon any more — the water is beside you, not
-          behind you. A low dune band gives the sand somewhere to start. */}
+      <DriftingCloud left={22} top={32} delay={3} slow opacity={0.6} />
+      <DriftingCloud left={78} top={41} delay={2} opacity={0.8} />
       <Ridge
-        spec={{ seed: 77, base: 9, amplitude: 5, wavelength: 34, detail: 2 }}
+        spec={{ seed: 24, base: 6, amplitude: 8, wavelength: 52, detail: 2 }}
+        bottom={`calc(${GROUND} + ${seaRows * artPx}px)`}
+        sceneWidth={sceneWidth}
+        ramp={STONE}
+        sky={sky}
+        depth="far"
+      />
+      <Shore sceneWidth={sceneWidth} rows={seaRows} />
+      <Ridge
+        spec={{ seed: 77, base: 5, amplitude: 3, wavelength: 34, detail: 2 }}
         sceneWidth={sceneWidth}
         ramp={SAND}
         sky={sky}
         depth="mid"
       />
-
-      <Shore sceneWidth={sceneWidth} />
 
       {/* Palms on the dry side, where the player starts. */}
       <Grounded left={2} z={6} shadow={14} sceneWidth={sceneWidth}>
@@ -938,7 +881,7 @@ export function BeachDecor({ sceneWidth }: DecorProps) {
 
 // ── City — far skyline, lit pixel towers, moon and sparse stars ─────────────
 
-export function CityDecor({ sceneWidth }: DecorProps) {
+export function CityDecor({ sceneWidth, rows = 160 }: DecorProps) {
   const artPx = useArtPx();
   const sky = HORIZON.city;
   return (
@@ -955,14 +898,12 @@ export function CityDecor({ sceneWidth }: DecorProps) {
         />
       </div>
 
-      {/* Four bands of Manhattan. The near towers are 96–140 art pixels — four
-          to six times the 24-pixel character — because the old city's tallest
-          building was 48px against a 72px person. */}
+      {/* Keep the observatory visible above the nearer rooftops. */}
       <Skyline
         spec={{
           seed: 5,
-          minHeight: 34,
-          maxHeight: 62,
+          minHeight: Math.round(rows * 0.16),
+          maxHeight: Math.round(rows * 0.29),
           minWidth: 7,
           maxWidth: 14,
           gap: 1,
@@ -977,8 +918,8 @@ export function CityDecor({ sceneWidth }: DecorProps) {
       <Skyline
         spec={{
           seed: 23,
-          minHeight: 52,
-          maxHeight: 92,
+          minHeight: Math.round(rows * 0.24),
+          maxHeight: Math.round(rows * 0.43),
           minWidth: 9,
           maxWidth: 17,
           gap: 1,
@@ -994,8 +935,8 @@ export function CityDecor({ sceneWidth }: DecorProps) {
       <Skyline
         spec={{
           seed: 41,
-          minHeight: 78,
-          maxHeight: 124,
+          minHeight: Math.round(rows * 0.36),
+          maxHeight: Math.round(rows * 0.58),
           minWidth: 11,
           maxWidth: 20,
           gap: 2,
@@ -1012,8 +953,8 @@ export function CityDecor({ sceneWidth }: DecorProps) {
       <Skyline
         spec={{
           seed: 67,
-          minHeight: 26,
-          maxHeight: 44,
+          minHeight: Math.round(rows * 0.12),
+          maxHeight: Math.round(rows * 0.2),
           minWidth: 13,
           maxWidth: 24,
           gap: 3,
@@ -1042,40 +983,6 @@ export function MountainDecor({ sceneWidth }: DecorProps) {
       <DriftingCloud left={52} top={9} delay={5} slow opacity={0.8} />
       <DriftingCloud left={80} top={21} delay={10} opacity={0.75} />
 
-      {/* Ranges, not hills. The far wall is 78 art pixels — 234px, more than
-          three times the character — where the old one topped out at 80px
-          total. Snow lines sit lower on the near ranges, which is backwards
-          for altitude but right for reading: the near rock has to stay dark
-          enough to hold the silhouette against the sky. */}
-      <Ridge
-        spec={{ seed: 5, base: 78, amplitude: 40, wavelength: 78, detail: 2 }}
-        sceneWidth={sceneWidth}
-        ramp={STONE}
-        sky={sky}
-        depth="far"
-        capAbove={64}
-        capColor={SNOW[3]}
-      />
-      <Ridge
-        spec={{ seed: 19, base: 58, amplitude: 34, wavelength: 54, detail: 3 }}
-        sceneWidth={sceneWidth}
-        ramp={STONE}
-        sky={sky}
-        depth="mid"
-        capAbove={52}
-        capColor={SNOW[3]}
-        zIndex={1}
-      />
-      <Ridge
-        spec={{ seed: 31, base: 36, amplitude: 24, wavelength: 38, detail: 3 }}
-        sceneWidth={sceneWidth}
-        ramp={STONE}
-        sky={sky}
-        depth="near"
-        capAbove={38}
-        capColor={SNOW[2]}
-        zIndex={2}
-      />
       {/* Snowline foothills the treeline stands on. */}
       <Ridge
         spec={{ seed: 47, base: 9, amplitude: 6, wavelength: 20, detail: 3 }}
@@ -1140,7 +1047,7 @@ export function MountainDecor({ sceneWidth }: DecorProps) {
 
 // ── Library — shelves, hanging reading lamps, warm glow ─────────────────────
 
-export function LibraryDecor({ sceneWidth }: DecorProps) {
+export function LibraryDecor({ sceneWidth, rows = 160 }: DecorProps) {
   const artPx = useArtPx();
   const sky = HORIZON.library;
   return (
@@ -1156,11 +1063,10 @@ export function LibraryDecor({ sceneWidth }: DecorProps) {
         }}
       />
 
-      {/* A full wall of shelving, 66 art pixels — 198px, near three times the
-          character — with the middle left clear so the pair aren't lost in it. */}
+      {/* The back shelf meets the window sill. */}
       <Shelving
         sceneWidth={sceneWidth}
-        rows={66}
+        rows={Math.min(61, Math.round(rows * 0.38))}
         spacing={11}
         seed={17}
         frame={BARK}
@@ -1173,7 +1079,7 @@ export function LibraryDecor({ sceneWidth }: DecorProps) {
           being one flat backdrop. */}
       <Shelving
         sceneWidth={sceneWidth}
-        rows={40}
+        rows={Math.min(40, Math.round(rows * 0.25))}
         spacing={10}
         seed={53}
         frame={BARK}
@@ -1186,25 +1092,14 @@ export function LibraryDecor({ sceneWidth }: DecorProps) {
         clearTo={Math.round(sceneWidth / artPx / 2) + 34}
       />
 
-      {/* Hanging lamps, on their own flexes so they read as suspended. */}
-      {[18, 38, 62, 82].map((left, i) => (
-        <div
-          key={i}
-          className="absolute top-0"
-          style={{
-            left:
-              sceneWidth > 0
-                ? `${Math.round((sceneWidth * left) / 100)}px`
-                : `${left}%`,
-            filter: `drop-shadow(0 6px 14px ${GLOW.libraryLamp})`,
-          }}
-        >
-          <PixelSprite map={LAMP} palette={LAMP_PALETTE} scale={artPx} />
-        </div>
-      ))}
-
-      {/* Reading table under the middle gap. */}
-      <Grounded left={40} z={3} sceneWidth={sceneWidth} shadow={20}>
+      <div className="absolute inset-x-0 z-[3] flex justify-center" style={{ bottom: GROUND }}>
+        <PixelSprite map={HEARTH} scale={artPx} palette={{
+          W: BARK[1], w: BARK[3], T: SCENERY.walnut[0], B: SCENERY.walnut[1],
+          R: SCENERY.tomato[1], O: SCENERY.tomato[2], Y: SCENERY.brass[3],
+        }} />
+      </div>
+      {/* Reading table beside the hearth. */}
+      <Grounded left={33} z={3} sceneWidth={sceneWidth} shadow={20}>
         <div className="relative">
           <div className="absolute" style={{ bottom: "100%", left: 4 * artPx }}>
             <PixelSprite map={CUP} palette={CUP_PALETTE} scale={artPx} />
@@ -1272,7 +1167,7 @@ function CafeTable({
   );
 }
 
-export function CafeDecor({ sceneWidth }: DecorProps) {
+export function CafeDecor({ sceneWidth, rows = 160 }: DecorProps) {
   const artPx = useArtPx();
   const sky = HORIZON.cafe;
   const px = (pct: number) =>
@@ -1281,15 +1176,6 @@ export function CafeDecor({ sceneWidth }: DecorProps) {
       : `${pct}%`;
   return (
     <>
-      {/* We are indoors. The old scene had the sun in it. */}
-      <div
-        className="absolute inset-x-0 top-0 pointer-events-none"
-        style={{
-          height: "46%",
-          background:
-            `linear-gradient(180deg, ${CAFE_ROOM.ceilingTop} 0%, ${CAFE_ROOM.ceilingBottom} 70%, ${CAFE_ROOM.ceilingBottom} 100%)`,
-        }}
-      />
       {/* Wall panelling: boards and a rail, so the back isn't a flat wash. */}
       <div
         className="absolute inset-x-0 pointer-events-none"
@@ -1321,7 +1207,7 @@ export function CafeDecor({ sceneWidth }: DecorProps) {
       {/* Back bar: shelves of cups and beans, the machine, and a menu board. */}
       <Shelving
         sceneWidth={sceneWidth}
-        rows={26}
+        rows={Math.min(26, Math.round(rows * 0.2))}
         spacing={9}
         seed={91}
         frame={BARK}
@@ -1350,31 +1236,38 @@ export function CafeDecor({ sceneWidth }: DecorProps) {
 
 // ── World decor dispatcher — one component per worldId ──────────────────────
 
-export function WorldDecor({
-  worldId,
-  sceneWidth,
-}: {
+function Backdrop({ id, columns, rows }: { id: BackdropId; columns: number; rows: number }) {
+  const pixel = useArtPx();
+  const paths = useMemo(() => sceneryPaths(id, columns, rows), [id, columns, rows]);
+  return (
+    <svg data-backdrop={id} aria-hidden="true" className="absolute left-0 pointer-events-none"
+      style={{ bottom: GROUND, shapeRendering: "crispEdges" }}
+      viewBox={`0 0 ${columns} ${rows}`} width={columns * pixel} height={rows * pixel}>
+      {paths.map(({ fill, d }) => <path key={fill} fill={fill} d={d} />)}
+    </svg>
+  );
+}
+
+const DECOR = {
+  forest: ForestDecor, space: SpaceDecor, beach: BeachDecor, city: CityDecor,
+  mountain: MountainDecor, library: LibraryDecor, cafe: CafeDecor, grocery: GroceryDecor,
+} satisfies Record<WorldId, React.ComponentType<DecorProps>>;
+
+export function WorldDecor({ worldId, sceneWidth, sceneHeight = 0 }: {
   worldId: WorldId;
   sceneWidth: number;
+  sceneHeight?: number;
 }) {
-  switch (worldId) {
-    case "forest":
-      return <ForestDecor sceneWidth={sceneWidth} />;
-    case "space":
-      return <SpaceDecor sceneWidth={sceneWidth} />;
-    case "beach":
-      return <BeachDecor sceneWidth={sceneWidth} />;
-    case "city":
-      return <CityDecor sceneWidth={sceneWidth} />;
-    case "mountain":
-      return <MountainDecor sceneWidth={sceneWidth} />;
-    case "library":
-      return <LibraryDecor sceneWidth={sceneWidth} />;
-    case "cafe":
-      return <CafeDecor sceneWidth={sceneWidth} />;
-    case "grocery":
-      return <GroceryDecor sceneWidth={sceneWidth} />;
-  }
+  const artPx = useArtPx();
+  const columns = Math.ceil((sceneWidth || 640) / artPx);
+  const rows = Math.ceil((sceneHeight || 600) * (1 - parseFloat(GROUND) / 100) / artPx);
+  const Decor = DECOR[worldId];
+  return (
+    <>
+      {worldId !== "beach" && <Backdrop id={worldId} columns={columns} rows={rows} />}
+      <Decor sceneWidth={sceneWidth} rows={rows} />
+    </>
+  );
 }
 
 // ── World thumbnail — mini scene preview for pickers ────────────────────────
@@ -1423,30 +1316,16 @@ export function WorldThumbnail({ worldId }: { worldId: WorldId }) {
 
 // ── Lo-fi — purple night, twin skylines, big moon ───────────────────────────
 
-export function GroceryDecor({ sceneWidth }: DecorProps) {
+export function GroceryDecor({ sceneWidth, rows = 160 }: DecorProps) {
   const artPx = useArtPx();
   const sky = HORIZON.grocery;
-  const px = (pct: number) =>
-    sceneWidth > 0 ? `${Math.round((sceneWidth * pct) / 100)}px` : `${pct}%`;
   const mid = Math.round(sceneWidth / artPx / 2);
   return (
     <>
-      {/* Ceiling battens. Fluorescent strips are what a supermarket actually
-          looks like from the inside, and they set the whole colour of the room. */}
-      {[6, 20, 34, 48, 62, 76, 90].map((left, i) => (
-        <div
-          key={i}
-          className="absolute"
-          style={{ left: px(left), top: "4%", filter: `drop-shadow(0 4px 18px ${GLOW.groceryBatten})` }}
-        >
-          <PixelSprite map={BATTEN} palette={BATTEN_PALETTE} scale={artPx} />
-        </div>
-      ))}
-
       {/* Back wall: a long run of grocery shelving, floor to near the ceiling. */}
       <Shelving
         sceneWidth={sceneWidth}
-        rows={58}
+        rows={Math.min(58, Math.round(rows * 0.44))}
         spacing={9}
         seed={7}
         frame={STONE}
@@ -1467,26 +1346,11 @@ export function GroceryDecor({ sceneWidth }: DecorProps) {
         </Grounded>
       ))}
 
-      {/* Aisle signs hanging over the gondolas. */}
-      {[22, 44, 66, 86].map((left, i) => (
-        <div
-          key={i}
-          className="absolute"
-          style={{ left: px(left), top: "17%" }}
-        >
-          <PixelSprite
-            map={AISLE_SIGN}
-            palette={AISLE_SIGN_PALETTE}
-            scale={artPx}
-          />
-        </div>
-      ))}
-
       {/* Gondolas: double-sided island shelving, the aisles you walk between.
           The middle is left open so the pair have somewhere to meet. */}
       <Shelving
         sceneWidth={sceneWidth}
-        rows={26}
+        rows={Math.min(26, Math.round(rows * 0.2))}
         spacing={8}
         seed={41}
         frame={STONE}

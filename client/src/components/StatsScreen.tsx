@@ -114,7 +114,7 @@ function BigStatCard({
         {label}
       </p>
       <p
-        className={`text-2xl font-bold font-mono tabular-nums mt-1 ${
+        className={`text-3xl font-semibold font-display tabular-nums mt-1 ${
           accent ? "text-accent" : "text-ink"
         }`}
       >
@@ -155,171 +155,175 @@ export default function StatsScreen({ open, onClose, userId, onPrepareIntention 
         >
           {/* Header */}
           <div className="sticky top-0 z-10 bg-surface/90 backdrop-blur border-b border-line px-6 py-4 flex flex-wrap items-center justify-between gap-y-2">
-            <h1 id="stats-screen-title" className="font-display text-ink tracking-wide text-xl">
+            <h1 id="stats-screen-title" className="font-display text-ink font-semibold text-3xl">
               Your stats
             </h1>
             <button
               data-autofocus
               onClick={close}
               aria-label="Close"
-              className="text-faint hover:text-ink transition-colors"
+              className="grid size-11 place-items-center rounded-lg text-muted hover:bg-raise hover:text-ink"
             >
               <CloseIcon className="w-5 h-5" />
             </button>
             {guard.message && <p role="status" className="basis-full text-sm text-ink">{guard.message}</p>}
           </div>
 
-          <div className="max-w-2xl mx-auto px-6 py-6 space-y-6">
-            <FocusInsights key={`insights-${userId}`} userId={userId} />
-            <FocusCalendar key={userId} userId={userId} onPrepareIntention={onPrepareIntention} onDraftStateChange={guard.onDraftStateChange} />
-            <ReflectionReview userId={userId} onPrepareIntention={onPrepareIntention} />
-            <FocusHistoryExport key={`export-${userId}`} userId={userId} />
-            {loading && (
-              <p className="text-faint text-sm text-center py-12">
-                Loading stats...
-              </p>
-            )}
+          <div className="journal grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] mx-auto max-w-6xl px-4 py-6 sm:px-8 lg:py-10">
+            <div className="min-w-0 space-y-6">
+              <FocusInsights key={`insights-${userId}`} userId={userId} />
+              {loading && (
+                <p className="text-faint text-sm text-center py-12">
+                  Loading stats...
+                </p>
+              )}
 
-            {!loading && personalStats && (
-              <>
-                {/* Personal Stats Grid */}
-                <div>
-                  <p className="text-faint text-xs font-semibold uppercase tracking-wider mb-3">
-                    Personal
-                  </p>
-                  <div className="grid grid-cols-3 gap-2">
-                    <BigStatCard
-                      label="Total Focus"
-                      value={formatDuration(personalStats.totalFocusTime)}
-                      accent
-                    />
-                    <BigStatCard
-                      label="This Week"
-                      value={formatDuration(personalStats.weeklyFocusTime)}
-                    />
-                    <BigStatCard
-                      label="Sessions"
-                      value={String(personalStats.sessionsCompleted)}
-                    />
-                    <BigStatCard
-                      label="Avg Length"
-                      value={formatDuration(personalStats.avgSessionLength)}
-                    />
-                    <BigStatCard
-                      label="Current Streak"
-                      value={`${personalStats.currentStreak}d`}
-                      accent
-                    />
-                    <BigStatCard
-                      label="Best Streak"
-                      value={`${personalStats.longestStreak}d`}
-                    />
-                  </div>
-                </div>
-
-                {/* Weekly Chart */}
-                <WeeklyChart days={dailyFocus} />
-
-                {/* Duo Stats */}
-                {duoStats.length > 0 && (
+              {!loading && personalStats && (
+                <>
+                  {/* Personal Stats Grid */}
                   <div>
                     <p className="text-faint text-xs font-semibold uppercase tracking-wider mb-3">
-                      Focus Partners
+                      Personal
                     </p>
-                    <div className="space-y-2">
-                      {duoStats.map((duo, i) => (
-                        <div
-                          key={duo.partnerId}
-                          className="flex items-center gap-3 bg-surface border border-line rounded-xl px-4 py-3"
-                        >
-                          <span
-                            className={`text-sm font-bold ${
-                              i === 0 ? "text-gold" : "text-faint"
-                            }`}
-                          >
-                            {i === 0 ? "★" : `#${i + 1}`}
-                          </span>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-bold text-ink truncate">
-                              {duo.partnerName}
-                            </p>
-                            <p className="text-xs text-faint">
-                              {duo.sessionsTogether} sessions together
-                            </p>
-                          </div>
-                          <div className="text-right">
-                            <p className="text-accent text-sm font-mono font-bold">
-                              {formatDuration(duo.totalCoFocusTime)}
-                            </p>
-                          </div>
-                        </div>
-                      ))}
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-2">
+                      <BigStatCard
+                        label="Total Focus"
+                        value={formatDuration(personalStats.totalFocusTime)}
+                        accent
+                      />
+                      <BigStatCard
+                        label="This Week"
+                        value={formatDuration(personalStats.weeklyFocusTime)}
+                      />
+                      <BigStatCard
+                        label="Sessions"
+                        value={String(personalStats.sessionsCompleted)}
+                      />
+                      <BigStatCard
+                        label="Avg Length"
+                        value={formatDuration(personalStats.avgSessionLength)}
+                      />
+                      <BigStatCard
+                        label="Current Streak"
+                        value={`${personalStats.currentStreak}d`}
+                        accent
+                      />
+                      <BigStatCard
+                        label="Best Streak"
+                        value={`${personalStats.longestStreak}d`}
+                      />
                     </div>
                   </div>
-                )}
 
-                {/* Session History */}
-                <div>
-                  <p className="text-faint text-xs font-semibold uppercase tracking-wider mb-3">
-                    Recent Sessions
-                  </p>
-                  {recentSessions.length === 0 ? (
-                    <p className="text-faint text-sm text-center py-6">
-                      No sessions recorded yet
-                    </p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {recentSessions.map((s) => (
-                        <div
-                          key={s.id}
-                          className="flex items-center gap-3 bg-surface border border-line rounded-xl px-4 py-2.5"
-                        >
-                          <WorldThumb worldId={s.world} />
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-bold text-ink">
-                              {formatDuration(s.actual_focus)}
-                              {s.partner_name && (
-                                <span className="text-muted font-normal text-xs">
-                                  {" "}
-                                  with {s.partner_name}
-                                </span>
-                              )}
-                            </p>
-                            <p className="text-[10px] text-faint font-mono">
-                              {formatDate(s.ended_at)}
-                            </p>
-                          </div>
-                          <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                              s.completed
-                                ? "bg-go/15 text-go"
-                                : "bg-danger/15 text-danger"
-                            }`}
+                  {/* Weekly Chart */}
+                  <WeeklyChart days={dailyFocus} />
+
+                  {/* Duo Stats */}
+                  {duoStats.length > 0 && (
+                    <div>
+                      <p className="text-faint text-xs font-semibold uppercase tracking-wider mb-3">
+                        Focus Partners
+                      </p>
+                      <div className="space-y-2">
+                        {duoStats.map((duo, i) => (
+                          <div
+                            key={duo.partnerId}
+                            className="flex items-center gap-3 bg-surface border border-line rounded-xl px-4 py-3"
                           >
-                            {s.completed ? "Completed" : "Stopped"}
-                          </span>
-                        </div>
-                      ))}
+                            <span
+                              className={`text-sm font-bold ${
+                                i === 0 ? "text-gold" : "text-faint"
+                              }`}
+                            >
+                              {i === 0 ? "★" : `#${i + 1}`}
+                            </span>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-bold text-ink truncate">
+                                {duo.partnerName}
+                              </p>
+                              <p className="text-xs text-faint">
+                                {duo.sessionsTogether} sessions together
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-accent text-sm font-mono font-bold">
+                                {formatDuration(duo.totalCoFocusTime)}
+                              </p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
                   )}
+
+                  {/* Session History */}
+                  <div>
+                    <p className="text-faint text-xs font-semibold uppercase tracking-wider mb-3">
+                      Recent Sessions
+                    </p>
+                    {recentSessions.length === 0 ? (
+                      <p className="text-faint text-sm text-center py-6">
+                        No sessions recorded yet
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {recentSessions.map((s) => (
+                          <div
+                            key={s.id}
+                            className="flex items-center gap-3 bg-surface border border-line rounded-xl px-4 py-2.5"
+                          >
+                            <WorldThumb worldId={s.world} />
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-bold text-ink">
+                                {formatDuration(s.actual_focus)}
+                                {s.partner_name && (
+                                  <span className="text-muted font-normal text-xs">
+                                    {" "}
+                                    with {s.partner_name}
+                                  </span>
+                                )}
+                              </p>
+                              <p className="text-[10px] text-faint font-mono">
+                                {formatDate(s.ended_at)}
+                              </p>
+                            </div>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                                s.completed
+                                  ? "bg-go/15 text-go"
+                                  : "bg-danger/15 text-danger"
+                              }`}
+                            >
+                              {s.completed ? "Completed" : "Stopped"}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {!loading && statsError && <StatsErrorState onRetry={retry} />}
+
+              {/* Requires `loaded`: "no stats yet" is only true once a fetch has
+                  actually succeeded. */}
+              {!loading && !personalStats && loaded && !statsError && (
+                <div className="text-center py-16">
+                  <p className="text-muted text-lg font-display mb-2">
+                    No stats yet
+                  </p>
+                  <p className="text-faint text-sm">
+                    Complete your first focus session to start tracking!
+                  </p>
                 </div>
-              </>
-            )}
-
-            {!loading && statsError && <StatsErrorState onRetry={retry} />}
-
-            {/* Requires `loaded`: "no stats yet" is only true once a fetch has
-                actually succeeded. */}
-            {!loading && !personalStats && loaded && !statsError && (
-              <div className="text-center py-16">
-                <p className="text-muted text-lg font-display mb-2">
-                  No stats yet
-                </p>
-                <p className="text-faint text-sm">
-                  Complete your first focus session to start tracking!
-                </p>
-              </div>
-            )}
+              )}
+            </div>
+            <div className="min-w-0 space-y-8">
+              <FocusCalendar key={userId} userId={userId} onPrepareIntention={onPrepareIntention} onDraftStateChange={guard.onDraftStateChange} />
+              <ReflectionReview userId={userId} onPrepareIntention={onPrepareIntention} />
+              <FocusHistoryExport key={`export-${userId}`} userId={userId} />
+            </div>
           </div>
         </motion.div>
       )}

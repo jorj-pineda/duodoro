@@ -17,6 +17,8 @@ import SoundToggle from "./SoundToggle";
 import FocusNotificationSetting from "./FocusNotificationSetting";
 import WeeklyDuoRecap from "./WeeklyDuoRecap";
 import WeeklyFocusPlan from "./WeeklyFocusPlan";
+import PixelSprite from "./PixelSprite";
+import { HEART, HEART_PALETTE } from "@/lib/uiSprites";
 import WorldNowCard from "./WorldNowCard";
 import FirstSessionGuidance from "./FirstSessionGuidance";
 import Button from "./Button";
@@ -197,14 +199,14 @@ export default function HomeDashboard({
 
   return (
     <div
-      className="h-dvh bg-bg texture-dots flex flex-col"
+      className="h-dvh bg-bg flex flex-col"
       onClick={() => setProfileMenuOpen(false)}
     >
       {/* Top bar — safe-area insets folded into the padding, see SessionTopBar */}
-      <div className="shrink-0 flex items-center justify-between pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] bg-surface/80 backdrop-blur border-b border-line">
+      <div className="relative z-10 shrink-0 flex items-center justify-between pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] bg-surface/80 backdrop-blur border-b border-line">
         <div className="flex items-center gap-2">
-          <span className="font-display text-lg text-ink tracking-wide">
-            Duodoro
+          <span className="flex items-center gap-2 font-display text-xl font-semibold text-ink">
+            <PixelSprite map={HEART} palette={HEART_PALETTE} scale={2} /> Duodoro
           </span>
           {activeSessionId && (
             <div
@@ -336,39 +338,37 @@ export default function HomeDashboard({
 
       {/* Main content */}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="max-w-lg mx-auto pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] space-y-8">
-          <div>
-            <h1 className="font-display text-3xl text-ink">
+        <div className="grid max-w-xl lg:max-w-6xl lg:grid-cols-2 items-start gap-7 lg:gap-12 mx-auto pt-6 lg:pt-10 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))]">
+          <div className="min-w-0 space-y-6">
+            <h1 className="font-display text-4xl font-bold tracking-tight text-ink break-words lg:text-5xl">
               {greeting}, {displayName}
             </h1>
-            <p className="text-muted text-sm mt-1">Ready to focus?</p>
-          </div>
 
-          <section aria-label="Start focusing" className="space-y-4">
-            <div className="space-y-2">
-              {activeSessionId && (
-                <Button variant="gold" size="lg" fullWidth onClick={onRejoinSession}>
-                  Return to session
+            <section aria-label="Start focusing" className="home-start space-y-4">
+              <WorldNowCard avatar={profile.avatar_config} />
+              <div className="space-y-2">
+                {activeSessionId && (
+                  <Button variant="gold" size="lg" fullWidth onClick={onRejoinSession}>
+                    Return to session
+                  </Button>
+                )}
+                <Button
+                  variant={activeSessionId ? "surface" : "accent"}
+                  size={activeSessionId ? "md" : "lg"}
+                  fullWidth
+                  onClick={() => onFocus()}
+                >
+                  {activeSessionId ? "New session" : "Focus"}
                 </Button>
+              </div>
+              {loaded && !loading && !statsError && !activeSessionId && (personalStats === null || personalStats.sessionsCompleted === 0) && (
+                <FirstSessionGuidance key={profile.id} userId={profile.id} />
               )}
-              <Button
-                variant={activeSessionId ? "surface" : "accent"}
-                size={activeSessionId ? "md" : "lg"}
-                fullWidth
-                onClick={() => onFocus()}
-              >
-                {activeSessionId ? "New session" : "Focus"}
-              </Button>
-            </div>
-            {loaded && !loading && !statsError && !activeSessionId && (personalStats === null || personalStats.sessionsCompleted === 0) && (
-              <FirstSessionGuidance key={profile.id} userId={profile.id} />
-            )}
-            <WorldNowCard />
-            <PreferenceSyncStatus key={`preferences:${profile.id}`} userId={profile.id} />
-          </section>
-
-          <section aria-labelledby="home-today" className="space-y-4">
-            <p id="home-today" className="text-xs font-bold uppercase tracking-widest text-muted">Today</p>
+              <PreferenceSyncStatus key={`preferences:${profile.id}`} userId={profile.id} />
+            </section>
+          </div>
+          <section aria-labelledby="home-today" className="min-w-0 space-y-4">
+            <p id="home-today" className="font-display text-3xl font-semibold text-ink">Today</p>
             <DailyFocusGoal key={profile.id} userId={profile.id} today={today} dailyFocus={dailyFocus}
               loading={loading} loaded={loaded} error={statsError} />
 
@@ -394,8 +394,8 @@ export default function HomeDashboard({
             />
           </section>
 
-          <section aria-labelledby="home-together" className="space-y-4">
-            <p id="home-together" className="text-xs font-bold uppercase tracking-widest text-muted">Together</p>
+          <section aria-labelledby="home-together" className="min-w-0 space-y-4">
+            <p id="home-together" className="font-display text-3xl font-semibold text-ink">Together</p>
             <FriendsOnlineSection
               onlineFriends={onlineFriends}
               error={friendsError}
@@ -412,8 +412,8 @@ export default function HomeDashboard({
               roomDisabled={connectionState !== "connected" || !!activeSessionId} />
           </section>
 
-          <section aria-labelledby="home-progress" className="space-y-4">
-            <p id="home-progress" className="text-xs font-bold uppercase tracking-widest text-muted">Progress</p>
+          <section aria-labelledby="home-progress" className="min-w-0 space-y-4">
+            <p id="home-progress" className="font-display text-3xl font-semibold text-ink">Progress</p>
             {!loading && personalStats && (
               <div className="flex gap-2">
                 <QuickStat

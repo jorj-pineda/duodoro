@@ -49,11 +49,11 @@ function formatDate(iso: string): string {
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-raise rounded-xl px-3 py-2.5 text-center">
+    <div className="border-b border-line px-3 py-4">
       <p className="text-faint text-[10px] font-semibold uppercase tracking-wider">
         {label}
       </p>
-      <p className="text-ink text-lg font-bold font-mono tabular-nums mt-0.5">{value}</p>
+      <p className="text-ink text-3xl font-semibold font-display tabular-nums mt-1">{value}</p>
     </div>
   );
 }
@@ -163,7 +163,7 @@ export default function StatsPanel({
               aria-modal="true"
               aria-labelledby="stats-panel-title"
               tabIndex={-1}
-              className="pointer-events-auto w-full sm:w-96 bg-surface border border-line flex flex-col shadow-2xl rounded-2xl overflow-hidden"
+              className="pointer-events-auto w-full sm:w-[400px] pixel-frame bg-surface flex flex-col overflow-hidden"
               initial={{ x: 60, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: 60, opacity: 0 }}
@@ -171,14 +171,14 @@ export default function StatsPanel({
             >
               {/* Header */}
               <div className="flex items-center justify-between px-4 py-4 border-b border-line">
-                <h2 id="stats-panel-title" className="font-display text-lg text-ink tracking-wide">
+                <h2 id="stats-panel-title" className="font-display text-2xl text-ink font-semibold">
                   Stats
                 </h2>
                 <button
                   data-autofocus
                   onClick={close}
                   aria-label="Close"
-                  className="text-faint hover:text-ink transition-colors"
+                  className="grid size-11 place-items-center rounded-lg text-muted hover:bg-raise hover:text-ink"
                 >
                   <CloseIcon />
                 </button>

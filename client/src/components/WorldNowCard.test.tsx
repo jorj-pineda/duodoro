@@ -84,7 +84,8 @@ describe("WorldNowCard", () => {
     vi.setSystemTime(Date.parse("2026-08-12T09:00:00Z"));
     const { container } = render(<WorldNowCard />);
     act(() => void vi.advanceTimersByTime(0));
-    expect(container.querySelectorAll("svg").length).toBe(1);
+    expect(container.querySelectorAll("[data-world]")).toHaveLength(1);
+    expect(container.querySelector("[data-world]")).toHaveAttribute("data-world", worldAt(Date.now()));
     expect(screen.queryAllByRole("button")).toHaveLength(0);
   });
 

@@ -524,3 +524,18 @@ export const AVATAR_INK = {
   eye: "#1A1A2E",
   glint: "#FFFFFF",
 } as const;
+
+/** Painted backdrops, ordered from shadow to highlight within each material. */
+export const SCENERY = {
+  pine: ["#24574e", "#35766a", "#53978a", "#77b8a4", "#94cbbb"],
+  lake: ["#43979f", "#6ebfc2", "#a6e3d9", "#e1fff2"],
+  alpine: ["#39557a", "#5779a0", "#759ec4", "#a0c4df", "#c9e5fa", "#f8fbff"],
+  night: ["#0c1033", "#232256", "#3c3482", "#5c4aa0", "#916bc4", "#e68caa"],
+  orbit: ["#34236b", "#5342ac", "#8664dc", "#b990fc", "#e3baff", "#ffe3d8"],
+  neon: ["#ef668e", "#ffbe84", "#6ad5e2", "#b9a0fa"],
+  walnut: ["#301e29", "#503039", "#774336", "#a96643", "#d59555"],
+  brass: ["#9d5e36", "#dc954a", "#ffc763", "#fff2b4"],
+  mint: ["#183c3b", "#265853", "#397a64", "#73a878", "#c2d995"],
+  cream: ["#b67b59", "#e1aa75", "#f7d6a3", "#fff1d2"],
+  tomato: ["#9a3842", "#dd5141", "#ff8c53"],
+} as const;

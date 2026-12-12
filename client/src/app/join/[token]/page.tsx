@@ -22,9 +22,9 @@ export default function JoinInvitePage() {
   }, [params.token, router]);
 
   return (
-    <main className="min-h-dvh bg-bg texture-dots flex items-center justify-center p-6">
-      <div className="hud-card bg-surface border-2 border-line border-b-4 p-8 text-center max-w-sm">
-        <h1 className="font-display text-2xl text-ink tracking-wide">
+    <main className="min-h-dvh bg-bg flex items-center justify-center p-6">
+      <div className="pixel-frame bg-surface p-8 max-w-sm">
+        <h1 className="font-display text-3xl text-ink font-bold">
           {invalid ? "Invalid invite" : "Opening your invite…"}
         </h1>
         <p className="text-muted text-sm mt-3">
@@ -35,7 +35,7 @@ export default function JoinInvitePage() {
         {invalid && (
           <Link
             href="/"
-            className="inline-block mt-5 text-accent font-bold hover:underline"
+            className="inline-block mt-6 rounded-lg bg-ink px-5 py-3 text-bg font-semibold hover:opacity-90"
           >
             Go to Duodoro
           </Link>
