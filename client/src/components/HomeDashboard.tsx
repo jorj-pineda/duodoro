@@ -344,9 +344,9 @@ export default function HomeDashboard({
               {greeting}, {displayName}
             </h1>
 
-            <section aria-label="Start focusing" className="home-start space-y-4">
+            <section aria-label="Start focusing" className="home-start flex flex-col gap-4">
               <WorldNowCard avatar={profile.avatar_config} />
-              <div className="space-y-2">
+              <div className="space-y-2 [@media(max-height:520px)]:order-first">
                 {activeSessionId && (
                   <Button variant="gold" size="lg" fullWidth onClick={onRejoinSession}>
                     Return to session
