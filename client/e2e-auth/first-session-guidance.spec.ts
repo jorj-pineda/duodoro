@@ -21,6 +21,15 @@ test("first-session guidance is dismissible, survives reload, and never blocks o
   await expect(tip).toBeVisible();
   await a.page.getByRole("button", { name: "Focus", exact: true }).click();
   await expect(a.page.getByRole("button", { name: "Start solo", exact: true })).toBeVisible();
+  // Important actions should be reachable before scrolling past setup help.
+  await expect(a.page.getByRole("button", { name: "Start solo" })).toBeInViewport({ ratio: 1 });
+  await expect(a.page.getByRole("button", { name: "Copy invite link" })).toBeInViewport({ ratio: 1 });
+  await a.page.setViewportSize({ width: 1280, height: 800 });
+  const scene = await a.page.locator(".room-world").boundingBox();
+  const controls = await a.page.locator(".session-hud-scroll").boundingBox();
+  expect(scene).not.toBeNull();
+  expect(controls).not.toBeNull();
+  expect(scene!.x + scene!.width).toBeLessThanOrEqual(controls!.x);
   const room = await a.page.evaluate(() => localStorage.getItem("duodoro:session"));
   if (!room) throw new Error("Guidance test room was not created.");
   roomCodes.add(room);

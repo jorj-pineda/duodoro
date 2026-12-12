@@ -94,7 +94,7 @@ export default function SessionTopBar({
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [profileMenuOpen]);
   const tabClass = (open: boolean) =>
-    `flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
+    `flex items-center gap-1.5 px-1.5 sm:px-2.5 min-h-11 rounded-lg text-xs font-semibold transition-colors ${
       open
         ? "bg-raise text-ink"
         : "text-muted hover:text-ink hover:bg-raise"
@@ -105,9 +105,24 @@ export default function SessionTopBar({
     // separate utility: layout.tsx sets viewportFit "cover", so without them the
     // bar's contents sit under the notch in portrait and under the rounded
     // corner in landscape. The bar's own background still extends underneath.
-    <div className="grid grid-cols-[1fr_auto_1fr] items-center pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] bg-surface/85 backdrop-blur border-b border-line z-10">
-      {/* Left: Friends */}
-      <div className="flex items-center justify-end pr-2">
+    <div className="room-nav flex items-center pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] bg-surface border-b border-line z-10">
+      {/* Duodoro + status dot */}
+      <button
+        aria-label="Return to dashboard"
+        onClick={(e) => {
+          e.stopPropagation();
+          onGoHome();
+        }}
+        className="mr-auto flex items-center gap-2 pr-2 py-0.5 rounded-lg hover:bg-raise transition-colors"
+      >
+        <span className="font-display text-ink font-semibold text-lg leading-tight">
+          Duodoro
+        </span>
+        <SessionStatusDot phase={phase} />
+      </button>
+
+      {/* Friends */}
+      <div className="flex items-center">
         {(!quiet || friendsOpen) && (
           <button
             aria-label="Toggle friends panel"
@@ -124,23 +139,8 @@ export default function SessionTopBar({
         )}
       </div>
 
-      {/* Center: Duodoro + status dot */}
-      <button
-        aria-label="Return to dashboard"
-        onClick={(e) => {
-          e.stopPropagation();
-          onGoHome();
-        }}
-        className="flex flex-col items-center px-3 py-0.5 rounded-lg hover:bg-raise transition-colors"
-      >
-        <span className="font-display text-ink tracking-wide text-base leading-tight">
-          Duodoro
-        </span>
-        <SessionStatusDot phase={phase} />
-      </button>
-
       {/* Right: Notes, Stats, Sound, Theme, Account */}
-      <div className="flex items-center gap-1.5 pl-2">
+      <div className="flex items-center gap-0.5 sm:gap-2">
         {(!quiet || notesOpen) && (
           <button
             aria-label="Toggle notes panel"
@@ -184,7 +184,7 @@ export default function SessionTopBar({
               e.stopPropagation();
               onToggleProfileMenu();
             }}
-            className="w-7 h-7 rounded-full bg-accent/15 border border-accent/40 flex items-center justify-center text-accent text-xs font-bold hover:bg-accent/25 transition-colors"
+            className="w-8 h-8 rounded-full bg-accent/15 border border-accent/40 flex items-center justify-center text-accent text-xs font-bold hover:bg-accent/25 transition-colors"
           >
             {initial}
           </button>

@@ -26,12 +26,12 @@ export default function FirstSessionGuidance({ userId, room = false }: { userId:
     window.dispatchEvent(new Event(changed));
   }
   if (dismissed) return null;
-  return <aside aria-label={room ? "Room setup guidance" : "First-session guidance"} className="rounded-xl border border-line bg-surface p-4 space-y-2 text-sm text-muted">
+  return <aside aria-label={room ? "Room setup guidance" : "First-session guidance"} className="w-full border-l-2 border-accent pl-4 space-y-1.5 text-sm text-muted">
     <h2 className="font-semibold text-ink">{room ? "Before you start" : "Your first focus session"}</h2>
-    <p>{room ? "Choose your timer settings before starting. On your own? Choose Start solo when ready." : "Choose Focus to open a room, pick your timer settings, then choose Start solo."}</p>
-    <p>For two people, copy an invite link and wait for your friend to join. The host chooses Start session when you&apos;re both ready.</p>
+    <p>{room ? "Choose your timer settings before starting." : "Choose Focus to open a room, pick your timer settings, then choose Start solo."}</p>
+    <p>Invite a friend with a link. The host chooses Start session once both are ready.</p>
     <p>Opening a room doesn&apos;t start the timer.</p>
     <p>Saving an intention shares it with your room partner. Reflections written after a session stay private.</p>
-    <button type="button" className="min-h-11 rounded-lg border border-line px-3 text-ink" onClick={dismiss}>{room ? "Dismiss room setup tip" : "Dismiss getting-started tip"}</button>
+    <button type="button" className="min-h-11 text-xs font-semibold text-accent hover:underline" onClick={dismiss}>{room ? "Dismiss room setup tip" : "Dismiss getting-started tip"}</button>
   </aside>;
 }

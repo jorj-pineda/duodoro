@@ -196,7 +196,7 @@ export default function FriendsPanel({
               aria-modal="true"
               aria-labelledby="friends-panel-title"
               tabIndex={-1}
-              className="pointer-events-auto w-full sm:w-80 bg-surface border border-line flex flex-col shadow-2xl rounded-2xl overflow-hidden"
+              className="pointer-events-auto w-full sm:w-[400px] pixel-frame bg-surface flex flex-col overflow-hidden"
               initial={{ x: -60, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: -60, opacity: 0 }}
@@ -204,14 +204,14 @@ export default function FriendsPanel({
             >
               {/* Header */}
               <div className="flex items-center justify-between px-4 py-4 border-b border-line">
-                <h2 id="friends-panel-title" className="font-display text-lg text-ink tracking-wide">
+                <h2 id="friends-panel-title" className="font-display text-2xl text-ink font-semibold">
                   Friends
                 </h2>
                 <button
                   data-autofocus
                   onClick={onClose}
                   aria-label="Close"
-                  className="text-faint hover:text-ink transition-colors"
+                  className="grid size-11 place-items-center rounded-lg text-muted hover:bg-raise hover:text-ink"
                 >
                   <CloseIcon />
                 </button>

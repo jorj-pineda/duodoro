@@ -335,3 +335,86 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .pixel-reaction { animation: none; transform: none; opacity: 1; }
 }
+
+.pixel-frame {
+  border: 2px solid var(--ink);
+  border-radius: 0.75rem;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+.room-actions button,
+.home-start > div > button {
+  border-radius: 0.5rem;
+  box-shadow: none;
+}
+
+.room-actions button.bg-accent,
+.home-start button.bg-accent {
+  background-color: var(--ink);
+  color: var(--bg);
+  border: 0;
+}
+
+/* Reserve a whole column for setup and recaps on wide screens. The world
+   measures the remaining space so neither player walks behind the controls. */
+@media (min-width: 1050px) and (min-height: 521px) {
+  .room-shell {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 400px;
+  }
+  .room-world {
+    position: relative;
+    grid-area: 2 / 1;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .session-overlay { display: contents; }
+  .room-nav { grid-area: 1 / 1 / 2 / -1; }
+  .session-hud-scroll {
+    grid-area: 2 / 2;
+    padding: 0;
+    background: var(--surface);
+    border-left: 2px solid var(--ink);
+  }
+  .session-hud-scroll .hud-card {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding-block: 2rem calc(2rem + env(safe-area-inset-bottom));
+    padding-right: calc(1.75rem + env(safe-area-inset-right));
+  }
+}
+
+.journal section > h2,
+.journal section > div:first-child > h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.journal [aria-label="Focus calendar"] {
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 0.75rem;
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  box-shadow: 4px 4px 0 var(--ink);
+}
+
+@media (max-width: 1049px), (max-height: 520px) {
+  .session-hud-scroll {
+    margin: 0.75rem auto 0;
+    padding: 0;
+    width: min(400px, 100% - 1.5rem);
+    border-radius: 0.75rem;
+    border: 2px solid var(--ink);
+    background: var(--surface);
+    box-shadow: 3px 3px 0 var(--ink);
+    flex: 0 1 auto;
+  }
+  .session-hud-scroll .hud-card {
+    margin: 0;
+    border: 0;
+    box-shadow: none;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+}

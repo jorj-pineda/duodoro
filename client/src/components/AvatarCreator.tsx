@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
-import PixelCharacter from "./PixelCharacter";
-import { ART_PX } from "@/lib/scene";
+import WorldPortrait from "./WorldPortrait";
 import {
   SKIN_COLORS,
   HAIR_COLORS,
@@ -11,7 +10,6 @@ import {
   HAIR_STYLE_LABELS,
   EYE_STYLE_LABELS,
   DEFAULT_AVATAR,
-  getWorld,
   type AvatarConfig,
   type EyeStyle,
 } from "@/lib/avatarData";
@@ -79,7 +77,7 @@ function CycleRow<T extends string>({
         <button
           onClick={prev}
           aria-label={`Previous ${label.toLowerCase()}`}
-          className="w-10 h-10 sm:w-6 sm:h-6 flex items-center justify-center bg-line hover:bg-faint rounded text-ink font-bold text-lg sm:text-sm transition-colors"
+          className="w-10 h-10 flex items-center justify-center bg-line hover:bg-faint rounded text-ink font-bold text-lg sm:text-sm transition-colors"
         >
           ‹
         </button>
@@ -89,7 +87,7 @@ function CycleRow<T extends string>({
         <button
           onClick={next}
           aria-label={`Next ${label.toLowerCase()}`}
-          className="w-10 h-10 sm:w-6 sm:h-6 flex items-center justify-center bg-line hover:bg-faint rounded text-ink font-bold text-lg sm:text-sm transition-colors"
+          className="w-10 h-10 flex items-center justify-center bg-line hover:bg-faint rounded text-ink font-bold text-lg sm:text-sm transition-colors"
         >
           ›
         </button>
@@ -117,38 +115,22 @@ export default function AvatarCreator({
   const isEditing = !!onBack;
 
   return (
-    <div className="flex flex-col items-center gap-8 w-full max-w-md mx-auto">
-      <div>
-        <h1 className="font-display text-3xl text-center text-ink tracking-wide">
-          Duodoro
-        </h1>
-        <p className="text-muted text-center text-sm mt-1">
-          {isEditing
-            ? "Update your character"
-            : "Focus together, no matter the distance"}
-        </p>
-      </div>
-
-      <div className="bg-surface p-6 rounded-2xl shadow-xl border border-line w-full">
-        <h2 className="font-display text-lg text-ink tracking-wide text-center mb-6">
+    <div className="grid w-full max-w-5xl items-center gap-7 md:grid-cols-2 md:gap-14">
+      <div className="space-y-4">
+        <h1 className="font-display text-2xl font-semibold text-accent">Duodoro</h1>
+        <h2 className="font-display text-4xl font-bold leading-none text-ink sm:text-5xl">
           {isEditing ? "Edit character" : "Design your hero"}
         </h2>
-
-        {/* ── Live Preview ── */}
-        <div className="flex justify-center mb-6">
-          <div
-            className="rounded-2xl border-4 border-line flex items-end justify-center overflow-hidden"
-            style={{
-              width: 120,
-              height: 140,
-              background: getWorld("forest").skyGradient,
-              paddingBottom: 12,
-            }}
-          >
-            <PixelCharacter {...config} anim="idle" facing="right" size={ART_PX} />
+        <div className="pixel-frame overflow-hidden bg-surface">
+          <div className="h-40 sm:h-72">
+            <WorldPortrait worldId="forest" avatar={config} />
           </div>
+          <p className="truncate border-t-2 border-ink px-4 py-3 font-display text-xl text-ink">
+            {displayName.trim() || "Your character"}
+          </p>
         </div>
-
+      </div>
+      <div className="min-w-0 rounded-xl border border-line bg-surface p-5 sm:p-7">
         {/* ── Display Name & Username ── */}
         {!isEditing && (
           <>
@@ -251,7 +233,7 @@ export default function AvatarCreator({
 
         <button
           onClick={() => onSave(config, displayName.trim(), !isEditing && username ? username : undefined)}
-          className="w-full bg-accent hover:brightness-105 active:scale-95 text-white font-display text-lg py-3 px-4 rounded-xl border-b-4 border-accent-deep transition-all tracking-wide"
+          className="w-full bg-ink hover:opacity-90 text-bg font-display text-lg py-3 px-4 rounded-lg transition-all tracking-wide"
         >
           {isEditing ? "Save changes →" : "Ready to focus →"}
         </button>
