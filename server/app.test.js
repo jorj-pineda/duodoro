@@ -49,3 +49,29 @@ describe('realtime app factory', () => {
     expect(realtime.server.listening).toBe(false);
   });
 });
+
+it('reports capacity pressure once and clears it after a quiet interval', async () => {
+  const logger = quietLogger();
+  const warn = vi.spyOn(logger, 'warn');
+  const info = vi.spyOn(logger, 'info');
+  const realtime = createRealtimeApp({ logger, abuseOptions: { limits: { transports: 1 } } });
+  runningApps.add(realtime);
+  const { port } = await realtime.start(0);
+  const url = `http://127.0.0.1:${port}/socket.io/?EIO=4&transport=polling`;
+  expect((await fetch(url)).ok).toBe(true);
+  expect((await fetch(url)).status).toBe(403);
+  realtime.reportRuntimeSnapshot();
+  realtime.reportRuntimeSnapshot();
+  expect(warn).toHaveBeenCalledExactlyOnceWith('traffic_pressure', {
+    attempts: 2, rejected: 1, peak: 1, limit: 1,
+  });
+  expect(info).toHaveBeenCalledWith('runtime_snapshot', expect.objectContaining({
+    metrics: expect.objectContaining({ gauges: expect.objectContaining({
+      transport_peak: 1, transport_limit: 1, handshake_rejections: 1,
+    }) }),
+  }));
+  realtime.io.engine.close();
+  realtime.reportRuntimeSnapshot();
+  realtime.reportRuntimeSnapshot();
+  expect(info).toHaveBeenCalledWith('traffic_recovered');
+});

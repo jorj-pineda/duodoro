@@ -211,6 +211,9 @@ for exercising the deployed client → server → database flow.
       Privacy, and the release checklist now agree. Internal `is_premium`,
       `premium_grants`, and `claim_premium` names remain stable to avoid a
       cosmetic schema migration.
+- [x] Traffic monitoring (2026-12-13). Minute snapshots include handshake
+      attempts, refusals, peak transport usage, capacity and resident memory.
+      See `server/app.js` and `docs/OBSERVABILITY.md` for warning thresholds.
 - [x] **14l. Realtime and RPC observability** — PR #60. The server emits
       privacy-safe structured JSON with opaque correlation references; raw
       identity, tokens, payloads, and arbitrary error messages are excluded.
