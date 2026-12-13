@@ -74,6 +74,19 @@ npm run dev            # http://localhost:3000
 Tests: `npm run test:run` inside `client/` or `server/`. Lint and `tsc`
 live in `client/`.
 
+Run `npm run test:load` in `server/` for a local realtime baseline on Node 22.
+It starts a separate server on loopback for each group of 2, 20 and 50 simulated
+WebSocket clients. Each pair shares an invite, starts a Pomodoro, samples the
+timer five times, reconnects one player mid-round and leaves. A missing response,
+mismatched timer or incomplete room cleanup fails the command.
+
+Each output row reports time to connect the group, the 95th percentile of
+sync round trips in milliseconds, server CPU time and peak resident memory.
+CPU time includes server work after startup. Memory includes startup. Compare
+runs on the same machine. These short runs use development identities and
+exclude browser rendering, external networks, OAuth, Supabase and Redis.
+They do not measure sustainable production capacity.
+
 Database work uses Docker and Supabase CLI 2.116.0. From the repository root,
 `supabase start`, `supabase db reset --local --no-seed`, and
 `supabase test db` rebuild and verify the PostgreSQL 17 schema. See
