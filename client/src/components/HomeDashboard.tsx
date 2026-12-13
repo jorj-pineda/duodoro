@@ -104,6 +104,21 @@ function QuickStat({
   );
 }
 
+const panels = ["Today", "Together", "Progress"] as const;
+
+function PanelArrow({ step, onClick }: { step: -1 | 1; onClick: () => void }) {
+  return (
+    <button type="button" className={step < 0 ? "home-arrow home-previous" : "home-arrow home-next"}
+      aria-label={step < 0 ? "Previous home section" : "Next home section"}
+      onClick={onClick}>
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 12 12" fill="currentColor"
+        className={step === 1 ? "rotate-180" : ""}>
+        <path d="M6 1h2v2H6v2H4v2h2v2h2v2H6V9H4V7H2V5h2V3h2z" />
+      </svg>
+    </button>
+  );
+}
+
 export default function HomeDashboard({
   profile,
   activeSessionId,
@@ -124,6 +139,18 @@ export default function HomeDashboard({
   onOpenStats,
   onOpenShortcuts,
 }: Props) {
+  const [panel, setPanel] = useState(0);
+  const panelTop = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  function selectPanel(index: number) {
+    const top = panelTop.current;
+    const container = scroller.current;
+    if (container && top) {
+      const offset = top.getBoundingClientRect().top - container.getBoundingClientRect().top;
+      if (offset < 0) container.scrollTop += offset;
+    }
+    setPanel((index + panels.length) % panels.length);
+  }
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
@@ -337,9 +364,9 @@ export default function HomeDashboard({
       </div>
 
       {/* Main content */}
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="grid max-w-xl lg:max-w-6xl lg:grid-cols-2 items-start gap-7 lg:gap-12 mx-auto pt-6 lg:pt-10 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))]">
-          <div className="min-w-0 space-y-6">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+        <div className="grid max-w-xl lg:max-w-6xl lg:grid-cols-2 items-start gap-7 lg:gap-14 lg:px-14 min-[1260px]:px-4 mx-auto pt-6 lg:pt-10 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))]">
+          <div className="min-w-0 space-y-6 lg:sticky lg:top-6 [@media(max-height:720px)]:static">
             <h1 className="font-display text-4xl font-bold tracking-tight text-ink break-words lg:text-5xl">
               {greeting}, {displayName}
             </h1>
@@ -367,107 +394,117 @@ export default function HomeDashboard({
               <PreferenceSyncStatus key={`preferences:${profile.id}`} userId={profile.id} />
             </section>
           </div>
-          <section aria-labelledby="home-today" className="min-w-0 space-y-4">
-            <p id="home-today" className="font-display text-3xl font-semibold text-ink">Today</p>
-            <DailyFocusGoal key={profile.id} userId={profile.id} today={today} dailyFocus={dailyFocus}
-              loading={loading} loaded={loaded} error={statsError} />
+          <div ref={panelTop} className="min-w-0 max-lg:min-h-[calc(100dvh-5rem)]">
+            <nav aria-label="Home sections" className="sticky top-0 z-[5] mb-4 flex items-center justify-between bg-bg text-ink">
+              <PanelArrow step={-1} onClick={() => selectPanel(panel - 1)} />
+              {panels.map((name, index) => (
+                <button key={name} id={`home-${name.toLowerCase()}`} type="button"
+                  aria-pressed={panel === index} onClick={() => selectPanel(index)}
+                  className="min-h-11 flex-1 border-b-2 border-line text-sm font-semibold text-muted hover:text-ink aria-pressed:border-accent aria-pressed:text-accent sm:text-base">
+                  {name}
+                </button>
+              ))}
+              <PanelArrow step={1} onClick={() => selectPanel(panel + 1)} />
+            </nav>
+            <section hidden={panel !== 0} aria-labelledby="home-today" className="min-w-0 space-y-4">
+              <DailyFocusGoal key={profile.id} userId={profile.id} today={today} dailyFocus={dailyFocus}
+                loading={loading} loaded={loaded} error={statsError} />
 
-            <WeeklyFocusPlan userId={profile.id} tasks={tasks} tasksLoaded={tasksLoaded} tasksError={taskError}
-              onFocusGoal={onFocusGoal} focusDisabled={connectionState !== "connected" || goalDraftOpen || !!newTask.trim()} />
+              <WeeklyFocusPlan userId={profile.id} tasks={tasks} tasksLoaded={tasksLoaded} tasksError={taskError}
+                onFocusGoal={onFocusGoal} focusDisabled={connectionState !== "connected" || goalDraftOpen || !!newTask.trim()} />
 
-            <TaskSection
-              onDraftStateChange={setGoalDraftOpen}
-              onFocusGoal={onFocusGoal}
-              focusDisabled={connectionState !== "connected"}
-              tasks={tasks}
-              pendingTasks={pendingTasks}
-              completedTasks={completedTasks}
-              newTask={newTask}
-              setNewTask={setNewTask}
-              addTask={addTask}
-              toggleTask={toggleTask}
-              deleteTask={deleteTask}
-              editTask={editTask}
-              clearCompleted={clearCompleted}
-              error={taskError}
-              onDismissError={clearTaskError}
-            />
-          </section>
+              <TaskSection
+                onDraftStateChange={setGoalDraftOpen}
+                onFocusGoal={onFocusGoal}
+                focusDisabled={connectionState !== "connected"}
+                tasks={tasks}
+                pendingTasks={pendingTasks}
+                completedTasks={completedTasks}
+                newTask={newTask}
+                setNewTask={setNewTask}
+                addTask={addTask}
+                toggleTask={toggleTask}
+                deleteTask={deleteTask}
+                editTask={editTask}
+                clearCompleted={clearCompleted}
+                error={taskError}
+                onDismissError={clearTaskError}
+              />
+            </section>
 
-          <section aria-labelledby="home-together" className="min-w-0 space-y-4">
-            <p id="home-together" className="font-display text-3xl font-semibold text-ink">Together</p>
-            <FriendsOnlineSection
-              onlineFriends={onlineFriends}
-              error={friendsError}
-              retry={retryFriends}
-              onOpenFriends={onOpenFriends}
-              onJoinSession={onJoinSession}
-              onInvite={onInvite}
-            />
+            <section hidden={panel !== 1} aria-labelledby="home-together" className="min-w-0 space-y-4">
+              <FriendsOnlineSection
+                onlineFriends={onlineFriends}
+                error={friendsError}
+                retry={retryFriends}
+                onOpenFriends={onOpenFriends}
+                onJoinSession={onJoinSession}
+                onInvite={onInvite}
+              />
 
-            <SharedDailyGoals key={`shared:${profile.id}`} userId={profile.id} friends={friends}
-              friendsError={friendsError} friendsLoaded={friendsLoaded} onOpenFriends={onOpenFriends} />
-            <SharedFocusDates userId={profile.id} friends={friends} friendsLoaded={friendsLoaded}
-              friendsError={friendsError} onOpenFriends={onOpenFriends} onOpenRoom={onFocus} onInvite={onInvite} onlineFriends={onlineFriends}
-              roomDisabled={connectionState !== "connected" || !!activeSessionId} />
-          </section>
+              <SharedDailyGoals key={`shared:${profile.id}`} userId={profile.id} friends={friends}
+                friendsError={friendsError} friendsLoaded={friendsLoaded} onOpenFriends={onOpenFriends} />
+              <SharedFocusDates userId={profile.id} friends={friends} friendsLoaded={friendsLoaded}
+                friendsError={friendsError} onOpenFriends={onOpenFriends} onOpenRoom={onFocus} onInvite={onInvite} onlineFriends={onlineFriends}
+                roomDisabled={connectionState !== "connected" || !!activeSessionId} />
+            </section>
 
-          <section aria-labelledby="home-progress" className="min-w-0 space-y-4">
-            <p id="home-progress" className="font-display text-3xl font-semibold text-ink">Progress</p>
-            {!loading && personalStats && (
-              <div className="flex gap-2">
-                <QuickStat
-                  label="Total"
-                  value={formatDuration(personalStats.totalFocusTime)}
-                  accent
-                />
-                <QuickStat
-                  label="This Week"
-                  value={formatDuration(personalStats.weeklyFocusTime)}
-                />
-                <QuickStat
-                  label="Streak"
-                  value={`${personalStats.currentStreak}d`}
-                  accent
-                />
-              </div>
-            )}
-
-            {/* Zeros are only shown once a fetch has actually succeeded. Before,
-                a failed load rendered "0m / 0m / 0d" — identical to a brand-new
-                account — so someone with a 40-day streak and one bad request was
-                told their history was gone. */}
-            {!loading && !personalStats && loaded && !statsError && (
-              <div className="flex gap-2">
-                <QuickStat label="Total" value="0m" />
-                <QuickStat label="This Week" value="0m" />
-                <QuickStat label="Streak" value="0d" />
-              </div>
-            )}
-
-            {!loading && statsError && (
-              <div
-                role="alert"
-                className="flex items-center gap-3 bg-surface border border-danger/30 rounded-xl px-4 py-3"
-              >
-                <div className="flex-1 min-w-0">
-                  <p className="text-danger text-xs font-semibold">
-                    Couldn&apos;t load your stats
-                  </p>
-                  <p className="text-faint text-[11px] mt-0.5">
-                    Your history is safe — this was a connection problem.
-                  </p>
+            <section hidden={panel !== 2} aria-labelledby="home-progress" className="min-w-0 space-y-4">
+              {!loading && personalStats && (
+                <div className="flex gap-2">
+                  <QuickStat
+                    label="Total"
+                    value={formatDuration(personalStats.totalFocusTime)}
+                    accent
+                  />
+                  <QuickStat
+                    label="This Week"
+                    value={formatDuration(personalStats.weeklyFocusTime)}
+                  />
+                  <QuickStat
+                    label="Streak"
+                    value={`${personalStats.currentStreak}d`}
+                    accent
+                  />
                 </div>
-                <Button variant="surface" size="sm" onClick={retryStats}>
-                  Retry
-                </Button>
-              </div>
-            )}
+              )}
 
-            <WeeklyDuoRecap key={`weekly:${profile.id}`} userId={profile.id} connected={connectionState === "connected"} />
+              {/* Zeros are only shown once a fetch has actually succeeded. Before,
+                  a failed load rendered "0m / 0m / 0d" — identical to a brand-new
+                  account — so someone with a 40-day streak and one bad request was
+                  told their history was gone. */}
+              {!loading && !personalStats && loaded && !statsError && (
+                <div className="flex gap-2">
+                  <QuickStat label="Total" value="0m" />
+                  <QuickStat label="This Week" value="0m" />
+                  <QuickStat label="Streak" value="0d" />
+                </div>
+              )}
 
-            <SharedMilestones key={`milestones:${profile.id}`} userId={profile.id} connected={connectionState === "connected"} />
-          </section>
+              {!loading && statsError && (
+                <div
+                  role="alert"
+                  className="flex items-center gap-3 bg-surface border border-danger/30 rounded-xl px-4 py-3"
+                >
+                  <div className="flex-1 min-w-0">
+                    <p className="text-danger text-xs font-semibold">
+                      Couldn&apos;t load your stats
+                    </p>
+                    <p className="text-faint text-[11px] mt-0.5">
+                      Your history is safe — this was a connection problem.
+                    </p>
+                  </div>
+                  <Button variant="surface" size="sm" onClick={retryStats}>
+                    Retry
+                  </Button>
+                </div>
+              )}
+
+              <WeeklyDuoRecap key={`weekly:${profile.id}`} userId={profile.id} connected={connectionState === "connected"} />
+
+              <SharedMilestones key={`milestones:${profile.id}`} userId={profile.id} connected={connectionState === "connected"} />
+            </section>
+          </div>
         </div>
       </div>
       {accountSettingsOpen ? (

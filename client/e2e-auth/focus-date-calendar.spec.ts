@@ -20,6 +20,8 @@ test("accepted focus dates download private calendar copies, preserve timezones 
   const regionA = a.page.getByRole("region",{ name:"Shared focus dates",exact:true });
   const regionB = b.page.getByRole("region",{ name:"Shared focus dates",exact:true });
   await a.page.reload(); await b.page.reload();
+  await a.page.getByRole("button", { name: "Together", exact: true }).click();
+  await b.page.getByRole("button", { name: "Together", exact: true }).click();
   await expect(regionA.getByText("Waiting for your friend to accept",{ exact:true })).toBeVisible();
   for (const region of [regionA,regionB]) await expect(region.getByRole("button",{ name:"Add to calendar",exact:true })).toHaveCount(0);
   await regionB.getByRole("button",{ name:"Accept date",exact:true }).click();
@@ -61,12 +63,14 @@ test("accepted focus dates download private calendar copies, preserve timezones 
   requireSuccess(focus.error,"Read unchanged focus after export"); expect(focus.data).toEqual([]);
   await a.page.bringToFront();
   await a.page.reload();
+  await a.page.getByRole("button", { name: "Together", exact: true }).click();
   await regionA.getByRole("button",{ name:"Add to calendar",exact:true }).click();
   const restored = regionA.getByRole("group",{ name:"Calendar export",exact:true });
   await expect(restored.getByLabel("Calendar block length")).toHaveValue("50");
   await expect(restored.getByLabel("Calendar reminder")).toHaveValue("0");
   await restored.getByLabel("Calendar reminder").selectOption("10");
   await a.page.reload();
+  await a.page.getByRole("button", { name: "Together", exact: true }).click();
   await regionA.getByRole("button",{ name:"Add to calendar",exact:true }).click();
   await expect(regionA.getByLabel("Calendar reminder")).toHaveValue("10");
   const panel = regionA.getByRole("group",{ name:"Calendar export",exact:true });

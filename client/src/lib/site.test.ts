@@ -7,6 +7,7 @@ import {
   SITE_TAGLINE,
   SITE_URL,
 } from "./site";
+import { HEART_PALETTE } from "./palette";
 import { alt, size } from "../app/opengraph-image";
 import manifest from "../app/manifest";
 
@@ -53,6 +54,13 @@ describe("icon and splash colours", () => {
     // A/B — both SVGs were fill="#10b981".
     expect(ICON).not.toMatch(/#10b981/i);
     expect(APPLE).not.toMatch(/#10b981/i);
+  });
+
+  it("uses the header heart colours only for the browser tab", () => {
+    const tab = readFileSync(path.join(__dirname, "../../public/tab-heart.svg"), "utf8");
+    expect(tab).toContain(HEART_PALETTE.H);
+    expect(tab).toContain(HEART_PALETTE.h);
+    expect(manifest().icons?.[0].src).toBe("/icon.svg");
   });
 
   it("paints the duo mark on charcoal, with paper for the two people", () => {

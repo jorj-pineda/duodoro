@@ -23,6 +23,7 @@ test('both people see the same saved duo milestones without solo or interrupted 
   const region = (page: typeof a.page) => page.getByRole('region', { name: 'Shared milestones' });
   for (const [actor, partner] of [[a, 'Milestone Beta'], [b, 'Milestone Alpha']] as const) {
     await actor.page.reload();
+    await actor.page.getByRole("button", { name: "Progress", exact: true }).click();
     await expect(region(actor.page).getByText('With ' + partner)).toBeVisible();
     await expect(region(actor.page).getByText('9 completed rounds · 1h 0m together')).toBeVisible();
     const achieved = region(actor.page).getByRole('list', { name: 'Achieved with ' + partner });
@@ -55,7 +56,9 @@ test('both people see the same saved duo milestones without solo or interrupted 
     if (retryClicked) await route.continue();
     else await route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"Unavailable"}' });
   });
-  await a.page.reload(); await expect(region(a.page).getByRole('alert')).toContainText("Couldn't load");
+  await a.page.reload();
+  await a.page.getByRole("button", { name: "Progress", exact: true }).click();
+  await expect(region(a.page).getByRole('alert')).toContainText("Couldn't load");
   const retry = region(a.page).getByRole('button', { name: 'Retry milestones' });
   await retry.evaluate(button => button.addEventListener('click', () => {
     document.documentElement.dataset.milestonesRetryClicked = 'true';
@@ -65,5 +68,7 @@ test('both people see the same saved duo milestones without solo or interrupted 
   await retry.click();
   await expect(region(a.page).getByText('10 rounds together', { exact: true })).toHaveCount(1);
   await a.page.unroute('**/rest/v1/rpc/get_duo_stats');
-  await a.page.reload(); await expect(region(a.page).getByText('10 rounds together', { exact: true })).toHaveCount(1);
+  await a.page.reload();
+  await a.page.getByRole("button", { name: "Progress", exact: true }).click();
+  await expect(region(a.page).getByText('10 rounds together', { exact: true })).toHaveCount(1);
 });
