@@ -263,6 +263,12 @@ export default function GameWorld({
     sceneWidth,
   );
 
+  // The outer pet slots shift each avatar inward, independently of its walk.
+  const gap = useTransform(() => sceneWidth + partnerX.get() - myX.get() - CHAR_W * artPx
+    - (myPet ? PET_STAGE_SIZE[myPetStage ?? "grown"].w * artPx + 4 : 0)
+    - (partnerPet ? PET_STAGE_SIZE[partnerPetStage ?? "grown"].w * artPx + 4 : 0));
+  const reverseGap = useTransform(gap, value => -value);
+
   return (
     <ScenePixel value={artPx}>
     <div ref={sceneRef} className="relative w-full h-full">
@@ -377,7 +383,7 @@ export default function GameWorld({
         className="absolute z-20"
         style={{ bottom: GROUND, left: 0, x: myX }}
       >
-        {myReaction && <PixelReaction key={myReaction.id} reaction={myReaction.reaction} side="right" name={myName ?? "You"} />}
+        {myReaction && <PixelReaction key={myReaction.id} reaction={myReaction.reaction} side="right" distance={partner ? gap : undefined} height={sceneHeight} name={myName ?? "You"} />}
         <div className="flex items-end gap-1">
           {myPet && (
             <Standing shadow={petShadow(myPetStage)}>
@@ -416,7 +422,7 @@ export default function GameWorld({
           className="absolute z-20"
           style={{ bottom: GROUND, right: 0, x: partnerX }}
         >
-          {partnerReaction && <PixelReaction key={partnerReaction.id} reaction={partnerReaction.reaction} name={partnerName ?? "Partner"} />}
+          {partnerReaction && <PixelReaction key={partnerReaction.id} reaction={partnerReaction.reaction} side="left" distance={reverseGap} height={sceneHeight} name={partnerName ?? "Partner"} />}
           <div
             className={`flex items-end gap-1 transition-opacity duration-500 ${
               partnerDisconnected ? "opacity-40" : ""

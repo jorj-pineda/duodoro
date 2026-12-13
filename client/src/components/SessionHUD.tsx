@@ -165,7 +165,7 @@ export default function SessionHUD({
 
   return (
     <div ref={scroll} className="session-hud-scroll min-h-0 flex-1 flex items-start justify-center px-3 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] overflow-y-auto">
-      <div className="hud-card pixel-frame w-full max-w-[400px] bg-surface text-ink px-4 sm:px-7 py-5 flex flex-col items-center gap-4 mb-4">
+      <div data-phase={phase} className="hud-card pixel-frame w-full max-w-[400px] bg-surface text-ink px-4 sm:px-7 py-5 flex flex-col items-center gap-4 mb-4">
         <div role="status" aria-live="polite" className="font-display text-2xl font-semibold text-center text-ink">
           {phaseLabel[phase](playerCount)}
         </div>
@@ -310,17 +310,22 @@ export default function SessionHUD({
         {!sessionStarted && phase === "waiting" && timerPresets}
 
         {idle && (
-          <PetPicker
-            selected={myPet}
-            onSelect={onPetSelect}
-            isPremium={isPremium}
-            onPremiumClick={onPremiumClick}
-          />
+          <div className="room-pet-dock">
+            <PetPicker
+              selected={myPet}
+              onSelect={onPetSelect}
+              isPremium={isPremium}
+              onPremiumClick={onPremiumClick}
+            />
+          </div>
         )}
 
-        {!quiet && companionNames}
-
-        {!quiet && (phase === "waiting" || phase === "focus" || !recap) && companionGrowth}
+        {!quiet && (
+          <div className="room-companions flex flex-col items-center gap-2 w-full max-w-xs empty:hidden">
+            {companionNames}
+            {(phase === "waiting" || phase === "focus" || !recap) && companionGrowth}
+          </div>
+        )}
 
         {/* Player indicators */}
         {!quiet && <div className="flex items-center gap-2">
@@ -350,7 +355,7 @@ export default function SessionHUD({
           )}
         </div>}
 
-        {!quiet && reactions}
+        {!quiet && <div className={idle ? "lobby-reactions" : "empty:hidden"}>{reactions}</div>}
 
         {(idle || phase === "focus") && quietFocusSetting && (
           <div key="quiet-focus-setting" className="w-full flex justify-center">
@@ -360,7 +365,7 @@ export default function SessionHUD({
         {miniTimer}
 
         {preferenceStatus && <div className="w-full max-w-xs">{preferenceStatus}</div>}
-        <div className="flex w-full max-w-xs flex-wrap items-center justify-center gap-2 border-t border-line pt-3">
+        <div className="room-exit-footer flex w-full max-w-xs flex-wrap items-center justify-center gap-2 border-t border-line pt-3">
           {onWrapUp && <button className="min-h-11 px-3 text-sm text-ink border border-line rounded" onClick={onWrapUp}>Done for today?</button>}
           <button
             onClick={onLeave}

@@ -23,7 +23,9 @@ test("timer progress follows real phase time, restores on reload, and fits compa
   await page.reload();
   await expect(focus).toBeVisible();
   expect(Number(await focus.getAttribute("aria-valuenow"))).toBeGreaterThanOrEqual(beforeReload);
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.screenshot({ path: test.info().outputPath("timer-focus-desktop.png") });
+  expect(await page.locator(".session-hud-scroll").evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
   async function checkLayout(name: "Focus progress" | "Break progress") {
     const bar = page.getByRole("progressbar", { name, exact: true });
     const box = await bar.boundingBox();

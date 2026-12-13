@@ -44,8 +44,8 @@ it("explains room setup and privacy even after dismissing the Home tip", () => {
   fireEvent.click(screen.getByRole("button"));
   view.rerender(<FirstSessionGuidance userId="room-user" room />);
   expect(screen.getByRole("complementary",{ name:"Room setup guidance" })).toBeVisible();
-  expect(screen.getByText(/Choose your timer settings before starting/)).toBeVisible();
-  expect(screen.getByText(/Saving an intention shares it/)).toHaveTextContent(/Reflections.*stay private/);
+  expect(screen.getByText(/Set your timer.*The host starts/)).toBeVisible();
+  expect(screen.getByText(/Saved intentions are shared/)).toHaveTextContent(/Reflections.*stay private/);
   fireEvent.click(screen.getByRole("button",{ name:"Dismiss room setup tip" }));
   view.unmount(); render(<FirstSessionGuidance userId="room-user" room />);
   expect(screen.queryByRole("complementary")).toBeNull();

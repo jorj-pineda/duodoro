@@ -43,6 +43,22 @@ test('keep screen awake holds a lock only during focus and restores it on tab re
   const awake = a.page.getByRole('checkbox', { name: 'Keep screen awake while focusing' });
   await expect(awake).toBeEnabled();
   await expect(awake).not.toBeChecked();
+  const help = a.page.locator('#awake-help');
+  await expect(help).toBeHidden();
+  await awake.hover();
+  await expect(help).toBeVisible();
+  await help.hover({ timeout: 2000 });
+  await expect(help).toBeVisible();
+  await a.page.mouse.move(0, 0);
+  await expect(help).toBeHidden();
+  await a.page.getByRole('checkbox', { name: 'Quiet focus mode' }).focus();
+  await a.page.keyboard.press('Tab');
+  await expect(awake).toBeFocused();
+  await expect(help).toBeVisible();
+
+  await a.page.keyboard.press('Escape');
+  await expect(help).toBeHidden();
+  await expect(awake).toBeFocused();
 
   // Off by default: focusing does not touch the API.
   await a.page.getByRole('button', { name: 'Flowmodoro', exact: true }).click();

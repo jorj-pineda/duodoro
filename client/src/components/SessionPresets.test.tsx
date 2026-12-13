@@ -5,6 +5,7 @@ beforeEach(() => localStorage.clear());
 it('applies built-in settings only on selection, and saves/uses/removes named favorites', () => {
   const apply = vi.fn();
   render(<SessionPresets userId="ui" current={{ mode: 'pomodoro', focus: 40, break: 8 }} onApply={apply} />);
+  fireEvent.click(screen.getByText("Session presets"));
   expect(apply).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Quick focus · 15/3m' }));
   expect(apply).toHaveBeenLastCalledWith(expect.objectContaining({ mode: 'pomodoro', focus: 15, break: 3 }));

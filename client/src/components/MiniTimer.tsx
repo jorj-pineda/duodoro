@@ -1,5 +1,6 @@
 "use client";
 
+import RoomChoice from "./RoomChoice";
 import { createPortal } from "react-dom";
 import type { GamePhase } from "./GameWorld";
 import { useMiniTimerSupported } from "@/hooks/useMiniTimer";
@@ -45,14 +46,14 @@ export function MiniTimerToggle({ opened, failed, onOpen, onClose }: {
   const supported = useMiniTimerSupported();
   if (!supported) return null;
   return (
-    <div className="w-full max-w-xs flex flex-col items-center">
-      <button type="button" onClick={opened ? onClose : onOpen}
+    <RoomChoice className="flex flex-col items-center">
+      <button aria-describedby={failed ? undefined : "mini-help"} type="button" onClick={opened ? onClose : onOpen}
         className="min-h-11 rounded-lg px-3 text-xs font-semibold text-muted underline-offset-4 hover:text-ink hover:underline">
         {opened ? "Close mini timer" : "Open mini timer"}
       </button>
       {failed
         ? <p role="status" className="text-center text-xs text-muted">Your browser didn&apos;t open the mini timer. Try again.</p>
-        : <p className="text-center text-xs text-faint">Stays on top while you work in other apps.</p>}
-    </div>
+        : <p id="mini-help" role="tooltip" className="room-help">Stays on top while you work in other apps.</p>}
+    </RoomChoice>
   );
 }

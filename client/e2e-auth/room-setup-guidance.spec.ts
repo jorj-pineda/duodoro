@@ -9,8 +9,11 @@ test("room setup guidance is optional, private about reflections and reachable o
   const start = a.page.getByRole("button",{ name:"Start solo",exact:true }); await expect(start).toBeVisible();
   const room = await a.page.evaluate(() => localStorage.getItem("duodoro:session")); if (room) roomCodes.add(room);
   const guide = a.page.getByRole("complementary",{ name:"Room setup guidance" });
-  await expect(guide).toContainText("Saving an intention shares it with your room partner");
-  await expect(guide).toContainText("Reflections written after a session stay private");
+  await expect(guide).toContainText("Saved intentions are shared in this room");
+  await expect(guide).toContainText("Reflections stay private");
+  await a.page.setViewportSize({ width:1280,height:800 });
+  await a.page.screenshot({ path:test.info().outputPath("laptop.png") });
+  expect(await a.page.locator(".session-hud-scroll").evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
   for (const viewport of [{ width:390,height:844 },{ width:844,height:390 }]) {
     await a.page.setViewportSize(viewport); await guide.scrollIntoViewIfNeeded();
     expect(await a.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

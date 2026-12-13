@@ -11,8 +11,8 @@ describe('pixel reactions', () => {
       for (const key of keysUsed(art.map)) expect(art.palette).toHaveProperty(key);
       for (const px of [2, 3]) {
         const view = render(<ScenePixel value={px}><PixelReaction reaction={reaction as keyof typeof REACTION_ART} name="Alice" /></ScenePixel>);
-        expect(view.container.querySelector('svg')).toHaveAttribute('width', String(art.map[0].length * px));
-        expect(view.container.querySelector('svg')).toHaveAttribute('height', String(art.map.length * px));
+        expect(view.container.querySelector('svg')).toHaveAttribute('width', String((art.map[0].length + 2) * px));
+        expect(view.container.querySelector('svg')).toHaveAttribute('height', String((art.map.length + 2) * px));
         expect(screen.getByRole('img')).toHaveAccessibleName(`Alice sent a ${reaction} reaction`);
         view.unmount();
       }
