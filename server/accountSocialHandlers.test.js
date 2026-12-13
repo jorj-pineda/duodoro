@@ -52,14 +52,23 @@ describe('account handlers', () => {
     expect(broadcastPresence).toHaveBeenCalledWith('verified-user', true);
   });
 
+  function verifiedSession(socket) {
+    socket.connected = true;
+    socket.handshake = { auth: { token: sessionToken(10) } };
+    return { auth: { getUser: vi.fn().mockResolvedValue({
+      data: { user: { id: socket.userId, email: 'verified@example.com' } },
+    }) } };
+  }
+
   it('deletes only the verified account and disconnects all of its tabs', async () => {
     const payloads = capturePayloadHandlers();
     const socket = {
       id: 'socket-1',
       userId: 'verified-user',
-      userEmail: 'verified@example.com',
+      userEmail: 'old@example.com',
       on: vi.fn(),
     };
+    const supabase = verifiedSession(socket);
     const matchingTab = { userId: 'verified-user', disconnect: vi.fn() };
     const otherTab = { userId: 'other-user', disconnect: vi.fn() };
     const deleteAccount = vi.fn().mockResolvedValue(undefined);
@@ -75,7 +84,7 @@ describe('account handlers', () => {
         ['other', otherTab],
       ]) } },
       onPayload: payloads.onPayload,
-      supabase: { privileged: true },
+      supabase,
       presence: { add: vi.fn() },
       broadcastPresence: vi.fn(),
       removeUserFromLiveSessions,
@@ -91,7 +100,7 @@ describe('account handlers', () => {
     }, respond);
 
     expect(deleteAccount).toHaveBeenCalledWith(
-      { privileged: true },
+      supabase,
       { userId: 'verified-user', email: 'verified@example.com' },
     );
     expect(prepareAccountDeletion).toHaveBeenCalledWith('verified-user');
@@ -115,7 +124,7 @@ describe('account handlers', () => {
       socket,
       io: { sockets: { sockets: new Map() } },
       onPayload: payloads.onPayload,
-      supabase: {},
+      supabase: verifiedSession(socket),
       presence: { add: vi.fn() },
       broadcastPresence: vi.fn(),
       removeUserFromLiveSessions: vi.fn(),
@@ -141,11 +150,12 @@ describe('account handlers', () => {
     const payloads = capturePayloadHandlers();
     const deleteAccount = vi.fn();
     const respond = vi.fn();
+    const socket = { id: 'socket-1', userId: 'user-1', on: vi.fn() };
     registerAccountHandlers({
-      socket: { id: 'socket-1', userId: 'user-1', on: vi.fn() },
+      socket,
       io: { sockets: { sockets: new Map() } },
       onPayload: payloads.onPayload,
-      supabase: {},
+      supabase: verifiedSession(socket),
       presence: { add: vi.fn() },
       broadcastPresence: vi.fn(),
       removeUserFromLiveSessions: vi.fn(),
@@ -268,3 +278,29 @@ describe('social handlers', () => {
     expect(areFriends).not.toHaveBeenCalled();
   });
 });
+
+it.each(['stale', 'revoked', 'different account', 'offline', 'missing'])('blocks %s sessions before discarding pending rounds', async reason => {
+  const payloads = capturePayloadHandlers();
+  const prepareAccountDeletion = vi.fn();
+  const respond = vi.fn();
+  const token = sessionToken(reason === 'stale' ? 301 : 10);
+  const getUser = vi.fn(async () => {
+    if (reason === 'offline') throw new Error('offline');
+    if (reason === 'revoked') return { data: { user: null }, error: {} };
+    return { data: { user: { id: reason === 'different account' ? 'other' : 'verified-user' } } };
+  });
+  const socket = { userId: 'verified-user', on: vi.fn(), connected: true,
+    handshake: { auth: { token: reason === 'missing' ? undefined : token } } };
+  registerAccountHandlers({ socket, supabase: { auth: { getUser } }, onPayload: payloads.onPayload,
+    prepareAccountDeletion, metrics: fakeMetrics(), logger: fakeLogger() });
+  await payloads.handlers.get('delete_account')({ confirmation: 'DELETE' }, respond);
+  expect(prepareAccountDeletion).not.toHaveBeenCalled();
+  expect(respond).toHaveBeenCalledWith(expect.objectContaining({ ok: false }));
+  expect(socket.accountDeletionPending).toBe(false);
+});
+
+function sessionToken(age) {
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { session_id: 'session', exp: now + 600, iat: now, amr: [{ method: 'oauth', timestamp: now - age }] };
+  return 'header.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.signature';
+}

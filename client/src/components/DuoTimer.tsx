@@ -96,6 +96,15 @@ function DuoTimerContent() {
     window.setTimeout(() => setErrorToast(null), 4000);
   };
 
+  const handleSignOut = async () => {
+    try {
+      const { signOut } = await import("@/lib/supabase");
+      await signOut();
+    } catch {
+      showError("Couldn’t confirm sign-out. You may still be signed in. Check your connection and try again.");
+    }
+  };
+
   const { appStep, setAppStep, profile, myAvatar, isPremium, displayName, sb, refreshProfilePresence } =
     auth;
   const initial = displayName.charAt(0).toUpperCase();
@@ -554,10 +563,7 @@ function DuoTimerContent() {
           onEditAvatar={() => setAppStep("avatar")}
           onChangeUsername={() => setUsernameModalOpen(true)}
           onChangeDisplayName={() => setDisplayNameModalOpen(true)}
-          onSignOut={async () => {
-            const { signOut } = await import("@/lib/supabase");
-            await signOut();
-          }}
+          onSignOut={handleSignOut}
           onAccountDeleted={async () => {
             localStorage.removeItem("duodoro_profile");
             localStorage.removeItem("duodoro:session");
@@ -703,9 +709,8 @@ function DuoTimerContent() {
             setProfileMenuOpen(false);
           }}
           onSignOut={async () => {
-            const { signOut } = await import("@/lib/supabase");
-            await signOut();
             setProfileMenuOpen(false);
+            await handleSignOut();
           }}
         />
 
