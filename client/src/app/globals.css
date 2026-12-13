@@ -418,3 +418,25 @@ body {
     padding-bottom: calc(1rem + env(safe-area-inset-bottom));
   }
 }
+
+.home-arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+.home-arrow:hover { color: var(--ink); background: var(--raise); }
+
+@media (min-width: 1024px) {
+  .home-arrow {
+    position: absolute;
+    top: calc(42dvh - 44px);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: 0 2px 0 var(--line);
+  }
+  .home-previous { right: calc(100% + 6px); }
+  .home-next { left: calc(100% + 6px); }
+}

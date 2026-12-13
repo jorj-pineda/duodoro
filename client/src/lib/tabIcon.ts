@@ -6,7 +6,7 @@ export const TAB_ICON_STEPS = 16;
 const STEP = 32;
 
 /**
- * The duo mark, its tile filling from the bottom with focus or break progress.
+ * The pixel heart, its tile filling from the bottom with focus or break progress.
  * Other phases return null so the normal site icon shows. Flow focus has no
  * end, so its tile is full.
  */
@@ -25,8 +25,7 @@ export function tabIconHref({ phase, serverMode, phaseProgress }: {
     + `<g clip-path="url(#t)"><rect width="512" height="512" fill="${DARK_BG}"/>`
     + (height ? `<rect y="${512 - height}" width="512" height="${height}" fill="${fill}"/>` : "")
     + `</g>`
-    + `<circle cx="180" cy="256" r="72" fill="${PAPER}"/>`
-    + `<circle cx="332" cy="256" r="72" fill="${PAPER}"/>`
+    + `<path transform="translate(128 128) scale(32)" fill="${PAPER}" d="M1 1h2v1h2V1h2v1h1v2H7v1H6v1H5v1H3V6H2V5H1V4H0V2h1Z"/>`
     + `</svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }

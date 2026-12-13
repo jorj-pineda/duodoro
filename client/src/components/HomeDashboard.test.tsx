@@ -248,3 +248,20 @@ describe("first-session guidance eligibility", () => {
     expect(screen.queryByRole("complementary", { name: "First-session guidance" })).toBeNull();
   });
 });
+
+it("cycles both ways through Home and keeps inactive panels mounted but hidden", () => {
+  renderHome();
+  const today = screen.getByRole("region", { name: "Today" });
+  const next = screen.getByRole("button", { name: "Next home section" });
+  fireEvent.click(next);
+  expect(today.hidden).toBe(true);
+  expect(screen.getByRole("region", { name: "Together" })).toBeTruthy();
+  fireEvent.click(next);
+  expect(screen.getByRole("region", { name: "Progress" })).toBeTruthy();
+  fireEvent.click(next);
+  expect(screen.getByRole("region", { name: "Today" })).toBe(today);
+  fireEvent.click(screen.getByRole("button", { name: "Previous home section" }));
+  expect(screen.getByRole("button", { name: "Progress" }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Today" }));
+  expect(today.hidden).toBe(false);
+});

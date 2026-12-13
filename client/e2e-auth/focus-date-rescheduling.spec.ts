@@ -13,6 +13,8 @@ test("both participants agree a replacement while the original date remains acce
   const id = proposed.data![0].id;
   requireSuccess((await b.client.rpc("respond_focus_date",{ p_id:id,p_expected_version:1,p_status:"accepted" })).error,"Accept date");
   await a.page.reload(); await b.page.reload();
+  await a.page.getByRole("button", { name: "Together", exact: true }).click();
+  await b.page.getByRole("button", { name: "Together", exact: true }).click();
   const region = a.page.getByRole("region",{ name:"Shared focus dates" });
   await region.getByRole("button",{ name:"Propose a new time" }).click();
   const replacement = await a.page.evaluate(() => {

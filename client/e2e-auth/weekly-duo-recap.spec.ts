@@ -24,6 +24,7 @@ test('weekly recap shows completed shared focus and retries without exposing sol
   await save([b.id], 2400);
   await save([a.id, b.id], 600, false);
   await a.page.reload();
+  await a.page.getByRole("button", { name: "Progress", exact: true }).click();
   const recap = a.page.getByRole('region', { name: 'Weekly duo recap' });
   await expect(recap.getByText('With Recap Beta')).toBeVisible();
   await expect(recap.getByText('20m together', { exact: true })).toBeVisible();
@@ -42,6 +43,7 @@ test('weekly recap shows completed shared focus and retries without exposing sol
     await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Unavailable' }) });
   });
   await a.page.reload();
+  await a.page.getByRole("button", { name: "Progress", exact: true }).click();
   await expect(recap.getByRole('alert')).toContainText("Couldn't load");
   const retry = recap.getByRole('button', { name: 'Retry weekly recap' });
   // During the outage Retry is stable: prove it reaches the network and keeps
