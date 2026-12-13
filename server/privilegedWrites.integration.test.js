@@ -418,3 +418,15 @@ describe("completed focus recording (migration 022)", () => {
 });
 
 
+
+liveIt("Auth rejects a signed-out session before its access token expires", async () => {
+  const user = await makeUser("session-check");
+  const client = await asUser(user);
+  const { data: { session } } = await client.auth.getSession();
+  const token = session.access_token;
+  expect((await admin.auth.getUser(token)).data.user?.id).toBe(user.id);
+  expect((await client.auth.signOut()).error).toBeNull();
+  const check = await admin.auth.getUser(token);
+  expect(check.data.user).toBeNull();
+  expect(check.error).toBeTruthy();
+});
