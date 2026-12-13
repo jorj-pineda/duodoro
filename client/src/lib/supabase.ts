@@ -34,6 +34,7 @@ export async function signInWithProvider(provider: "google" | "discord") {
 }
 
 export async function signOut() {
+  const { error } = await getSupabase().auth.signOut();
+  if (error) throw error;
   clearBrowserReflectionDrafts();
-  await getSupabase().auth.signOut();
 }

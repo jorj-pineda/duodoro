@@ -86,7 +86,7 @@ if (!Number.isInteger(focusSaveHighWater) || focusSaveHighWater < 1 || focusSave
 const clientEvents = new Set(CLIENT_EVENT_NAMES);
 const asyncEvents = new Set(['create_session', 'join_session', 'send_invite', 'get_online_friends', 'delete_account']);
 const accountKey = socket => socket.userId || `development:${socket.id}`;
-const eventActions = { start_session: 'roundControl', finish_flow_focus: 'roundControl', get_online_friends: 'onlineFriends', request_sync: 'sync', set_pet: 'pet' };
+const eventActions = { delete_account: 'deleteAccount', start_session: 'roundControl', finish_flow_focus: 'roundControl', get_online_friends: 'onlineFriends', request_sync: 'sync', set_pet: 'pet' };
 
 app.use((req, res, next) => {
   if (req.path === '/health') return next();
@@ -726,6 +726,7 @@ io.on('connection', (socket) => {
     const action = eventActions[event];
     if (action && !abuse.action(action, accountKey(socket))) {
       if (event === 'get_online_friends' && typeof args.at(-1) === 'function') args.at(-1)([]);
+      else if (event === 'delete_account' && typeof args.at(-1) === 'function') args.at(-1)({ ok: false, message: 'Wait a minute before trying again.' });
       else socket.emit('session_error', { message: 'Too many requests. Wait a moment and retry.' });
       return;
     }

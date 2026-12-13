@@ -2,6 +2,24 @@ const { deleteAccountData } = require('./accountDeletion');
 const { parseDeleteAccount } = require('./payloadParsers');
 const { correlationRef, safeErrorFields } = require('./observability');
 
+// Use the authentication time, not iat: a token refresh is not a new sign-in.
+// Only inspect the handshake token already verified by Auth at connection time.
+async function recentAccount(socket, supabase) {
+  const token = socket.handshake?.auth?.token;
+  if (!token || !supabase) return null;
+  const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
+  const now = Math.floor(Date.now() / 1000);
+  if (!claims.session_id || !Array.isArray(claims.amr) ||
+      !claims.amr.some(entry => entry?.method === 'oauth' && Number.isSafeInteger(entry.timestamp)
+        && entry.timestamp <= now && now - entry.timestamp < 300)) return null;
+
+  // Ask Auth again so a sign-out on another device also blocks deletion.
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || data?.user?.id !== socket.userId || !socket.connected ||
+      !(claims.exp * 1000 > Date.now())) return null;
+  return data.user;
+}
+
 function registerAccountHandlers({
   socket,
   io,
@@ -46,10 +64,16 @@ function registerAccountHandlers({
     const userId = socket.userId;
     let prepared;
     try {
+      const account = await recentAccount(socket, supabase);
+      if (!account) {
+        socket.accountDeletionPending = false;
+        respond({ ok: false, message: 'Sign out and sign back in with the same account, then try again within five minutes.' });
+        return;
+      }
       prepared = await prepareAccountDeletion(userId);
       await deleteAccount(supabase, {
         userId,
-        email: socket.userEmail,
+        email: account.email || null,
       });
     } catch (error) {
       prepared?.abort();

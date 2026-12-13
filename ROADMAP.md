@@ -53,6 +53,10 @@ for exercising the deployed client → server → database flow.
       CI audit follow-up patches the existing `proxy-addr` and `source-map-js`
       transitive dependencies to 2.0.8 and 1.2.2 respectively.
 
+- [x] Account safeguards (2026-12-13). Sign-out errors surface on Home and in
+      rooms. Account deletion rechecks the session with Auth and requires OAuth
+      within five minutes before discarding pending focus (`accountHandlers.js`).
+
 - [x] Room layout and reactions (2026-12-13). Hearts and stars arc to the
       other player while waves stay above the sender. The desktop lobby uses
       smaller tip and companion bubbles, collapsible presets and header exits.

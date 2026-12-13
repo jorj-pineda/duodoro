@@ -179,3 +179,14 @@ it('applies backpressure to new rounds while preserving Stop and exactly one rec
   const resumed = once(a.socket, 'phase_change'); a.socket.emit('start_session', { sessionId: a.sessionId, mode: 'flow', focusDuration: 1500, breakDuration: 300 });
   expect((await resumed).phase).toBe('focus');
 });
+
+it('limits repeated deletion requests across tabs and acknowledges the refusal', async () => {
+  const { url } = await boot({ supabase: database() });
+  const first = await client(url, 'same-owner');
+  const second = await client(url, 'same-owner');
+  const attempt = socket => socket.timeout(2000).emitWithAck('delete_account', { confirmation: 'DELETE' });
+  for (let i = 0; i < 3; ++i) {
+    expect(await attempt(first)).toMatchObject({ ok: false, message: expect.stringMatching(/sign back in/) });
+  }
+  expect(await attempt(second)).toEqual({ ok: false, message: 'Wait a minute before trying again.' });
+});

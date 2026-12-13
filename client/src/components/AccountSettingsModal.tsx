@@ -172,6 +172,10 @@ export default function AccountSettingsModal({
             identity. A shared round still waiting to save is discarded for both
             participants.
           </p>
+          <p className="text-sm text-muted mt-2">
+            For your protection, delete within five minutes of signing in.
+            If it’s been longer, sign out and sign back in with the same account first.
+          </p>
           <label className="block text-xs font-semibold text-muted mt-4">
             Type DELETE to confirm
             <input

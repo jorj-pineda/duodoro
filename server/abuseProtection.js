@@ -19,6 +19,7 @@ const DEFAULT_LIMITS = Object.freeze({
   httpGlobal: [1200, 60_000],
 });
 const ACTION_LIMITS = Object.freeze({
+  deleteAccount: [3, 60_000],
   createSession: [5, 60_000], joinSession: [30, 60_000],
   sendInvite: [10, 60_000], shareInvite: [10, 60_000],
   companionName: [20, 60_000], reaction: [1, 3000],
