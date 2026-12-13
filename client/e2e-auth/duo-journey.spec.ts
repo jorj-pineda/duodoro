@@ -161,7 +161,7 @@ test("two users preserve an invite, complete focus once, reconnect and go again"
     for (const actor of [a, b]) {
       await actor.page.getByRole("button", { name: /Leave room/ }).click();
       await expect(actor.page.getByRole("button", { name: "Focus", exact: true })).toBeVisible();
-      await expect(actor.page).toHaveTitle("Duodoro — Focus together, anywhere.");
+      await expect(actor.page).toHaveTitle("Duodoro");
     }
     await expect.poll(async () => {
       const profiles = await admin.from("profiles").select("current_session_id").in("id", [a.id, b.id]);
