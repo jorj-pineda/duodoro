@@ -8,6 +8,7 @@ test('favorites survive reload and presets start the existing Pomodoro and Flow 
   await onboard(a.page, 'Preset Alpha', `pa_${randomUUID().slice(0, 8)}`);
   await a.page.getByRole('button', { name: 'Focus', exact: true }).click();
   const presets = a.page.getByRole('region', { name: 'Session presets' });
+  await presets.locator('summary').click();
   await presets.getByRole('button', { name: 'Quick focus · 15/3m' }).click();
   await presets.getByRole('button', { name: 'Save current settings' }).click();
   await presets.getByRole('textbox', { name: 'Preset name' }).fill('Morning');
@@ -15,6 +16,7 @@ test('favorites survive reload and presets start the existing Pomodoro and Flow 
   const room = await a.page.evaluate(() => localStorage.getItem('duodoro:session'));
   if (!room) throw new Error('Missing presets test room'); roomCodes.add(room);
   await a.page.reload();
+  await presets.locator('summary').click();
   await expect(presets.getByRole('button', { name: 'Morning · 15/3m' })).toBeVisible();
   await presets.getByRole('button', { name: 'Deep focus · 50/10m' }).click();
   await presets.getByRole('button', { name: 'Morning · 15/3m' }).click();
@@ -25,6 +27,7 @@ test('favorites survive reload and presets start the existing Pomodoro and Flow 
   await expect(a.page).toHaveTitle(/14:\d\d · Focus · Duodoro|15:00 · Focus · Duodoro/);
   await expect(presets).toHaveCount(0);
   await a.page.getByRole('button', { name: 'Stop timer', exact: true }).click();
+  await presets.locator('summary').click();
   await presets.getByRole('button', { name: 'Flow · open-ended' }).click();
   await a.page.getByRole('button', { name: 'Start solo', exact: true }).click();
   await expect(a.page).toHaveTitle(/\d\d:\d\d · Flow · Duodoro/);

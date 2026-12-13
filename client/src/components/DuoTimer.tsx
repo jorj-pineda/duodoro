@@ -619,6 +619,9 @@ function DuoTimerContent() {
     );
   }
 
+  const wrapUp = () => {
+    if (profile && game.sessionId) setWrapScope({ owner: profile.id, room: game.sessionId });
+  };
   const companionGrowth = game.myPet ? <CompanionGrowth name={game.myPetName ?? undefined} seconds={game.companionFocusSeconds} grewTo={game.companionGrewTo}
     onRetry={game.retryCompanionProgress} onDismiss={game.dismissCompanionGrowth} /> : null;
 
@@ -689,6 +692,8 @@ function DuoTimerContent() {
           }}
           onToggleProfileMenu={() => setProfileMenuOpen((o) => !o)}
           onGoHome={() => setAppStep("home")}
+          onLeave={handleLeaveSession}
+          onWrapUp={wrapUp}
           onEditAvatar={() => {
             setAppStep("avatar");
             setProfileMenuOpen(false);
@@ -754,7 +759,7 @@ function DuoTimerContent() {
           onFinishFlow={game.finishFlowFocus}
           onShareInvite={handleShareInvite}
           shareInviteBusy={shareInviteBusy}
-          onWrapUp={() => { if (profile && game.sessionId) setWrapScope({ owner: profile.id, room: game.sessionId }); }}
+          onWrapUp={wrapUp}
           onLeave={handleLeaveSession}
           breakExtension={profile && <BreakExtension key={`extension:${profile.id}:${game.sessionId}:${game.phaseStartTime}`}
             state={game.breakExtension} userId={profile.id} connected={game.connectionState === "connected" && game.playerCount === 2 && !game.partnerDisconnected && Boolean(game.breakExtension?.eligibleUserIds.includes(game.partnerUserId ?? ""))}
