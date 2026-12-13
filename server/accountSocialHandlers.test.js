@@ -304,3 +304,31 @@ function sessionToken(age) {
   const claims = { session_id: 'session', exp: now + 600, iat: now, amr: [{ method: 'oauth', timestamp: now - age }] };
   return 'header.' + Buffer.from(JSON.stringify(claims)).toString('base64url') + '.signature';
 }
+
+it.each([
+  ['the OAuth window closes', 299, 1000],
+  ['Auth misses its deadline', 10, 6001],
+])('refuses a late success when %s', async (_, age, elapsed) => {
+  vi.useFakeTimers();
+  try {
+    const payloads = capturePayloadHandlers();
+    const prepareAccountDeletion = vi.fn();
+    const respond = vi.fn();
+    const socket = { userId: 'owner', connected: true, on: vi.fn(),
+      handshake: { auth: { token: sessionToken(age) } } };
+    let finish;
+    const getUser = () => new Promise(resolve => { finish = resolve; });
+    registerAccountHandlers({ socket, supabase: { auth: { getUser } }, onPayload: payloads.onPayload,
+      prepareAccountDeletion, metrics: fakeMetrics(), logger: fakeLogger() });
+    const request = payloads.handlers.get('delete_account')({ confirmation: 'DELETE' }, respond);
+    await vi.advanceTimersByTimeAsync(elapsed);
+    if (elapsed > 6000) expect(socket.accountDeletionPending).toBe(false);
+    finish({ data: { user: { id: 'owner' } } });
+    await request;
+    expect(prepareAccountDeletion).not.toHaveBeenCalled();
+    expect(respond).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ ok: false }));
+    expect(socket.accountDeletionPending).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
