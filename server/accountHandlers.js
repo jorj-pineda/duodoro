@@ -8,16 +8,26 @@ async function recentAccount(socket, supabase) {
   const token = socket.handshake?.auth?.token;
   if (!token || !supabase) return null;
   const claims = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
-  const now = Math.floor(Date.now() / 1000);
-  if (!claims.session_id || !Array.isArray(claims.amr) ||
-      !claims.amr.some(entry => entry?.method === 'oauth' && Number.isSafeInteger(entry.timestamp)
-        && entry.timestamp <= now && now - entry.timestamp < 300)) return null;
+  const fresh = () => {
+    const now = Math.floor(Date.now() / 1000);
+    return claims.session_id && claims.exp > now && Array.isArray(claims.amr) &&
+      claims.amr.some(entry => entry?.method === 'oauth' && Number.isSafeInteger(entry.timestamp)
+        && entry.timestamp <= now && now - entry.timestamp < 300);
+  };
+  if (!fresh()) return null;
 
-  // Ask Auth again so a sign-out on another device also blocks deletion.
-  const { data, error } = await supabase.auth.getUser(token);
-  if (error || data?.user?.id !== socket.userId || !socket.connected ||
-      !(claims.exp * 1000 > Date.now())) return null;
-  return data.user;
+  // Bound the entire Auth operation, including retries, before any destructive work.
+  let timer;
+  try {
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Authentication timeout')), 6000);
+    });
+    const { data, error } = await Promise.race([supabase.auth.getUser(token), deadline]);
+    if (error || data?.user?.id !== socket.userId || !socket.connected || !fresh()) return null;
+    return data.user;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function registerAccountHandlers({
