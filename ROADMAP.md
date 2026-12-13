@@ -135,6 +135,8 @@ for exercising the deployed client → server → database flow.
       non-object containers before field access; synchronous exceptions and
       async rejections stay inside the handler. Real-socket regression coverage
       proves malformed events do not stop the process.
+- [x] Local traffic baseline (2026-12-13). `server/scripts/localDuoLoad.js`
+      checks timer sync, reconnects and room cleanup with 2, 20 and 50 clients.
 - [x] **14b. Two-person session capacity** — PR #49. A distinct third user is
       rejected server-side, an existing participant can reconnect into a full
       room, and synchronous seat reservations close the concurrent-join race.
