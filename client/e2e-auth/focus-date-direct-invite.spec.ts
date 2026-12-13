@@ -11,6 +11,7 @@ test("an accepted date directly invites its partner without joining or starting 
   requireSuccess(proposed.error,"Propose date-start fixture");
   requireSuccess((await b.client.rpc("respond_focus_date",{ p_id:proposed.data![0].id,p_expected_version:1,p_status:"accepted" })).error,"Accept date-start fixture");
   await a.page.reload(); await a.page.setViewportSize({ width:390,height:844 });
+  await a.page.getByRole("button", { name: "Together", exact: true }).click();
   const dates = a.page.getByRole("region",{ name:"Shared focus dates" });
   const button = dates.getByRole("button",{ name:"Open room & invite friend",exact:true });
   await expect(button).toBeEnabled(); await button.scrollIntoViewIfNeeded();

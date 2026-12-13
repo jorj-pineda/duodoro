@@ -33,9 +33,8 @@ test("production landing surface is usable and crawler-ready", async ({
   });
   await openLanding(page);
 
-  await expect(page).toHaveTitle(
-    "Duodoro — Focus together, anywhere.",
-  );
+  await expect(page).toHaveTitle("Duodoro");
+  await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute("href", "/tab-heart.svg");
   await expect(
     page.getByRole("button", { name: "Continue with Google" }),
   ).toBeVisible();

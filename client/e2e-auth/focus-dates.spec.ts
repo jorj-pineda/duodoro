@@ -15,6 +15,8 @@ test("focus dates require consent, display local time and recover conflicts and 
   await b.page.goto("/");
   await b.page.evaluate(({ key, session }) => localStorage.setItem(key, JSON.stringify(session)), { key: AUTH_STORAGE_KEY, session: b.session });
   await b.page.reload(); await onboard(b.page, "Dates Beta", `dtb_${suffix}`);
+  await a.page.getByRole("button", { name: "Together", exact: true }).click();
+  await b.page.getByRole("button", { name: "Together", exact: true }).click();
   const regionA = a.page.getByRole("region", { name: "Shared focus dates", exact: true });
   const regionB = b.page.getByRole("region", { name: "Shared focus dates", exact: true });
   await expect(regionA.getByText("No upcoming focus dates.", { exact: true })).toBeVisible();
@@ -26,6 +28,8 @@ test("focus dates require consent, display local time and recover conflicts and 
   expect(unavailable.error?.code).toBe("P0002");
   requireSuccess((await admin.from("friendships").insert({ requester_id: a.id, addressee_id: b.id, status: "accepted" })).error, "Create date fixture friends");
   await a.page.reload(); await b.page.reload();
+  await a.page.getByRole("button", { name: "Together", exact: true }).click();
+  await b.page.getByRole("button", { name: "Together", exact: true }).click();
   await regionA.getByRole("button", { name: "Propose a focus date", exact: true }).click();
   const localTime = await a.page.evaluate(value => {
     const d = new Date(value); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}T${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;

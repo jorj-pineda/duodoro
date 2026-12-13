@@ -22,6 +22,8 @@ test("friends accept a recurring daily goal, contribute solo and together, and e
   requireSuccess(accepted.error, "Accept fixture friendship");
   await a.page.reload();
   await b.page.reload();
+  await a.page.getByRole("button", { name: "Together", exact: true }).click();
+  await b.page.getByRole("button", { name: "Together", exact: true }).click();
   const panelA = a.page.getByRole("region", { name: "Shared daily goals", exact: true });
   const panelB = b.page.getByRole("region", { name: "Shared daily goals", exact: true });
   await panelA.getByLabel("Shared daily target").selectOption("25");
@@ -59,6 +61,7 @@ test("friends accept a recurring daily goal, contribute solo and together, and e
     await panelB.getByRole("button", { name: "Save target" }).click();
     for (const panel of [panelA, panelB]) await expect(panel.getByText("25m / 30m today", { exact: true })).toBeVisible();
     await a.page.reload();
+    await a.page.getByRole("button", { name: "Together", exact: true }).click();
     await expect(panelA.getByText("25m / 30m today", { exact: true })).toBeVisible();
   });
 
