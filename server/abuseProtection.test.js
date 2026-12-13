@@ -58,3 +58,14 @@ it('bounds aggregate event work and distinguishes it from an individual account 
   expect(guard.event('b', true).allowed).toBe(true); // Stop/Leave remain usable under global overload.
   time = 1001; expect(guard.event('b').allowed).toBe(true);
 });
+
+it('captures short connection peaks, rejected admissions and connections spanning intervals', () => {
+  const guard = createAbuseProtection({ limits: { transports: 2 } });
+  const a = guard.admit(request()), b = guard.admit(request());
+  expect(guard.admit(request()).allowed).toBe(false);
+  a.lease.release();
+  expect(guard.takeTrafficWindow()).toEqual({ attempts: 3, rejected: 1, peak: 2, limit: 2 });
+  b.lease.release();
+  expect(guard.takeTrafficWindow()).toEqual({ attempts: 0, rejected: 0, peak: 1, limit: 2 });
+  expect(guard.takeTrafficWindow().peak).toBe(0);
+});

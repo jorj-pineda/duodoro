@@ -922,7 +922,22 @@ async function clearAllPresence(reason) {
   }
 }
 
+let underPressure = false;
 function reportRuntimeSnapshot() {
+  const traffic = abuse.takeTrafficWindow();
+  metrics.setGauge('handshake_attempts', traffic.attempts);
+  metrics.setGauge('handshake_rejections', traffic.rejected);
+  metrics.setGauge('transport_peak', traffic.peak);
+  metrics.setGauge('transport_limit', traffic.limit);
+  metrics.setGauge('process_rss_bytes', process.memoryUsage.rss());
+  // Hysteresis avoids repeated warnings while usage hovers near the threshold.
+  if (!underPressure && traffic.peak >= traffic.limit * 0.8) {
+    underPressure = true;
+    logger.warn('traffic_pressure', traffic);
+  } else if (underPressure && traffic.peak < traffic.limit * 0.6) {
+    underPressure = false;
+    logger.info('traffic_recovered');
+  }
   for (const [name, value] of Object.entries(abuse.snapshot())) metrics.setGauge(`abuse_${name}`, value);
   metrics.setGauge('connected_sockets', io.engine.clientsCount);
   metrics.setGauge('active_sessions', Object.keys(sessions).length);
@@ -1024,7 +1039,7 @@ async function stop(reason = 'shutdown') {
   return stopPromise;
 }
 
-return { app, server, io, start, stop };
+return { app, server, io, start, stop, reportRuntimeSnapshot };
 }
 
 module.exports = { createRealtimeApp };

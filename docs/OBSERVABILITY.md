@@ -79,6 +79,24 @@ can be archived after at least 30 days; an operator must restore it before the
 realtime service can start again. A successful queue command is acknowledged
 before the database write is attempted.
 
+## Traffic and connection capacity
+
+Each minute, compare `transport_peak` with `transport_limit` in
+`runtime_snapshot.metrics.gauges`. The peak includes pending handshakes and
+connections spanning the interval. One person may have several tabs open.
+`handshake_attempts` and `handshake_rejections` count calls to the admission
+guard since the previous snapshot. Origin refusals before admission and Auth
+failures after admission are excluded. Compare `process_rss_bytes` with the
+host memory limit and check the existing rejection counters for causes.
+
+Route `traffic_pressure` warnings to the log alert destination. A peak at or
+above 80% emits one warning. A full interval below 60% emits
+`traffic_recovered` and rearms the warning. These thresholds describe
+connection slots only. When pressure rises, compare reconnects, rejection
+counts, pending saves and RPC latency before adjusting capacity. Check provider
+metrics separately for frontend traffic. The server sends no external alerts
+by itself.
+
 ## Alerts and response
 
 Configure the log destination to alert immediately on either:
