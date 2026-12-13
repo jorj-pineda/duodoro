@@ -75,6 +75,7 @@ function createAbuseProtection({ now = () => performance.now(), limits: override
   const resolveAddress = addressResolver(trustedProxyCidrs);
   const buckets = new Map(), transportsByIp = new Map(), accounts = new Map(), actionCounts = new Map();
   const leases = new Set();
+  let attempts = 0, admitted = 0, peak = 0;
   let lastSweep = -Infinity, authInFlight = 0, actionsInFlight = 0;
   const deny = (reason, retryAfterMs = 1000) => { rejected(reason); return { allowed: false, reason, retryAfterMs }; };
   function take(key, [capacity, windowMs]) {
@@ -114,7 +115,14 @@ function createAbuseProtection({ now = () => performance.now(), limits: override
   return {
     address: resolveAddress,
     http: req => pair('http', resolveAddress(req)),
+    takeTrafficWindow() {
+      const window = { attempts, rejected: attempts - admitted, peak, limit: limits.transports };
+      attempts = admitted = 0;
+      peak = leases.size;
+      return window;
+    },
     admit(req) {
+      ++attempts;
       const ip = resolveAddress(req), result = pair('handshake', ip);
       if (!result.allowed) return result;
       if (leases.size >= limits.transports) return deny('transport_capacity');
@@ -133,6 +141,8 @@ function createAbuseProtection({ now = () => performance.now(), limits: override
       } };
       const timer = setTimeout(() => { if (!bound) { release(); req.socket?.destroy(); } }, 10_000);
       timer.unref?.(); req.socket?.once('close', release); leases.add(lease);
+      ++admitted;
+      peak = Math.max(peak, leases.size);
       return { allowed: true, lease };
     },
     beginAuth(ip) {
