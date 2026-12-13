@@ -49,9 +49,11 @@ export default function SessionIntentions({ intentions, userId, phase, names, on
   }
   if (focusing && !editing) return null;
   return (
-    <section aria-label="Session intentions" className="w-full max-w-xs border border-line bg-surface px-3 py-2 text-left">
-      <h2 className="text-xs font-bold text-ink">{phase === "waiting" ? "What are you focusing on?" : "Next round intention"}</h2>
-      <p className="text-[11px] text-muted">Optional · Shared in this room</p>
+    <section aria-label="Session intentions" className={`w-full max-w-xs text-left ${!editing && !saved ? "grid grid-cols-[1fr_auto] items-center gap-x-2 [&>p]:col-span-full" : ""}`}>
+      <div>
+        <h2 className="text-xs font-bold text-ink">{phase === "waiting" ? "What are you focusing on?" : "Next round intention"}</h2>
+        <p className="text-xs text-muted">Optional · Shared in this room</p>
+      </div>
       {Object.entries(intentions.next).filter(([id]) => names[id] && id !== userId).map(([id, text]) => (
         <p key={id} className="text-xs text-muted mt-2 break-words">{names[id]}: {text}</p>
       ))}
@@ -76,7 +78,7 @@ export default function SessionIntentions({ intentions, userId, phase, names, on
       ) : (
         <>
           {saved && <p className="text-xs text-ink mt-2 break-words">You: {saved}</p>}
-          <div className="flex gap-2">
+          <div className="col-start-2 row-start-1 flex gap-2">
             <button ref={triggerRef} className={button} disabled={busy} onClick={() => { setDraft(saved); setError(null); setEditing(true); }}>{saved ? "Edit intention" : "Add intention"}</button>
             {saved && <button className={button} disabled={busy} onClick={() => void save("")}>Clear intention</button>}
           </div>

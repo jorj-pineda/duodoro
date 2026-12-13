@@ -15,7 +15,10 @@ describe("PetPicker", () => {
       />,
     );
     expect(locked.textContent).not.toMatch(/🐱|🐶|🐉|🐰|🔒|✕/);
-    expect(locked.querySelectorAll("svg").length).toBe(PET_OPTIONS.length + 1);
+    for (const { label } of PET_OPTIONS) {
+      const choice = screen.getByRole("button", { name: label + " (unlock companions)" });
+      expect(choice.querySelectorAll("svg")).toHaveLength(2); // Sprite and lock
+    }
 
     const { container: open } = render(
       <PetPicker

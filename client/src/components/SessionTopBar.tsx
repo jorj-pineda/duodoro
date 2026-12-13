@@ -48,6 +48,8 @@ interface SessionTopBarProps {
   onOpenShortcuts?: () => void;
   onToggleProfileMenu: () => void;
   onGoHome: () => void;
+  onLeave?: () => void;
+  onWrapUp?: () => void;
   onEditAvatar: () => void;
   onOpenPremium: () => void;
   onSignOut: () => void;
@@ -71,6 +73,8 @@ export default function SessionTopBar({
   onOpenShortcuts,
   onToggleProfileMenu,
   onGoHome,
+  onLeave,
+  onWrapUp,
   onEditAvatar,
   onOpenPremium,
   onSignOut,
@@ -121,6 +125,10 @@ export default function SessionTopBar({
         <SessionStatusDot phase={phase} />
       </button>
 
+      <div className="room-exit-nav hidden items-center gap-2 mr-4 border-r border-line pr-4">
+        {onWrapUp && <button onClick={onWrapUp} className="min-h-11 px-2 text-sm text-muted hover:text-ink">Done for today?</button>}
+        {onLeave && <button onClick={onLeave} className="min-h-11 px-3 rounded-lg text-sm font-semibold text-danger hover:bg-raise">← Leave room</button>}
+      </div>
       {/* Friends */}
       <div className="flex items-center">
         {(!quiet || friendsOpen) && (

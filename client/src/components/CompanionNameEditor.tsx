@@ -23,7 +23,7 @@ export default function CompanionNameEditor({ pet, name, connected, onSave }: {
   return <section aria-label="Your companion name" className="w-full max-w-xs text-center text-xs text-ink">
     {!editing ? <div className="flex flex-wrap items-center justify-center gap-1">
       <span className="break-words min-w-0">Your companion · <strong>{name}</strong></span>
-      <button className="min-h-11 px-2 underline text-muted" disabled={!connected} onClick={() => { setDraft(name); setError(null); setEditing(true); }}>Rename companion</button>
+      <button aria-label="Rename companion" className="min-h-11 px-2 underline text-muted" disabled={!connected} onClick={() => { setDraft(name); setError(null); setEditing(true); }}>Rename</button>
     </div> : <form onSubmit={event => { event.preventDefault(); void save(draft); }} onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); if (!busy.current) setEditing(false); } }}>
       <label className="block text-left">Companion name
         <input autoFocus value={draft} maxLength={48} disabled={saving} onChange={event => setDraft(event.target.value)} className="w-full min-h-11 border border-line bg-bg px-2 text-sm" />

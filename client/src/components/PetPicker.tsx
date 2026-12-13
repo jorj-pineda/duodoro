@@ -20,7 +20,7 @@ export default function PetPicker({
       <span className="text-faint text-xs font-medium uppercase tracking-wide">Pet:</span>
       <button
         onClick={() => (isPremium ? onSelect(null) : onPremiumClick())}
-        className={`w-7 h-7 border flex items-center justify-center transition-all ${
+        className={`w-11 h-11 rounded-lg border flex items-center justify-center transition-all ${
           selected === null
             ? "border-faint bg-raise text-ink"
             : "border-line bg-surface text-faint hover:border-faint"
@@ -37,17 +37,16 @@ export default function PetPicker({
           aria-label={isPremium ? label : `${label} (unlock companions)`}
           aria-pressed={selected === type}
           onClick={() => (isPremium ? onSelect(type) : onPremiumClick())}
-          className={`w-7 h-7 border flex items-end justify-center overflow-hidden transition-all ${
+          className={`relative w-11 h-11 rounded-lg border flex items-center justify-center overflow-hidden transition-all ${
             selected === type
               ? "border-accent bg-accent/15"
               : "border-line bg-surface hover:border-faint"
-          } ${!isPremium ? "opacity-50" : ""}`}
+          } ${!isPremium ? "opacity-80" : ""}`}
           title={isPremium ? label : `${label} (unlock companions)`}
         >
-          {isPremium ? (
-            <PetCharacter type={type} stage="grown" size={2} />
-          ) : (
-            <span className="flex items-center justify-center w-full h-full">
+          <PetCharacter type={type} stage="grown" size={2} />
+          {!isPremium && (
+            <span className="absolute bottom-0 right-0 rounded-tl bg-surface p-0.5 text-ink">
               <LockIcon className="w-3.5 h-3.5" />
             </span>
           )}

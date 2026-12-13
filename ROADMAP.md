@@ -53,6 +53,12 @@ for exercising the deployed client → server → database flow.
       CI audit follow-up patches the existing `proxy-addr` and `source-map-js`
       transitive dependencies to 2.0.8 and 1.2.2 respectively.
 
+- [x] Room layout and reactions (2026-12-13). Hearts and stars arc to the
+      other player while waves stay above the sender. The desktop lobby uses
+      smaller tip and companion bubbles, collapsible presets and header exits.
+      Focus settings show help on hover or keyboard focus (`RoomChoice.tsx`,
+      `SessionHUD.tsx`, `PixelReactions.tsx`).
+
 - [x] Pixel reactions: room-shared hearts, cheers and waves beside the avatars,
       with server-checked membership and a three-second send cooldown. Sprites
       follow character movement on the shared art grid, use stepped whole-pixel
