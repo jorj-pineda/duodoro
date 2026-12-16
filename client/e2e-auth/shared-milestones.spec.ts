@@ -26,6 +26,7 @@ test('both people see the same saved duo milestones without solo or interrupted 
     await actor.page.getByRole("button", { name: "Progress", exact: true }).click();
     await expect(region(actor.page).getByText('With ' + partner)).toBeVisible();
     await expect(region(actor.page).getByText('9 completed rounds · 1h 0m together')).toBeVisible();
+    await expect(region(actor.page).getByText('1 shared day in a row · best 1')).toBeVisible();
     const achieved = region(actor.page).getByRole('list', { name: 'Achieved with ' + partner });
     await expect(achieved.getByText('First shared hour', { exact: true })).toBeVisible();
     await expect(achieved.getByText('10 rounds together', { exact: true })).toHaveCount(0);
@@ -51,7 +52,7 @@ test('both people see the same saved duo milestones without solo or interrupted 
   // Keep background refreshes failing until the real Retry click. Otherwise a
   // focus/reconnect refresh can recover after unroute and remove the button
   // while Playwright is still scrolling it into view on the phone viewport.
-  await a.page.route('**/rest/v1/rpc/get_duo_stats', async route => {
+  await a.page.route('**/rest/v1/rpc/get_duo_streaks', async route => {
     const retryClicked = await a.page.evaluate(() => document.documentElement.dataset.milestonesRetryClicked === 'true');
     if (retryClicked) await route.continue();
     else await route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"Unavailable"}' });
@@ -67,7 +68,7 @@ test('both people see the same saved duo milestones without solo or interrupted 
   await expect(retry).toBeVisible();
   await retry.click();
   await expect(region(a.page).getByText('10 rounds together', { exact: true })).toHaveCount(1);
-  await a.page.unroute('**/rest/v1/rpc/get_duo_stats');
+  await a.page.unroute('**/rest/v1/rpc/get_duo_streaks');
   await a.page.reload();
   await a.page.getByRole("button", { name: "Progress", exact: true }).click();
   await expect(region(a.page).getByText('10 rounds together', { exact: true })).toHaveCount(1);
