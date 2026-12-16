@@ -135,6 +135,10 @@ for exercising the deployed client → server → database flow.
 
 ## Post-audit hardening
 
+- [x] Restrict profile function access (2026-12-15). Anonymous callers cannot
+      claim usernames. Only database code can call the signup and discriminator
+      helpers. `supabase/tests/profile_function_privileges.sql` checks grants,
+      signup and signed-in username changes.
 - [x] **14a. Socket payload boundary** — PR #48. Payload-bearing events reject
       non-object containers before field access; synchronous exceptions and
       async rejections stay inside the handler. Real-socket regression coverage
