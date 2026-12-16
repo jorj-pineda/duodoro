@@ -42,10 +42,22 @@ function transformValues(body: string): string[] {
 
 /** `translateY(-3px) scaleY(1.05)` → [["translateY","-3px"],["scaleY","1.05"]] */
 function transformFunctions(value: string): [string, string][] {
-  return Array.from(value.matchAll(/([a-zA-Z]+)\(([^)]*)\)/g)).map((m) => [
-    m[1],
-    m[2].trim(),
-  ]);
+  // Balanced, so `translateY(calc(-1 * var(--weather-px)))` is one function.
+  const out: [string, string][] = [];
+  const opener = /([a-zA-Z]+)\(/g;
+  let match: RegExpExecArray | null;
+  while ((match = opener.exec(value))) {
+    let depth = 1;
+    let i = opener.lastIndex;
+    while (i < value.length && depth > 0) {
+      if (value[i] === "(") depth++;
+      else if (value[i] === ")") depth--;
+      i++;
+    }
+    out.push([match[1], value.slice(opener.lastIndex, i - 1).trim()]);
+    opener.lastIndex = i;
+  }
+  return out;
 }
 
 const keyframes = parseKeyframes(CSS);
@@ -65,7 +77,6 @@ describe("pixel-art keyframes", () => {
 
     it(`${name} only ever moves sprites by whole pixels`, () => {
       for (const value of values) {
-        if (/^translate[XY]\(calc\(-?\d+ \* var\(--reaction-px\)\)\)$/.test(value)) continue;
         for (const [fn, arg] of transformFunctions(value)) {
           // Rotation and scale have no whole-pixel form at these sizes: one
           // degree across a 48px sprite is a sub-pixel shear, and scaleY(1.05)
@@ -75,8 +86,11 @@ describe("pixel-art keyframes", () => {
             ["translateX", "translateY"],
             `${name} uses ${fn}() — see the whole-pixel rule in globals.css`,
           ).toContain(fn);
+          // Or a whole number of art pixels, from a variable the component
+          // sets in px (`--reaction-px`, `--weather-px`), or one whole tile
+          // (`--weather-travel`); WeatherLayer.test.tsx pins those to integers.
           expect(arg, `${name}: ${fn}(${arg}) is not a whole pixel`).toMatch(
-            /^(0|-?\d+px)$/,
+            /^(0|-?\d+px|calc\(-?\d+ \* var\(--[\w-]+-px\)\)|var\(--weather-travel\))$/,
           );
         }
       }
@@ -94,6 +108,8 @@ describe("character animation classes", () => {
     "pixel-float",
     "pixel-shuffle",
     "pixel-reaction",
+    "weather-fall",
+    "weather-firefly",
   ];
   for (const cls of STEPPED_CLASSES) {
     it(`.${cls} steps between poses instead of tweening through them`, () => {
