@@ -145,6 +145,14 @@ for exercising the deployed client → server → database flow.
       proves malformed events do not stop the process.
 - [x] Local traffic baseline (2026-12-13). `server/scripts/localDuoLoad.js`
       checks timer sync, reconnects and room cleanup with 2, 20 and 50 clients.
+- [x] Database advisor performance findings (2026-12-16). Migration
+      `20261216090000_index_foreign_keys_and_cache_policy_auth.sql` indexes
+      `shared_daily_goals.created_by` and `tasks.completed_by`, and the 12
+      flagged policies now call `auth.uid()` once per statement through
+      `(SELECT auth.uid())`. Predicates, roles and grants are unchanged, and
+      every unused index stays. `supabase/tests/policy_performance.sql` checks
+      foreign-key index coverage, the policy form and the rows each rewritten
+      policy admits. Apply the migration, then rerun the production advisors.
 - [x] **14b. Two-person session capacity** — PR #49. A distinct third user is
       rejected server-side, an existing participant can reconnect into a full
       room, and synchronous seat reservations close the concurrent-join race.
