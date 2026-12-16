@@ -537,6 +537,17 @@ export type Database = {
           total_co_focus_time: number
         }[]
       }
+      get_duo_streaks: {
+        Args: { tz?: string }
+        Returns: {
+          best_streak: number
+          current_streak: number
+          partner_id: string
+          partner_name: string
+          sessions_together: number
+          total_co_focus_time: number
+        }[]
+      }
       get_focus_calendar: {
         Args: { month_start: string; tz?: string }
         Returns: {
