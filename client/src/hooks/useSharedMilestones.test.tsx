@@ -4,13 +4,34 @@ const rpc = vi.fn();
 vi.mock('@/lib/supabase', () => ({ getSupabase: () => ({ rpc }) }));
 import { useSharedMilestones } from './useSharedMilestones';
 beforeEach(() => rpc.mockReset());
-it('loads only caller-scoped duo totals, exposes errors, and retries', async () => {
-  rpc.mockResolvedValueOnce({ data: null, error: {} }).mockResolvedValue({ data: [{ partner_id: 'bob', partner_name: 'Bob', total_co_focus_time: 3600, sessions_together: 10 }], error: null });
+it('loads caller-scoped duo totals and streaks in the local timezone, exposes errors, and retries', async () => {
+  rpc.mockResolvedValueOnce({ data: null, error: { code: '22023' } }).mockResolvedValue({ data: [{ partner_id: 'bob', partner_name: 'Bob', total_co_focus_time: 3600, sessions_together: 10, current_streak: 2, best_streak: 4 }], error: null });
   const { result } = renderHook(() => useSharedMilestones('alice', true));
   await waitFor(() => expect(result.current.error).toMatch(/Couldn't load/)); expect(result.current.loaded).toBe(false);
   await act(() => result.current.retry());
-  expect(result.current.rows).toEqual([{ partnerId: 'bob', partnerName: 'Bob', seconds: 3600, rounds: 10 }]);
+  expect(result.current.rows).toEqual([{ partnerId: 'bob', partnerName: 'Bob', seconds: 3600, rounds: 10, streak: { current: 2, best: 4 } }]);
+  expect(rpc.mock.calls.every(([name, args]) => name === 'get_duo_streaks' && args.tz === Intl.DateTimeFormat().resolvedOptions().timeZone)).toBe(true);
+});
+it('keeps milestones on the original totals until the streak migration exists', async () => {
+  rpc.mockImplementation(async (name: string) => name === 'get_duo_streaks'
+    ? { data: null, error: { code: 'PGRST202' } }
+    : { data: [{ partner_id: 'bob', partner_name: 'Bob', total_co_focus_time: 60, sessions_together: 1 }], error: null });
+  const { result } = renderHook(() => useSharedMilestones('alice', true));
+  await waitFor(() => expect(result.current.loaded).toBe(true));
+  expect(result.current.rows).toEqual([{ partnerId: 'bob', partnerName: 'Bob', seconds: 60, rounds: 1, streak: null }]);
   expect(rpc).toHaveBeenCalledWith('get_duo_stats');
+});
+it('reloads when the local day rolls over', async () => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 16, 23, 59, 58) });
+  rpc.mockResolvedValue({ data: [], error: null });
+  try {
+    const { unmount } = renderHook(() => useSharedMilestones('midnight', true));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await act(async () => { await vi.advanceTimersByTimeAsync(2_100); });
+    expect(rpc).toHaveBeenCalledTimes(2);
+    unmount();
+  } finally { vi.useRealTimers(); }
 });
 it('rejects stale responses across accounts and refreshes on reconnect/visibility', async () => {
   let old!: (value: unknown) => void;
