@@ -29,6 +29,7 @@ import SessionTopBar from "./SessionTopBar";
 import SessionHUD from "./SessionHUD";
 import QuietFocusSetting from "./QuietFocusSetting";
 import KeepAwakeSetting from "./KeepAwakeSetting";
+import AtmosphereSetting from "./AtmosphereSetting";
 import { startShortcutAction } from "@/lib/keyboardShortcuts";
 import KeyboardShortcuts from "./KeyboardShortcuts";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
@@ -36,6 +37,7 @@ import { useShortcutPreference } from "@/hooks/useShortcutPreference";
 import { useQuietFocus } from "@/hooks/useQuietFocus";
 import { useKeepAwakePreference, useScreenWakeLock } from "@/hooks/useKeepAwake";
 import { useAccountPreferenceSync } from "@/hooks/useAccountPreferenceSync";
+import { useAmbientSoundscape, useRoomConditions } from "@/hooks/useAtmosphere";
 import PreferenceSyncStatus from "./PreferenceSyncStatus";
 import SessionPresets from "./SessionPresets";
 import UsernameChangeModal from "./UsernameChangeModal";
@@ -113,6 +115,8 @@ function DuoTimerContent() {
   const miniTimer = useMiniTimer(appStep === "game" && !!profile);
   const keepAwake = useKeepAwakePreference(profile?.id);
   const wakeLock = useScreenWakeLock(appStep === "game" && !!profile && keepAwake.enabled && game.phase === "focus");
+  const roomConditions = useRoomConditions(game.myWorld);
+  useAmbientSoundscape(roomConditions.soundscape, appStep === "game" && !!profile);
 
   const shortcutScreen = !!profile && (appStep === "home" || appStep === "game");
   const hasIntentionDraft = intentionEditing || Boolean(profile && goalDraft?.owner === profile.id);
@@ -663,6 +667,8 @@ function DuoTimerContent() {
           partnerIntention={game.partnerUserId ? game.intentions.current[game.partnerUserId]?.text : undefined}
           myName={profile?.display_name ?? profile?.username}
           partnerName={game.partnerName}
+          conditions={roomConditions}
+          quietFocus={quietFocus}
         />
       </div>
 
@@ -721,6 +727,7 @@ function DuoTimerContent() {
           quietFocusSetting={profile && <div className="w-full flex flex-col items-center">
             <QuietFocusSetting key={`quiet-focus:${profile.id}`} userId={profile.id} />
             <KeepAwakeSetting key={`keep-awake:${profile.id}`} userId={profile.id} failed={wakeLock.failed} />
+            <AtmosphereSetting weather={roomConditions.weather} setting={roomConditions.setting} />
           </div>}
           miniTimer={<MiniTimerToggle opened={!!miniTimer.window} failed={miniTimer.failed} onOpen={() => void miniTimer.open()} onClose={miniTimer.close} />}
           preferenceStatus={profile && <PreferenceSyncStatus key={`sync:${profile.id}`} userId={profile.id} />}
