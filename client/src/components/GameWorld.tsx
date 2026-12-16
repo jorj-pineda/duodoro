@@ -31,6 +31,9 @@ import type { PixelMap, PixelPalette } from "./PixelSprite";
 import { GROUND, artPxFor } from "@/lib/scene";
 import ScenePixel, { useArtPx } from "./SceneScale";
 import { CHAR_W, CHAR_H } from "@/lib/characterMaps";
+import type { Conditions } from "@/lib/atmosphere";
+import { useMotionPreference } from "@/hooks/useMotionPreference";
+import WeatherLayer from "./WeatherLayer";
 
 export type GamePhase =
   | "waiting"
@@ -73,6 +76,10 @@ interface Props {
   partnerName?: string;
   /** Partner's socket dropped; server is holding their spot */
   partnerDisconnected?: boolean;
+  /** Weather and light for the room. Omitted, the scene is clear. */
+  conditions?: Conditions;
+  /** Quiet focus holds the weather still while focusing. */
+  quietFocus?: boolean;
 }
 
 // Confetti, at two sizes for depth. `near`/`far` rather than 3 and 2 so the
@@ -244,8 +251,11 @@ export default function GameWorld({
   myName,
   partnerName,
   partnerDisconnected,
+  conditions,
+  quietFocus = false,
 }: Props) {
   const world = getWorld(worldId);
+  const reducedMotion = useMotionPreference();
   // Characters are placed in whole pixels off the scene's own width, so the
   // scene has to be measured. GameWorld only ever mounts client-side (DuoTimer
   // starts on the loading screen), so the layout effect inside runs before the
@@ -357,6 +367,11 @@ export default function GameWorld({
           />
         )}
       </div>
+
+      {conditions && (
+        <WeatherLayer conditions={conditions} sceneWidth={sceneWidth} sceneHeight={sceneHeight}
+          still={reducedMotion || (quietFocus && phase === "focus")} />
+      )}
 
       {/* Meeting heart marker */}
       <div className="absolute bottom-[17%] left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none">
