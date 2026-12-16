@@ -272,6 +272,44 @@ body {
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
+   Weather — see components/WeatherLayer.tsx
+───────────────────────────────────────────────────────────────────────────── */
+
+/* Precipitation slides down exactly one tile, one art pixel per step, on the
+   compositor. The tile repeats, so the last frame is the first. */
+@keyframes weather-fall {
+  from { transform: translateY(0); }
+  to   { transform: translateY(var(--weather-travel)); }
+}
+.weather-fall {
+  animation: weather-fall var(--weather-duration) steps(var(--weather-steps), end) infinite;
+  will-change: transform;
+}
+
+/* Fireflies wander a pixel at a time and blink rather than fade. */
+@keyframes weather-firefly {
+  0%   { opacity: 0; transform: translateX(0) translateY(0); }
+  12%  { opacity: 1; }
+  30%  { transform: translateX(calc(1 * var(--weather-px))) translateY(calc(-1 * var(--weather-px))); }
+  48%  { opacity: 0.35; transform: translateX(calc(2 * var(--weather-px))) translateY(calc(-1 * var(--weather-px))); }
+  56%  { opacity: 1; }
+  74%  { transform: translateX(calc(1 * var(--weather-px))) translateY(calc(-2 * var(--weather-px))); }
+  90%  { opacity: 0; transform: translateX(0) translateY(calc(-1 * var(--weather-px))); }
+  100% { opacity: 0; transform: translateX(0) translateY(0); }
+}
+.weather-firefly {
+  animation: weather-firefly var(--weather-duration) steps(1, end) infinite;
+}
+
+@keyframes weather-enter {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.weather-enter {
+  animation: weather-enter 1.5s ease-out both;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
    Reduced motion — freeze decorative loops; characters keep their pose
 ───────────────────────────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
@@ -294,7 +332,10 @@ body {
   .decor-drift-slow,
   .decor-twinkle,
   .decor-steam,
-  .decor-shooting-star {
+  .decor-shooting-star,
+  .weather-fall,
+  .weather-firefly,
+  .weather-enter {
     animation: none;
   }
   .decor-steam {
