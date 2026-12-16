@@ -359,6 +359,21 @@ for exercising the deployed client → server → database flow.
       question below is **answered**: kept at one hour (the owner's spec) and
       fixed the daily repeat with the per-cycle shuffle instead of changing the
       interval. Home's picker is now `WorldNowCard`.
+- [x] **11b. Weather and ambient soundscapes** — client only. Each world's
+      weather comes from `client/src/lib/atmosphere.ts`, a typed registry of
+      setting, forecast odds and procedural sound layers. Weather is a pure
+      function of world and 20-minute UTC slot, so both people in a room see the
+      same rain, snow or fireflies with no server change; clocks a few seconds
+      apart can disagree for those seconds at a boundary. Interiors never draw
+      precipitation; they dim and, with sound on, hear rain against the glass.
+      `WeatherLayer` sits under the characters and HUD, draws stepped
+      whole-art-pixel tiles, and holds still for reduced motion and quiet focus.
+      Ambient sound is opt-in per device and synthesised with Web Audio in
+      `lib/sounds.ts`, under the existing mute; no files or network. Weather is
+      on by default and can be turned off per device. **Not verified with two
+      real accounts or on a phone**; checked in local Chromium against a
+      temporary preview route. The window glass in the cafe and library still
+      shows a clear sky while it rains outside.
 - [x] **7b-char. Characters + pets onto `PixelSprite`** — PR #39, 6 commits.
       Owner reviewed on localhost: pets, walk and sitting all approved.
       Both sprites are layered string maps now (`lib/characterMaps.ts`,
