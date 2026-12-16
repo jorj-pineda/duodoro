@@ -70,7 +70,7 @@ export const CYCLE_LENGTH = ROTATION_WORLDS.length;
  * the user brought. ECMA-262 does not require transcendental functions to be
  * bit-identical between implementations; integer ops are.
  */
-function hash32(n: number): number {
+export function hash32(n: number): number {
   let x = n | 0;
   x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
   x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);

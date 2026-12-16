@@ -525,6 +525,22 @@ export const AVATAR_INK = {
   glint: "#FFFFFF",
 } as const;
 
+// ── Weather ─────────────────────────────────────────────────────────────────
+// Precipitation and the light that comes with it. Rain is the sky's own blue
+// lifted toward white, so it reads as water against any of the outdoor skies;
+// snow reuses the snow ramp the mountain is painted with.
+
+export const RAIN_PALETTE = { R: "#dbe9f7", r: "#93b4d6" } as const;
+export const SNOW_FLAKE_PALETTE = { S: SNOW[3], s: SNOW[1] } as const;
+export const FIREFLY_PALETTE = { F: "#fff6b0", f: "#b8d86a" } as const;
+
+/** What each kind of weather does to the light: a wash laid over the scenery. */
+export const WEATHER_LIGHT = {
+  overcast: "#1c2a46",
+  snowfall: "#e4edf7",
+  dusk: "#141838",
+} as const;
+
 /** Painted backdrops, ordered from shadow to highlight within each material. */
 export const SCENERY = {
   pine: ["#24574e", "#35766a", "#53978a", "#77b8a4", "#94cbbb"],
