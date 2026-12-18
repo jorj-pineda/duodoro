@@ -13,7 +13,7 @@ const partner = { id: "them", avatar: DEFAULT_AVATAR };
 function scene(worldId: WorldId, weather: Weather, opts: { phase?: GamePhase; quietFocus?: boolean } = {}) {
   return render(
     <GameWorld worldId={worldId} phase={opts.phase ?? "waiting"} focusProgress={0} returningProgress={0}
-      me={me} partner={partner} conditions={conditionsFor(worldId, weather)} quietFocus={opts.quietFocus} />,
+      me={me} partner={partner} conditions={conditionsFor(worldId, weather, "night")} quietFocus={opts.quietFocus} />,
   );
 }
 

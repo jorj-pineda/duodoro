@@ -80,3 +80,37 @@ export function tileDataUri(map: PixelMap, palette: PixelPalette, px: number): s
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cols * px}" height="${rows * px}" shape-rendering="crispEdges">${rects}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
+
+// ── Time of day ─────────────────────────────────────────────────────────────
+
+/** A shooting star falling to the lower left: a white head and a fading tail. */
+export const SHOOTING_STAR: PixelMap = ["......t", ".....t.", "....T..", "...T...", "..T....", ".HT....", "HH....."];
+
+/** A butterfly's two poses, wings spread and wings raised. */
+export const BUTTERFLY_OPEN: PixelMap = ["WW...WW", "WWWbWWW", ".wwbww.", ".ww.ww."];
+export const BUTTERFLY_SHUT: PixelMap = ["..W.W..", "..WbW..", "..wbw..", "...b..."];
+
+/**
+ * A half ring of `bands` bands, each `thickness` cells deep, whose outer edge
+ * is `radius` cells from the middle of its bottom row, outermost band first
+ * ('0', '1', …). Whole cells only: a cell is in a band when its distance from
+ * the centre rounds into that band's ring.
+ */
+export function rainbowArc(radius: number, bands: number, thickness = 1): PixelMap {
+  const rows: string[] = [];
+  for (let y = 0; y <= radius; y++) {
+    let row = "";
+    for (let x = 0; x <= radius * 2; x++) {
+      const d2 = (x - radius) ** 2 + (radius - y) ** 2;
+      let cell = ".";
+      for (let k = 0; k < bands; k++) {
+        const outer = radius - k * thickness + 0.5;
+        const inner = outer - thickness;
+        if (d2 <= outer * outer && d2 > inner * inner) cell = String(k);
+      }
+      row += cell;
+    }
+    rows.push(row);
+  }
+  return rows;
+}

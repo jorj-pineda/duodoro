@@ -90,8 +90,8 @@ async function load({ supported = true, muted = false, startState = "running" as
   return import("./sounds");
 }
 
-const rain = conditionsFor("city", "rain").soundscape;
-const clear = conditionsFor("city", "clear").soundscape;
+const rain = conditionsFor("city", "rain", "night").soundscape;
+const clear = conditionsFor("city", "clear", "night").soundscape;
 
 afterEach(() => {
   vi.useRealTimers();
