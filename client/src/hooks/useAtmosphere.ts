@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { WorldId } from "@/lib/avatarData";
-import { conditionsFor, nextWeatherChangeAt, weatherAt, type Conditions, type Soundscape, type Weather } from "@/lib/atmosphere";
+import {
+  conditionsFor, dayPhaseAt, momentAt, nextMomentChangeAt, nextWeatherChangeAt, tintsAt, weatherAt,
+  type Conditions, type DayPhase, type Exposure, type MomentAt, type Soundscape, type Tints, type Weather,
+} from "@/lib/atmosphere";
 import { ambientSupported, setAmbient } from "@/lib/sounds";
 
 // ── Device preferences ──────────────────────────────────────────────────────
@@ -68,17 +71,25 @@ export function useAmbientSupported(): boolean {
   return useSyncExternalStore(noSubscription, ambientSupported, () => true);
 }
 
-// ── Weather ─────────────────────────────────────────────────────────────────
+// ── The clock ───────────────────────────────────────────────────────────────
 
-/** The weather now in `worldId`, re-read when the slot turns over. */
-export function useWeather(worldId: WorldId): Weather {
-  const subscribe = useCallback((notify: () => void) => {
+/** The light is re-read this often; CSS eases it between readings. */
+const SKY_TICK_MS = 3000;
+const nextTick = (now: number) => (Math.floor(now / SKY_TICK_MS) + 1) * SKY_TICK_MS;
+
+/**
+ * A subscription that notifies at each `nextAt` and whenever the tab comes
+ * back, because timers in a background tab can be held back past a boundary.
+ * Snapshots are compared, so a notification that changes nothing renders nothing.
+ */
+function clock(nextAt: (now: number) => number) {
+  return (notify: () => void) => {
     let timer: ReturnType<typeof setTimeout>;
     const schedule = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => { notify(); schedule(); }, Math.max(0, nextWeatherChangeAt(Date.now()) - Date.now()) + 50);
+      const now = Date.now();
+      timer = setTimeout(() => { notify(); schedule(); }, Math.max(0, nextAt(now) - now) + 50);
     };
-    // Timers in a background tab can be held back past the boundary.
     const onVisible = () => { if (document.visibilityState === "visible") { notify(); schedule(); } };
     schedule();
     document.addEventListener("visibilitychange", onVisible);
@@ -86,17 +97,65 @@ export function useWeather(worldId: WorldId): Weather {
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  };
+}
+
+const weatherClock = clock(nextWeatherChangeAt);
+const phaseClock = clock(nextTick);
+
+/** The weather now in `worldId`, re-read when the slot turns over. */
+export function useWeather(worldId: WorldId): Weather {
   const snapshot = useCallback(() => weatherAt(worldId, Date.now()), [worldId]);
-  return useSyncExternalStore(subscribe, snapshot, () => "clear");
+  return useSyncExternalStore(weatherClock, snapshot, () => "clear");
+}
+
+export function useDayPhase(): DayPhase {
+  return useSyncExternalStore(phaseClock, () => dayPhaseAt(Date.now()), () => "day");
 }
 
 /** The room's conditions, honouring this device's weather preference. */
 export function useRoomConditions(worldId: WorldId): Conditions {
   const weather = useWeather(worldId);
+  const phase = useDayPhase();
   const [weatherOn] = useAtmospherePref("weather");
   const effective = weatherOn ? weather : "clear";
-  return useMemo(() => conditionsFor(worldId, effective), [worldId, effective]);
+  const time = weatherOn ? phase : null;
+  return useMemo(() => conditionsFor(worldId, effective, time), [worldId, effective, time]);
+}
+
+// ── The sky ─────────────────────────────────────────────────────────────────
+
+export interface SkyView {
+  tints: Tints;
+  moment: (MomentAt & { /** How far in it already was when this view first saw it. */ into: number }) | null;
+}
+
+const NO_SKY: SkyView = { tints: { dawn: 0, sunset: 0, night: 0 }, moment: null };
+
+/**
+ * Reads the sky for one room, returning the previous view while nothing a
+ * viewer could see has changed, as useSyncExternalStore requires.
+ */
+function skyReader(worldId: WorldId, exposure: Exposure): () => SkyView {
+  let last = NO_SKY;
+  return () => {
+    if (exposure === "sealed") return NO_SKY;
+    const now = Date.now();
+    const tints = tintsAt(now);
+    const found = exposure === "open" ? momentAt(worldId, now) : null;
+    const same = last.moment && found && last.moment.start === found.start;
+    const moment = same ? last.moment : found && { ...found, into: now - found.start };
+    if (moment === last.moment && tints.dawn === last.tints.dawn && tints.sunset === last.tints.sunset && tints.night === last.tints.night) return last;
+    last = { tints, moment };
+    return last;
+  };
+}
+
+/** How the sky over `worldId` looks now, as far as a room with `exposure` can see it. */
+export function useSky(worldId: WorldId, exposure: Exposure): SkyView {
+  const subscribe = useMemo(() => clock((now) => Math.min(nextTick(now), nextMomentChangeAt(worldId, now))), [worldId]);
+  const snapshot = useMemo(() => skyReader(worldId, exposure), [worldId, exposure]);
+  return useSyncExternalStore(subscribe, snapshot, () => NO_SKY);
 }
 
 /**
