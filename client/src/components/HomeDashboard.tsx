@@ -7,6 +7,7 @@ import { useOnlineFriends } from "@/hooks/useOnlineFriends";
 import DailyFocusGoal from "./DailyFocusGoal";
 import SharedDailyGoals from "./SharedDailyGoals";
 import SharedFocusDates from "./SharedFocusDates";
+import PostcardMailbox from "./PostcardMailbox";
 import PreferenceSyncStatus from "./PreferenceSyncStatus";
 import { useLocalDay } from "@/hooks/useDailyFocusGoal";
 import TaskSection from "./TaskSection";
@@ -246,6 +247,8 @@ export default function HomeDashboard({
         </div>
 
         <div className="flex items-center gap-1">
+          <PostcardMailbox key={`postcards:${profile.id}`} userId={profile.id} friends={friends}
+            friendsLoaded={friendsLoaded} friendsError={friendsError} onOpenFriends={onOpenFriends} />
           <button
             aria-label="Open friends"
             onClick={(e) => {
