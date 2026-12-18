@@ -1,14 +1,18 @@
 "use client";
 import { useMemo, type CSSProperties } from "react";
-import type { Conditions } from "@/lib/atmosphere";
+import { TINTS, WASH, type Conditions } from "@/lib/atmosphere";
+import type { WorldId } from "@/lib/avatarData";
 import { FIREFLY, RAIN_TILES, SNOW_TILES, tileDataUri, type Tile } from "@/lib/weatherArt";
-import { FIREFLY_PALETTE } from "@/lib/palette";
+import { DAYLIGHT, FIREFLY_PALETTE } from "@/lib/palette";
 import { hash32 } from "@/lib/rotation";
 import { GROUND } from "@/lib/scene";
 import PixelSprite from "./PixelSprite";
 import { useArtPx } from "./SceneScale";
+import { Butterflies } from "./SkyLayer";
+import { useSky } from "@/hooks/useAtmosphere";
 
 interface Props {
+  worldId: WorldId;
   conditions: Conditions;
   sceneWidth: number;
   sceneHeight: number;
@@ -20,14 +24,22 @@ const GROUND_FRACTION = parseFloat(GROUND) / 100;
 const FIREFLY_COUNT = 7;
 
 /**
- * Weather between the scenery and the characters: the light first, then
- * whatever falls. Both sit under the people and the HUD and take no pointer
- * events, so nothing that can be read or pressed is ever behind rain.
+ * Weather between the scenery and the characters: the light of the hour and
+ * of the weather first, then whatever falls or flies. It sits over every layer
+ * of scenery (decor stacks up to z-6) and under the waiting slot, the people
+ * and the HUD, and takes no pointer events, so nothing that can be read or
+ * pressed is ever behind rain.
  */
-export default function WeatherLayer({ conditions, sceneWidth, sceneHeight, still }: Props) {
-  const { light, particles } = conditions;
+export default function WeatherLayer({ worldId, conditions, sceneWidth, sceneHeight, still }: Props) {
+  const { light, particles, sky: exposure } = conditions;
+  const sky = useSky(worldId, exposure);
+  const moment = still ? null : sky.moment;
   return (
-    <div aria-hidden className="absolute inset-0 pointer-events-none overflow-hidden" data-weather={conditions.weather}>
+    <div aria-hidden className="absolute inset-0 z-[7] pointer-events-none overflow-hidden" data-weather={conditions.weather}>
+      {exposure !== "sealed" && TINTS.map((tint) => (
+        <div key={tint} data-daylight={tint} className="absolute inset-0 transition-opacity duration-[3000ms] ease-linear"
+          style={{ backgroundColor: DAYLIGHT[tint].wash, opacity: sky.tints[tint] * WASH[exposure][tint] }} />
+      ))}
       <div
         data-weather-light
         className="absolute inset-0 transition-[opacity,background-color] duration-[2000ms]"
@@ -40,6 +52,7 @@ export default function WeatherLayer({ conditions, sceneWidth, sceneHeight, stil
           {particles === "fireflies" && <Fireflies width={sceneWidth} height={sceneHeight} still={still} />}
         </div>
       )}
+      {moment?.kind === "butterflies" && <Butterflies key={moment.start} moment={moment} width={sceneWidth} height={sceneHeight} />}
     </div>
   );
 }

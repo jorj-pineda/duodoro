@@ -310,6 +310,68 @@ body {
 }
 
 /* ─────────────────────────────────────────────────────────────────────────────
+   Time of day — see components/SkyLayer.tsx
+───────────────────────────────────────────────────────────────────────────── */
+
+/* A shooting star slides one art pixel down and left per step, then is gone.
+   Each moment runs once; a negative delay starts it where the clock says. */
+@keyframes sky-shooting-star {
+  0%   { opacity: 1; transform: translateX(0) translateY(0); }
+  85%  { opacity: 1; }
+  100% { opacity: 0; transform: translateX(calc(-24 * var(--sky-px))) translateY(calc(24 * var(--sky-px))); }
+}
+.sky-shooting-star {
+  animation: sky-shooting-star var(--sky-duration) steps(24, end) both;
+}
+
+/* Butterflies hop a pixel or two at a time and hold between hops. */
+@keyframes sky-butterfly {
+  0%     { opacity: 0; transform: translateX(0) translateY(0); }
+  5%     { opacity: 1; transform: translateX(calc(1 * var(--sky-px))) translateY(calc(-1 * var(--sky-px))); }
+  10%    { opacity: 1; transform: translateX(calc(3 * var(--sky-px))) translateY(calc(-1 * var(--sky-px))); }
+  15%    { opacity: 1; transform: translateX(calc(4 * var(--sky-px))) translateY(calc(-2 * var(--sky-px))); }
+  20%    { opacity: 1; transform: translateX(calc(5 * var(--sky-px))) translateY(calc(-1 * var(--sky-px))); }
+  25%    { opacity: 1; transform: translateX(calc(7 * var(--sky-px))) translateY(calc(-2 * var(--sky-px))); }
+  30%    { opacity: 1; transform: translateX(calc(8 * var(--sky-px))) translateY(calc(-3 * var(--sky-px))); }
+  35%    { opacity: 1; transform: translateX(calc(9 * var(--sky-px))) translateY(calc(-2 * var(--sky-px))); }
+  40%    { opacity: 1; transform: translateX(calc(11 * var(--sky-px))) translateY(calc(-3 * var(--sky-px))); }
+  45%    { opacity: 1; transform: translateX(calc(12 * var(--sky-px))) translateY(calc(-4 * var(--sky-px))); }
+  50%    { opacity: 1; transform: translateX(calc(13 * var(--sky-px))) translateY(calc(-3 * var(--sky-px))); }
+  55%    { opacity: 1; transform: translateX(calc(15 * var(--sky-px))) translateY(calc(-3 * var(--sky-px))); }
+  60%    { opacity: 1; transform: translateX(calc(16 * var(--sky-px))) translateY(calc(-4 * var(--sky-px))); }
+  65%    { opacity: 1; transform: translateX(calc(17 * var(--sky-px))) translateY(calc(-5 * var(--sky-px))); }
+  70%    { opacity: 1; transform: translateX(calc(19 * var(--sky-px))) translateY(calc(-4 * var(--sky-px))); }
+  75%    { opacity: 1; transform: translateX(calc(20 * var(--sky-px))) translateY(calc(-5 * var(--sky-px))); }
+  80%    { opacity: 1; transform: translateX(calc(21 * var(--sky-px))) translateY(calc(-4 * var(--sky-px))); }
+  85%    { opacity: 1; transform: translateX(calc(23 * var(--sky-px))) translateY(calc(-5 * var(--sky-px))); }
+  90%    { opacity: 1; transform: translateX(calc(24 * var(--sky-px))) translateY(calc(-6 * var(--sky-px))); }
+  95%    { opacity: 1; transform: translateX(calc(25 * var(--sky-px))) translateY(calc(-5 * var(--sky-px))); }
+  100%   { opacity: 0; transform: translateX(calc(27 * var(--sky-px))) translateY(calc(-6 * var(--sky-px))); }
+}
+.sky-butterfly {
+  animation: sky-butterfly var(--sky-duration) steps(1, end) both;
+}
+/* Two poses swapped on the beat: wings spread, wings raised. */
+@keyframes sky-flap {
+  0%   { opacity: 1; }
+  50%  { opacity: 0; }
+  100% { opacity: 0; }
+}
+.sky-flap {
+  animation: sky-flap 360ms steps(1, end) infinite;
+}
+
+@keyframes sky-rainbow {
+  0%   { opacity: 0; }
+  20%  { opacity: 1; }
+  75%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+.sky-rainbow {
+  animation: sky-rainbow var(--sky-duration) linear both;
+}
+
+/* ─────────────────────────────────────────────────────────────────────────────
    Reduced motion — freeze decorative loops; characters keep their pose
 ───────────────────────────────────────────────────────────────────────────── */
 @media (prefers-reduced-motion: reduce) {
@@ -335,7 +397,11 @@ body {
   .decor-shooting-star,
   .weather-fall,
   .weather-firefly,
-  .weather-enter {
+  .weather-enter,
+  .sky-shooting-star,
+  .sky-butterfly,
+  .sky-flap,
+  .sky-rainbow {
     animation: none;
   }
   .decor-steam {

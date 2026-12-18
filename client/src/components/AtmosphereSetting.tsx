@@ -32,7 +32,7 @@ export default function AtmosphereSetting({ weather, setting }: { weather: Weath
           Ambient sound
         </label>
       </div>
-      <p id="atmosphere-help" role="tooltip" className="room-help">Weather is the same for both of you. Ambient sound is quiet rain, waves or wind made on this device. Both choices are only for this device.</p>
+      <p id="atmosphere-help" role="tooltip" className="room-help">Weather and the time of day are the same for both of you; with weather off, the room keeps its usual light. Ambient sound is quiet rain, waves or wind made on this device. Both choices are only for this device.</p>
       {!supported && <p className="text-center text-xs text-faint">This browser can&apos;t play ambient sound.</p>}
       {supported && ambientOn && muted && <p role="status" className="text-center text-xs text-muted">Sounds are muted. Unmute to hear the ambience.</p>}
       {temporary && <p role="status" className="text-center text-xs text-muted mt-1">Browser storage is unavailable, so this applies until you reload.</p>}

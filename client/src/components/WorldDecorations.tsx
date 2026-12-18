@@ -500,6 +500,8 @@ function keyline(sky: string, depth: Depth): string {
 interface DecorProps {
   sceneWidth: number;
   rows?: number;
+  /** It is night in the room: the sun's place in the sky holds the moon. */
+  night?: boolean;
 }
 
 // ── Shared layer helpers ────────────────────────────────────────────────────
@@ -630,6 +632,20 @@ function Grounded({
   );
 }
 
+/** The sun, or by night the moon in the same spot, fading in when they swap. */
+function SunOrMoon({ night, className, glow, blur }: { night?: boolean; className: string; glow: string; blur: number }) {
+  const artPx = useArtPx();
+  return night ? (
+    <div key="moon" data-moon className={`${className} weather-enter`} style={{ filter: `drop-shadow(0 0 12px ${GLOW.cityMoon})` }}>
+      <PixelSprite map={MOON} palette={{ M: SNOW[3], m: SNOW[2] }} scale={artPx} />
+    </div>
+  ) : (
+    <div key="sun" data-sun className={`${className} weather-enter`} style={{ filter: `drop-shadow(0 0 ${blur}px ${glow})` }}>
+      <PixelSprite map={SUN} palette={SUN_PALETTE} scale={artPx} />
+    </div>
+  );
+}
+
 function SteamPuffs({ left, bottom }: { left: string; bottom: string }) {
   return (
     <div className="absolute" style={{ left, bottom }}>
@@ -651,19 +667,14 @@ function SteamPuffs({ left, bottom }: { left: string; bottom: string }) {
 
 // ── Forest — daytime, layered hills, drifting clouds, pine clusters ─────────
 
-export function ForestDecor({ sceneWidth }: DecorProps) {
+export function ForestDecor({ sceneWidth, night }: DecorProps) {
   const artPx = useArtPx();
   const sky = HORIZON.forest;
   const tree = (depth: Depth) => hazedPalette(PINE_TALL_PALETTE, sky, depth);
   const bush = (depth: Depth) => hazedPalette(BUSH_PALETTE, sky, depth);
   return (
     <>
-      <div
-        className="absolute right-[10%] top-[8%]"
-        style={{ filter: `drop-shadow(0 0 12px ${GLOW.forestSun})` }}
-      >
-        <PixelSprite map={SUN} palette={SUN_PALETTE} scale={artPx} />
-      </div>
+      <SunOrMoon night={night} className="absolute right-[10%] top-[8%]" glow={GLOW.forestSun} blur={12} />
       <DriftingCloud left={10} top={12} slow />
       <DriftingCloud left={38} top={7} delay={4} />
       <DriftingCloud left={64} top={17} delay={9} slow />
@@ -818,19 +829,14 @@ function Shore({ sceneWidth, rows }: DecorProps & { rows: number }) {
   );
 }
 
-export function BeachDecor({ sceneWidth }: DecorProps) {
+export function BeachDecor({ sceneWidth, night }: DecorProps) {
   const artPx = useArtPx();
   const sky = HORIZON.beach;
   const seaRows = sceneWidth < 210 * artPx ? 23 : 34;
   const palm = (depth: Depth) => hazedPalette(PALM_PALETTE, sky, depth);
   return (
     <>
-      <div
-        className="absolute left-[8%] top-[6%]"
-        style={{ filter: `drop-shadow(0 0 18px ${GLOW.beachSun})` }}
-      >
-        <PixelSprite map={SUN} palette={SUN_PALETTE} scale={artPx} />
-      </div>
+      <SunOrMoon night={night} className="absolute left-[8%] top-[6%]" glow={GLOW.beachSun} blur={18} />
       <DriftingCloud left={40} top={10} slow opacity={0.8} />
       <DriftingCloud left={70} top={20} delay={6} slow opacity={0.7} />
 
@@ -1253,10 +1259,11 @@ const DECOR = {
   mountain: MountainDecor, library: LibraryDecor, cafe: CafeDecor, grocery: GroceryDecor,
 } satisfies Record<WorldId, React.ComponentType<DecorProps>>;
 
-export function WorldDecor({ worldId, sceneWidth, sceneHeight = 0 }: {
+export function WorldDecor({ worldId, sceneWidth, sceneHeight = 0, night }: {
   worldId: WorldId;
   sceneWidth: number;
   sceneHeight?: number;
+  night?: boolean;
 }) {
   const artPx = useArtPx();
   const columns = Math.ceil((sceneWidth || 640) / artPx);
@@ -1265,7 +1272,7 @@ export function WorldDecor({ worldId, sceneWidth, sceneHeight = 0 }: {
   return (
     <>
       {worldId !== "beach" && <Backdrop id={worldId} columns={columns} rows={rows} />}
-      <Decor sceneWidth={sceneWidth} rows={rows} />
+      <Decor sceneWidth={sceneWidth} rows={rows} night={night} />
     </>
   );
 }
