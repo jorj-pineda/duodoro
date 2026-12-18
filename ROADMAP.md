@@ -322,6 +322,16 @@ for exercising the deployed client → server → database flow.
       `CompanionGrowth.tsx`, `useCompanionPreference.ts`, `server/companionGrowth.js`,
       and the authenticated `companion-growth.spec.ts` browser test. Production
       deployment and two-account visual approval remain release checks.
+- [x] **12c. Shared garden per partner** — Milestones together grows a pixel
+      garden for each partner from the completed duo rounds already loaded
+      there: no new requests, writes, currency or penalties. Each saved round
+      moves one of 33 flowers from sprout to bud to bloom, and a typed stage
+      table adds stepping stones (6), a sapling (10), a pond (15), a shade tree
+      (25), a bench (35), a blossom tree (50), a lantern (75) and butterflies
+      (100). The garden grows taller instead of rescaling, at a 2, 3 or 4 px
+      art pixel chosen by container width. It has a text description and a
+      next-unlock hint. See `lib/sharedGarden.ts` and `SharedGarden.tsx`.
+      Two-account visual approval remains a release check.
 
 - [x] **15. Go again after a Pomodoro cycle** — After celebration, break, and
       the return animation, both players remain in their room at a ready state.

@@ -539,3 +539,48 @@ export const SCENERY = {
   cream: ["#b67b59", "#e1aa75", "#f7d6a3", "#fff1d2"],
   tomato: ["#9a3842", "#dd5141", "#ff8c53"],
 } as const;
+
+// ── Shared garden ───────────────────────────────────────────────────────────
+// Greens, timber, stone and water come from the ramps above so the garden
+// shades like the worlds. The blossom tree is its own family; the petals reuse
+// the curated heart, sun and sparkle colours.
+
+/** Blossom canopy, darkest first. */
+const BLOSSOM = ramp(4, { hue: 340, sat: 0.6, dark: 0.5, light: 0.9, shadowPull: 0.12 });
+
+export const GARDEN_PALETTE = {
+  G: GRASS[3],
+  g: GRASS[2],
+  h: GRASS[1],
+  s: BARK[2],
+  d: BARK[1],
+  B: BARK[3],
+  K: BARK[2],
+  k: BARK[1],
+  W: BARK[4],
+  w: BARK[3],
+  H: FOLIAGE[4],
+  L: FOLIAGE[3],
+  M: FOLIAGE[2],
+  D: FOLIAGE[1],
+  e: FOLIAGE[2],
+  l: GRASS[4],
+  S: BLOSSOM[3],
+  R: BLOSSOM[2],
+  Q: BLOSSOM[1],
+  P: BLOSSOM[0],
+  N: STONE[4],
+  n: STONE[3],
+  m: STONE[1],
+  o: SEA.water,
+  O: SEA.ripple,
+  a: SEA.foam,
+  x: EMBER[3],
+  X: EMBER[2],
+  r: HEART_PALETTE.H,
+  p: HEART_PALETTE.h,
+  y: SUN_PALETTE.Y,
+  b: SPARKLE_BLUE_PALETTE.S,
+  v: SPARKLE_PALETTE.s,
+  c: SUN_PALETTE.G,
+} as const;

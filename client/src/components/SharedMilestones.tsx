@@ -2,6 +2,7 @@
 import { useSharedMilestones } from "@/hooks/useSharedMilestones";
 import { sharedMilestones, sharedFocusLabel, type SharedFocus, type SharedMilestone } from "@/lib/sharedMilestones";
 import { StarIcon } from "./Icons";
+import SharedGarden from "./SharedGarden";
 
 function NextMilestone({ milestone, total }: { milestone: SharedMilestone; total: SharedFocus }) {
   const amount = total[milestone.metric];
@@ -40,6 +41,7 @@ export default function SharedMilestones({ userId, connected }: { userId: string
           {nextRounds && <NextMilestone milestone={nextRounds} total={total} />}
           {nextHours && <NextMilestone milestone={nextHours} total={total} />}
           {!nextRounds && !nextHours && <p className="text-xs text-muted">Every milestone reached. Here&apos;s to more time together.</p>}
+          <SharedGarden rounds={total.rounds} partnerName={total.partnerName} />
         </article>;
       })}
     <p className="text-[11px] text-faint">Shared duo sessions only. Each person&apos;s solo focus stays private.</p>
