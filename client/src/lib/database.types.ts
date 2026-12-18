@@ -105,6 +105,50 @@ export type Database = {
           },
         ]
       }
+      postcards: {
+        Row: {
+          created_at: string
+          dismissed_at: string | null
+          friendship_id: string
+          id: string
+          message: string | null
+          read_at: string | null
+          recipient_id: string
+          sender_id: string
+          stamp: string
+        }
+        Insert: {
+          created_at?: string
+          dismissed_at?: string | null
+          friendship_id: string
+          id: string
+          message?: string | null
+          read_at?: string | null
+          recipient_id: string
+          sender_id: string
+          stamp: string
+        }
+        Update: {
+          created_at?: string
+          dismissed_at?: string | null
+          friendship_id?: string
+          id?: string
+          message?: string | null
+          read_at?: string | null
+          recipient_id?: string
+          sender_id?: string
+          stamp?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "postcards_friendship_id_fkey"
+            columns: ["friendship_id"]
+            isOneToOne: false
+            referencedRelation: "friendships"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       premium_grants: {
         Row: {
           email: string
@@ -516,6 +560,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      dismiss_postcard: { Args: { p_id: string }; Returns: undefined }
       generate_discriminator: {
         Args: { base_username: string }
         Returns: string
@@ -629,6 +674,46 @@ export type Database = {
         Returns: boolean
       }
       list_accepted_friend_ids: { Args: { target: string }; Returns: string[] }
+      list_postcards: {
+        Args: never
+        Returns: {
+          created_at: string
+          dismissed_at: string | null
+          friendship_id: string
+          id: string
+          message: string | null
+          read_at: string | null
+          recipient_id: string
+          sender_id: string
+          stamp: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "postcards"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      mark_postcard_read: {
+        Args: { p_id: string }
+        Returns: {
+          created_at: string
+          dismissed_at: string | null
+          friendship_id: string
+          id: string
+          message: string | null
+          read_at: string | null
+          recipient_id: string
+          sender_id: string
+          stamp: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "postcards"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       propose_focus_date: {
         Args: { p_id: string; p_recipient_id: string; p_starts_at: string }
         Returns: {
@@ -720,6 +805,15 @@ export type Database = {
           is_premium: boolean
           username: string
         }[]
+      }
+      send_postcard: {
+        Args: {
+          p_id: string
+          p_message: string
+          p_recipient_id: string
+          p_stamp: string
+        }
+        Returns: string
       }
       set_account_preference: {
         Args: { p_expected_version: number; p_key: string; p_value: Json }
