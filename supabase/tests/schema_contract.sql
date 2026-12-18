@@ -26,7 +26,8 @@ select has_table(
     'shared_daily_goals',
     'session_reflections',
     'session_focus_tags',
-    'weekly_focus_plans'
+    'weekly_focus_plans',
+    'postcards'
   ]) as table_name;
 
 select has_column(
@@ -66,7 +67,8 @@ select ok(
        and c.relname = any(array[
          'profiles', 'friendships', 'tasks', 'waitlist', 'sessions',
          'session_participants', 'premium_grants', 'shared_daily_goals',
-         'session_reflections', 'session_focus_tags', 'weekly_focus_plans'
+         'session_reflections', 'session_focus_tags', 'weekly_focus_plans',
+         'postcards'
        ])
        and not c.relrowsecurity
   ),
