@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" effectiveDate="August 27, 2026">
+    <LegalPage title="Privacy Policy" effectiveDate="December 17, 2026">
       <section>
         <h2>1. Scope</h2>
         <p>
@@ -28,7 +28,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Profile and social data:</strong> username, display name,
-            avatar and world choices, presence, friendships, and invitations.
+            avatar and world choices, presence, friendships, invitations, and
+            postcards you send or receive.
           </li>
           <li>
             <strong>Focus data:</strong> tasks, shared completion state,
@@ -63,7 +64,8 @@ export default function PrivacyPage() {
         <h2>4. Sharing and processors</h2>
         <p>
           Session partners can see the profile, presence, task, and timer data
-          needed for the shared session. Service providers process data to run
+          needed for the shared session. A postcard can be read only by the
+          friend you send it to. Service providers process data to run
           Duodoro: Supabase provides authentication and database services,
           Vercel hosts the web app, and Render hosts the realtime server.
           Google or Discord processes information when you choose that sign-in
@@ -90,6 +92,14 @@ export default function PrivacyPage() {
           exists. Choose Privacy &amp; account → Delete account to permanently
           remove your sign-in and linked account data, including a matching
           legacy waitlist address. This cannot be undone.
+        </p>
+        <p>
+          A postcard stays in its recipient&apos;s inbox until they dismiss it,
+          either person ends the friendship, or either account is deleted.
+          Dismissing erases its text immediately. A record of the send without
+          the text is kept for about a week to prevent duplicate deliveries and
+          limit spam, then removed. Ending the friendship or deleting either
+          account removes these records too.
         </p>
         <p>
           A shared session record needed for another participant’s history may

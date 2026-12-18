@@ -90,6 +90,7 @@ test("public legal documents are inspectable before sign-in", async ({ page }) =
   await expect(page.getByText(/permanently remove your sign-in/)).toBeVisible();
   await expect(page.getByText(/Marketing email is optional/)).toBeVisible();
   await expect(page.getByText(/keep companion access/)).toBeVisible();
+  await expect(page.getByText(/A postcard can be read only by the friend you send it to/)).toBeVisible();
   expect(browserErrors).toEqual([]);
 });
 
