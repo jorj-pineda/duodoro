@@ -4,10 +4,9 @@
 -- below, which take identity from the JWT. Unfriending or deleting either
 -- account cascades through friendship_id and both user references.
 --
--- Dismissing erases the text immediately but keeps the row for a week, so a
--- sender's retry of a lost response cannot deliver the card again and
--- dismissals cannot reset the daily send limit. Each send and dismiss purges
--- a bounded batch of expired rows, skipping rows another transaction holds.
+-- Dismissing erases the text immediately. Retaining the send ID protects
+-- retries and daily limits. Sends and dismissals purge batches of dismissed
+-- rows created over seven days ago, skipping rows another transaction holds.
 CREATE TABLE public.postcards (
   id uuid PRIMARY KEY,
   friendship_id uuid NOT NULL REFERENCES public.friendships(id) ON DELETE CASCADE,
