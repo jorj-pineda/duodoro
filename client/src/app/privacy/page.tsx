@@ -96,10 +96,12 @@ export default function PrivacyPage() {
         <p>
           A postcard stays in its recipient&apos;s inbox until they dismiss it,
           either person ends the friendship, or either account is deleted.
-          Dismissing erases its text immediately. A record of the send without
-          the text is kept for about a week to prevent duplicate deliveries and
-          limit spam, then removed. Ending the friendship or deleting either
-          account removes these records too.
+          Dismissing a postcard erases its text immediately. We keep a record of
+          the send without the text to prevent duplicate deliveries and limit
+          spam. Once seven days have passed since the card was sent, the record
+          is eligible for cleanup. Cleanup runs in batches when people send or
+          dismiss postcards, so records can remain longer. Ending the friendship
+          or deleting either account removes these records too.
         </p>
         <p>
           A shared session record needed for another participant’s history may
