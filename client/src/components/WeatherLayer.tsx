@@ -2,8 +2,8 @@
 import { useMemo, type CSSProperties } from "react";
 import { TINTS, WASH, type Conditions } from "@/lib/atmosphere";
 import type { WorldId } from "@/lib/avatarData";
-import { FIREFLY, RAIN_TILES, SNOW_TILES, tileDataUri, type Tile } from "@/lib/weatherArt";
-import { DAYLIGHT, FIREFLY_PALETTE } from "@/lib/palette";
+import { DAYLIGHT, FIREFLY, RAIN_TILES, SNOW_TILES, tileDataUri, type Tile } from "@/lib/weatherArt";
+import { FIREFLY_PALETTE } from "@/lib/palette";
 import { hash32 } from "@/lib/rotation";
 import { GROUND } from "@/lib/scene";
 import PixelSprite from "./PixelSprite";

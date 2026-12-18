@@ -2,10 +2,10 @@
 import { useMemo, type CSSProperties } from "react";
 import { skyGradient, type WorldId } from "@/lib/avatarData";
 import { TINTS, type Exposure, type MomentAt, type Tint } from "@/lib/atmosphere";
-import { BUTTERFLY_PALETTES, DAYLIGHT, RAINBOW_BANDS, STAR_PALETTE, WHITE } from "@/lib/palette";
+import { WHITE } from "@/lib/palette";
 import { hash32 } from "@/lib/rotation";
 import { GROUND } from "@/lib/scene";
-import { BUTTERFLY_OPEN, BUTTERFLY_SHUT, SHOOTING_STAR, rainbowArc } from "@/lib/weatherArt";
+import { BUTTERFLY_PALETTES, DAYLIGHT, RAINBOW_BANDS, STAR_PALETTE, BUTTERFLY_OPEN, BUTTERFLY_SHUT, SHOOTING_STAR, rainbowArc } from "@/lib/weatherArt";
 import { useSky } from "@/hooks/useAtmosphere";
 import PixelSprite from "./PixelSprite";
 import { useArtPx } from "./SceneScale";
