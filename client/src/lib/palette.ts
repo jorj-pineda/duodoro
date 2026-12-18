@@ -538,7 +538,6 @@ export const FIREFLY_PALETTE = { F: "#fff6b0", f: "#b8d86a" } as const;
 export const WEATHER_LIGHT = {
   overcast: "#1c2a46",
   snowfall: "#e4edf7",
-  dusk: "#141838",
 } as const;
 
 /** Painted backdrops, ordered from shadow to highlight within each material. */
@@ -555,3 +554,24 @@ export const SCENERY = {
   cream: ["#b67b59", "#e1aa75", "#f7d6a3", "#fff1d2"],
   tomato: ["#9a3842", "#dd5141", "#ff8c53"],
 } as const;
+
+/**
+ * Time of day: the sky each tint paints over a world's own, top to horizon,
+ * and the wash it lays over the scenery. Built from the scenery ramps so dusk
+ * is the same violet the night skyline is already painted in. Dawn is pale and
+ * pink, sunset deep and orange, so the two never read as each other.
+ */
+export const DAYLIGHT = {
+  dawn: { sky: [SCENERY.night[3], SCENERY.night[5], SCENERY.brass[3]], wash: SCENERY.night[5] },
+  sunset: { sky: [SCENERY.night[2], SCENERY.tomato[2], SCENERY.brass[2]], wash: SCENERY.tomato[2] },
+  night: { sky: [SCENERY.night[0], SCENERY.night[1], SCENERY.night[1]], wash: SCENERY.night[0] },
+} as const;
+
+/** Rare moments in the sky and grass. */
+export const STAR_PALETTE = { H: WHITE, T: SCENERY.alpine[4], t: SCENERY.alpine[2] } as const;
+export const RAINBOW_BANDS = [SCENERY.tomato[1], SCENERY.brass[2], SCENERY.mint[3], SCENERY.alpine[2], SCENERY.night[4]] as const;
+export const BUTTERFLY_PALETTES = [
+  { W: SCENERY.brass[2], w: SCENERY.brass[1], b: SCENERY.walnut[0] },
+  { W: SCENERY.cream[3], w: SCENERY.cream[2], b: SCENERY.walnut[0] },
+] as const;
+
