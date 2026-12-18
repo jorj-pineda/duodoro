@@ -94,9 +94,9 @@ for exercising the deployed client → server → database flow.
       a composer with four original pixel stamps and up to 200 characters or
       6 lines of plain text. Only the recipient can read a card, and every
       access goes through identity-scoped RPCs. Cards persist until dismissed.
-      Dismissing erases the text and keeps a text-free record for a week, so
-      retries cannot resend and dismissals cannot reset the limits (20 sends a
-      day, 5 unopened per friend). Unfriending or deleting either account
+      Dismissing erases the text immediately. Sends and dismissals clean up
+      dismissed records sent more than seven days ago in batches. Limits are
+      20 sends per 24 hours and 5 unopened per friend. Unfriending or deleting either account
       removes the cards (`PostcardMailbox.tsx`, `usePostcards.ts`,
       `20261217090000_partner_postcards.sql`, `supabase/tests/postcards.sql`,
       `client/e2e-auth/postcards.spec.ts`). Apply the migration before
