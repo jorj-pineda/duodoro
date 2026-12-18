@@ -89,6 +89,19 @@ for exercising the deployed client → server → database flow.
       task/history records (`SessionIntentions.tsx`, `server/intentionHandlers.js`,
       `client/e2e-auth/session-intentions.spec.ts`; 2026-10-04).
 
+- [x] Postcards between accepted friends (2026-12-17). An envelope on Home
+      counts unopened cards. Its dialog holds a sealed-until-opened inbox and
+      a composer with four original pixel stamps and up to 200 characters or
+      6 lines of plain text. Only the recipient can read a card, and every
+      access goes through identity-scoped RPCs. Cards persist until dismissed.
+      Dismissing erases the text and keeps a text-free record for a week, so
+      retries cannot resend and dismissals cannot reset the limits (20 sends a
+      day, 5 unopened per friend). Unfriending or deleting either account
+      removes the cards (`PostcardMailbox.tsx`, `usePostcards.ts`,
+      `20261217090000_partner_postcards.sql`, `supabase/tests/postcards.sql`,
+      `client/e2e-auth/postcards.spec.ts`). Apply the migration before
+      deploying the client.
+
 - [x] Shared daily focus goals between accepted friends: invite/accept consent, recurring combined target, each person’s saved solo/duo contributions, shared timezone midnight reset, target editing and ending sharing. Home refreshes on tab return/reconnect plus a visible-only 30-second fallback. Unfriending/account deletion removes the goal; pending invitations expose no totals (`SharedDailyGoals.tsx`, `useSharedDailyGoals.ts`, `20261003222833_shared_daily_goals.sql`; 2026-10-03).
 
 - [x] Shared milestone badges on Home: first/10/25/50/100 completed duo rounds and 1/10/25/50 shared hours per partner, next-milestone progress, and honest loading/retry states. Existing participant-scoped completed-duo totals exclude solo/unfinished focus; no separate achievement writes or celebration replay (`SharedMilestones.tsx`, `useSharedMilestones.ts`; 2026-10-07).
