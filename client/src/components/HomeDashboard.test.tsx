@@ -9,6 +9,7 @@ import { expectNoAxeViolations } from "@/test/axe";
 vi.mock("@/hooks/useFocusDates", () => ({ useFocusDates: () => ({ dates: [], busy: false, disabled: false, loadError: null, actionError: null, reload: vi.fn() }) }));
 
 vi.mock("./PreferenceSyncStatus", () => ({ default: () => null }));
+vi.mock("@/hooks/usePostcards", () => ({ usePostcards: () => ({ postcards: [], unread: 2, loadError: false, inboxError: null, sendError: null, busy: false, refresh: vi.fn() }) }));
 
 // Home used to open with an eight-thumbnail world picker and hand the choice
 // to onFocus. With the rotation the choice doesn't exist: there is one world,
@@ -125,6 +126,13 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe("HomeDashboard postcards", () => {
+  it("shows the postcard envelope with the unopened count outside focus", () => {
+    renderHome();
+    expect(screen.getByRole("button", { name: "Postcards, 2 unopened" })).toBeVisible();
+  });
 });
 
 describe("HomeDashboard greeting", () => {
