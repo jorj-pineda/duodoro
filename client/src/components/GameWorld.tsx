@@ -34,6 +34,7 @@ import { CHAR_W, CHAR_H } from "@/lib/characterMaps";
 import type { Conditions } from "@/lib/atmosphere";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import WeatherLayer from "./WeatherLayer";
+import SkyLayer from "./SkyLayer";
 
 export type GamePhase =
   | "waiting"
@@ -78,7 +79,7 @@ interface Props {
   partnerDisconnected?: boolean;
   /** Weather and light for the room. Omitted, the scene is clear. */
   conditions?: Conditions;
-  /** Quiet focus holds the weather still while focusing. */
+  /** Quiet focus holds the weather still and the sky's moments away while focusing. */
   quietFocus?: boolean;
 }
 
@@ -256,6 +257,7 @@ export default function GameWorld({
 }: Props) {
   const world = getWorld(worldId);
   const reducedMotion = useMotionPreference();
+  const still = reducedMotion || (quietFocus && phase === "focus");
   // Characters are placed in whole pixels off the scene's own width, so the
   // scene has to be measured. GameWorld only ever mounts client-side (DuoTimer
   // starts on the loading screen), so the layout effect inside runs before the
@@ -287,7 +289,8 @@ export default function GameWorld({
         className="absolute inset-0 overflow-hidden"
         style={{ background: world.skyGradient }}
       >
-        <WorldDecor worldId={worldId} sceneWidth={sceneWidth} sceneHeight={sceneHeight} />
+        {conditions && <SkyLayer worldId={worldId} exposure={conditions.sky} sceneWidth={sceneWidth} sceneHeight={sceneHeight} still={still} />}
+        <WorldDecor worldId={worldId} sceneWidth={sceneWidth} sceneHeight={sceneHeight} night={conditions?.phase === "night" && conditions.sky === "open"} />
       </div>
 
       {/* Ground */}
@@ -369,8 +372,7 @@ export default function GameWorld({
       </div>
 
       {conditions && (
-        <WeatherLayer conditions={conditions} sceneWidth={sceneWidth} sceneHeight={sceneHeight}
-          still={reducedMotion || (quietFocus && phase === "focus")} />
+        <WeatherLayer worldId={worldId} conditions={conditions} sceneWidth={sceneWidth} sceneHeight={sceneHeight} still={still} />
       )}
 
       {/* Meeting heart marker */}

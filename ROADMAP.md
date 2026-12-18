@@ -374,6 +374,23 @@ for exercising the deployed client → server → database flow.
       real accounts or on a phone**; checked in local Chromium against a
       temporary preview route. The window glass in the cafe and library still
       shows a clear sky while it rains outside.
+- [x] **11c. Day and night, and rare moments** — client only, stacked on 11b.
+      `lib/atmosphere.ts` adds a 24-minute day (one clock minute per hour) so a
+      25-minute focus sees dawn, day, sunset and night. Tints are a linear curve
+      of the UTC clock with 90-second turns, so both people see the same sky.
+      Outdoor worlds get a sky gradient per tint, stars, the moon in the sun's
+      place at night, and a wash over the scenery from `DAYLIGHT` in
+      `lib/palette.ts`; cafe and library only dim, and the moon base and grocery
+      stay as painted. Moments are rolled per 3-minute slot (one in three):
+      shooting stars on clear nights, butterflies on clear days in the forest,
+      and a rainbow in the six minutes after rain. Fireflies now wait for dark.
+      Quiet focus and reduced motion hold moments back; the weather switch also
+      turns the day off. `WeatherLayer` now sits above every decor layer, so
+      near trees darken and take rain. Checked in local Chromium against a
+      temporary preview route at fixed clock times, desktop and phone sizes.
+      **Not verified with two real accounts or on a phone.** The cafe and
+      library glass is painted, so it does not darken with the night, and the
+      city keeps its painted dusk through the day.
 - [x] **7b-char. Characters + pets onto `PixelSprite`** — PR #39, 6 commits.
       Owner reviewed on localhost: pets, walk and sitting all approved.
       Both sprites are layered string maps now (`lib/characterMaps.ts`,

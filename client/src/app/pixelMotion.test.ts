@@ -87,7 +87,7 @@ describe("pixel-art keyframes", () => {
             `${name} uses ${fn}() — see the whole-pixel rule in globals.css`,
           ).toContain(fn);
           // Or a whole number of art pixels, from a variable the component
-          // sets in px (`--reaction-px`, `--weather-px`), or one whole tile
+          // sets in px (`--reaction-px`, `--weather-px`, `--sky-px`), or one whole tile
           // (`--weather-travel`); WeatherLayer.test.tsx pins those to integers.
           expect(arg, `${name}: ${fn}(${arg}) is not a whole pixel`).toMatch(
             /^(0|-?\d+px|calc\(-?\d+ \* var\(--[\w-]+-px\)\)|var\(--weather-travel\))$/,
@@ -110,6 +110,9 @@ describe("character animation classes", () => {
     "pixel-reaction",
     "weather-fall",
     "weather-firefly",
+    "sky-shooting-star",
+    "sky-butterfly",
+    "sky-flap",
   ];
   for (const cls of STEPPED_CLASSES) {
     it(`.${cls} steps between poses instead of tweening through them`, () => {
