@@ -492,6 +492,21 @@ export const CONTROLLER_PALETTE = {
   b: "#ffd166",
 };
 
+// Postcards: one paper colour for the envelope and every stamp's perforated edge.
+const POSTCARD_PAPER = "#fdf6ec";
+export const ENVELOPE_PALETTE = { D: shade("#d9c8a8", 0.3), E: POSTCARD_PAPER, e: "#d9c8a8", H: "#e63946" };
+export const HEART_STAMP_PALETTE = { P: POSTCARD_PAPER, b: "#ffd6dc", H: "#e63946", h: "#ff8fa3" };
+export const SPROUT_STAMP_PALETTE = {
+  P: POSTCARD_PAPER,
+  b: "#cfe8f3",
+  G: "#52b788",
+  g: shade("#52b788", 0.2),
+  s: "#8d5a2b",
+  S: "#6e441f",
+};
+export const MOON_STAMP_PALETTE = { P: POSTCARD_PAPER, b: "#2b3f63", M: "#fff3b0", m: shade("#fff3b0", 0.2), s: "#ffd166" };
+export const SUN_STAMP_PALETTE = { P: POSTCARD_PAPER, b: "#bfe3f5", Y: "#ffd166", y: "#fff3b0", O: "#e76f51" };
+
 // ── Companions ──────────────────────────────────────────────────────────────
 // One base colour per animal; the shadow is derived. The eye and nose are the
 // animal's, not the user's.
