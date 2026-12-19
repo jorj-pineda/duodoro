@@ -1,7 +1,8 @@
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, render, renderHook } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePetIdleMoment } from "./usePetIdleMoment";
+import PetCharacter from "@/components/PetCharacter";
 import { PET_IDLE_ROUTINES } from "@/lib/petIdle";
 
 describe("companion idle lifetimes", () => {
@@ -51,6 +52,14 @@ describe("companion idle lifetimes", () => {
     expect(seen).toEqual(PET_IDLE_ROUTINES.flatMap((routine) => [...routine.map((step) => step.moment), "rest"]));
     tick(6999); expect(result.current).toBe("rest");
     tick(1); expect(result.current).toBe(PET_IDLE_ROUTINES[0][0].moment);
+  });
+  it("keeps sleeping pets grounded through each breath and resumes bobbing when awake", () => {
+    const { container } = render(<PetCharacter type="cat" idleMoments />);
+    const bobs = () => container.querySelector(".pixel-idle") !== null;
+    expect(bobs()).toBe(true);
+    playRoutines(PET_IDLE_ROUTINES.length, (moment) => {
+      expect(bobs(), moment).toBe(moment !== "sleep" && moment !== "breathe");
+    });
   });
   it("wakes a sleeping companion at once when petting, walking or a hidden tab interrupts", () => {
     const untilSleep = PET_IDLE_ROUTINES.findIndex((routine) => routine.some((step) => step.moment === "sleep"));

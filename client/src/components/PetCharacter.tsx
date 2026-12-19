@@ -62,7 +62,7 @@ export default function PetCharacter({
   const wear = (pose: readonly string[]) => (accessory ? wearAccessory(pose, type, stage ?? "grown", accessory) : pose);
 
   let animClass = "";
-  if (anim === "idle") animClass = "pixel-idle";
+  if (anim === "idle" && moment !== "sleep" && moment !== "breathe") animClass = "pixel-idle";
   if (anim === "jump") animClass = "pixel-jump";
   if (anim === "float") animClass = "pixel-float";
 
