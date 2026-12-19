@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { onTabReturn } from "@/lib/tabReturn";
 import { readPostcard, type Postcard, type PostcardDraft } from "@/lib/postcards";
 
 type State = {
@@ -67,15 +68,13 @@ export function usePostcards(userId: string) {
     queueMicrotask(() => { if (!cancelled) void refresh(); });
     const visible = () => { if (document.visibilityState === "visible") void refresh(); };
     const timer = window.setInterval(visible, 60_000);
-    window.addEventListener("focus", visible);
+    const stopReturns = onTabReturn(visible);
     window.addEventListener("online", visible);
-    document.addEventListener("visibilitychange", visible);
     return () => {
       cancelled = true;
       clearInterval(timer);
-      window.removeEventListener("focus", visible);
+      stopReturns();
       window.removeEventListener("online", visible);
-      document.removeEventListener("visibilitychange", visible);
     };
   }, [refresh]);
 

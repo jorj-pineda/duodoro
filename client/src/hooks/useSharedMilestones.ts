@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { onTabReturn } from "@/lib/tabReturn";
 import { useLocalDay } from "@/hooks/useDailyFocusGoal";
 import type { DuoStreak, SharedFocus } from "@/lib/sharedMilestones";
 
@@ -45,9 +46,9 @@ export function useSharedMilestones(userId: string, connected: boolean) {
   }, [load, connected, day]);
   useEffect(() => {
     const refresh = () => { if (document.visibilityState === "visible") void load(); };
-    window.addEventListener("focus", refresh); document.addEventListener("visibilitychange", refresh);
+    const stopReturns = onTabReturn(refresh);
     const interval = setInterval(refresh, 30_000);
-    return () => { clearInterval(interval); window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
+    return () => { clearInterval(interval); stopReturns(); };
   }, [load]);
   return { ...(state.owner === userId ? state : { rows: [], loaded: false, error: null }), retry: load };
 }

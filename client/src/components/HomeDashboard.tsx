@@ -10,6 +10,7 @@ import SharedFocusDates from "./SharedFocusDates";
 import PostcardMailbox from "./PostcardMailbox";
 import PreferenceSyncStatus from "./PreferenceSyncStatus";
 import { useLocalDay } from "@/hooks/useDailyFocusGoal";
+import { onTabReturn } from "@/lib/tabReturn";
 import TaskSection from "./TaskSection";
 import SharedMilestones from "./SharedMilestones";
 import FriendsOnlineSection from "./FriendsOnlineSection";
@@ -107,9 +108,6 @@ function QuickStat({
 
 const panels = ["Today", "Together", "Progress"] as const;
 type Panel = (typeof panels)[number];
-
-// One tab return fires both visibilitychange and focus.
-const TAB_RETURN_MS = 1_000;
 
 /** Mounts a section's widgets, and their reads, the first time it is shown. */
 function HomePanel({ name, selected, children }: { name: Panel; selected: Panel; children: ReactNode }) {
@@ -228,19 +226,8 @@ export default function HomeDashboard({
     if (!today) return;
     // Refresh after returning from a round, even inside the shared cache TTL.
     void fetchStats(true);
-    let refreshedAt = performance.now();
-    const refresh = () => {
-      if (document.visibilityState !== "visible" || performance.now() - refreshedAt < TAB_RETURN_MS) return;
-      refreshedAt = performance.now();
-      void fetchStats(true);
-    };
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("focus", refresh);
-    return () => {
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("focus", refresh);
-    };
   }, [fetchStats, today]);
+  useEffect(() => onTabReturn(() => void fetchStats(true)), [fetchStats]);
 
   const onlineFriends = friends.filter(
     (f) => onlineFriendIds.has(f.id) || !!f.current_session_id,

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { onTabReturn } from "@/lib/tabReturn";
 import { useLocalDay } from "./useDailyFocusGoal";
 export interface WeeklyDuoRecap { partner_id: string; partner_name: string; focus_seconds: number; completed_rounds: number; week_start: string; week_end: string; }
 export function useWeeklyDuoRecap(userId: string, connected: boolean) {
@@ -25,10 +26,6 @@ export function useWeeklyDuoRecap(userId: string, connected: boolean) {
     queueMicrotask(() => { if (!cancelled) void load(); });
     return () => { cancelled = true; ++requests.current; };
   }, [userId, day, connected, load]);
-  useEffect(() => {
-    const refresh = () => { if (document.visibilityState === "visible") void load(); };
-    window.addEventListener("focus", refresh); document.addEventListener("visibilitychange", refresh);
-    return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
-  }, [load]);
+  useEffect(() => onTabReturn(() => void load()), [load]);
   return { ...(snapshot.owner === userId ? snapshot : { rows: [], loaded: false, error: null, timezone: null }), retry: load };
 }

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { onTabReturn } from "@/lib/tabReturn";
 import { useLocalDay } from "./useDailyFocusGoal";
 import type { CalendarDay, CalendarSession } from "@/lib/focusCalendar";
 import { reflectionRangeMonths, type ReflectionDateRange } from "@/lib/reflectionRange";
@@ -105,11 +106,7 @@ export function useFocusCalendar(userId: string, month: string, range?: Reflecti
     return () => { cancelled = true; ++version.current; };
   }, [load, day]);
 
-  useEffect(() => {
-    const refresh = () => { if (document.visibilityState === "visible") void load(); };
-    window.addEventListener("focus", refresh); document.addEventListener("visibilitychange", refresh);
-    return () => { window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
-  }, [load]);
+  useEffect(() => onTabReturn(() => void load()), [load]);
 
   return {
     ...(state.owner === owner ? state : { rows: [], loaded: false, error: null, timezone: null, tagsAvailable: false }),

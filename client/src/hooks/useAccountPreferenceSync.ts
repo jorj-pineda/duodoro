@@ -3,6 +3,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { applyDevicePreference, preferenceOutbox, defaults, devicePreferences, isPreferenceKey, storagePreferenceKey, validPreference, type PreferenceKey } from "@/lib/accountPreferences";
 import { createPreferenceSync, EMPTY_SYNC } from "@/lib/preferenceSync";
+import { onTabReturn } from "@/lib/tabReturn";
 
 function entryFor(userId: string) {
   let applying = false;
@@ -48,17 +49,18 @@ function entryFor(userId: string) {
   };
   const visible = () => { if (document.visibilityState === "visible") void sync.reload(); };
   let timer: number | undefined;
+  let stopReturns = () => {};
   let users = 0;
   return { sync, retain() {
     if (++users === 1) {
       events.forEach(event=>window.addEventListener(event,changed)); window.addEventListener("storage",storage);
-      window.addEventListener("focus",visible); window.addEventListener("online",visible); document.addEventListener("visibilitychange",visible);
+      stopReturns = onTabReturn(visible); window.addEventListener("online",visible);
       timer = window.setInterval(visible,30_000); sync.start();
     }
     return () => { if (--users === 0) {
       sync.stop(); clearInterval(timer);
       events.forEach(event=>window.removeEventListener(event,changed)); window.removeEventListener("storage",storage);
-      window.removeEventListener("focus",visible); window.removeEventListener("online",visible); document.removeEventListener("visibilitychange",visible);
+      stopReturns(); window.removeEventListener("online",visible);
     } };
   } };
 }

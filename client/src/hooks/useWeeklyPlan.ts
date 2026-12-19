@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { onTabReturn } from "@/lib/tabReturn";
 import { readWeeklyPlan, type WeeklyPlan } from "@/lib/weeklyPlan";
 
 type State = { scope: object; plan: WeeklyPlan; loaded: boolean; error: string | null };
@@ -42,10 +43,8 @@ export function useWeeklyPlan(userId: string, week: string) {
   useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => { if (!cancelled) void load(); });
-    const refresh = () => { if (document.visibilityState === "visible") void load(); };
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => { cancelled = true; window.removeEventListener("focus", refresh); document.removeEventListener("visibilitychange", refresh); };
+    const stopReturns = onTabReturn(() => void load());
+    return () => { cancelled = true; stopReturns(); };
   }, [load]);
 
   const save = async (ids: string[]) => {

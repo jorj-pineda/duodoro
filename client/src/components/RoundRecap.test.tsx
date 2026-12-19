@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
+import { act, fireEvent, render, screen, cleanup } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localDay } from "@/hooks/useDailyFocusGoal";
@@ -12,7 +12,7 @@ beforeEach(() => {
   rpc.mockReset().mockResolvedValue(rows(1200));
   localStorage.clear();
 });
-afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
 describe("round recap", () => {
   it("shows exact Flow duration and only persisted goal progress until confirmed", async () => {
@@ -36,19 +36,25 @@ describe("round recap", () => {
     expect(screen.queryByText(/^0m \/ 1h/)).toBeNull();
   });
 
-  it("refreshes on tab return and prevents an older request from replacing fresh progress", async () => {
+  it("refreshes once per tab return and prevents an older request from replacing fresh progress", async () => {
+    vi.useFakeTimers();
     let resolveOld!: (value: ReturnType<typeof rows>) => void;
     rpc.mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve; }));
     render(<RoundRecap recap={recap} userId="recap-test" />);
-    await waitFor(() => expect(rpc).toHaveBeenCalled());
-    act(() => window.dispatchEvent(new Event("focus")));
-    await screen.findByText("20m / 1h 0m saved today");
+    expect(rpc).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("20m / 1h 0m saved today")).toBeVisible();
     await act(async () => resolveOld(rows(0)));
     expect(screen.getByText("20m / 1h 0m saved today")).toBeVisible();
     rpc.mockResolvedValue(rows(3600));
-    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
-    act(() => document.dispatchEvent(new Event("visibilitychange")));
-    await screen.findByText(/Goal reached!/);
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    await act(async () => { window.dispatchEvent(new Event("focus")); });
+    expect(rpc).toHaveBeenCalledTimes(3);
+    expect(screen.getByText(/Goal reached!/)).toBeVisible();
     expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
   });
 
