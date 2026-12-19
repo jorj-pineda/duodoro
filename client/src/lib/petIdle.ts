@@ -1,14 +1,50 @@
 import { PET_ART } from "./petMaps";
+import { PET_IDLE_ART, type PetIdlePose } from "./petIdleArt";
 import type { PetStage } from "./petLevel";
 import type { PetType } from "./types";
 
-export type PetIdleMoment = "rest" | "blink" | "fidget";
+export type PetIdleMoment = "rest" | "blink" | "fidget" | PetIdlePose;
 
-/** Discrete poses on the existing grid; the feet and palette never change. */
+/** One pose held for `ms`; a routine always settles back to rest afterwards. */
+export interface PetIdleStep { moment: PetIdleMoment; ms: number }
+export type PetIdleRoutine = readonly [PetIdleStep, ...PetIdleStep[]];
+
+const glance: PetIdleRoutine = [
+  { moment: "blink", ms: 180 },
+  { moment: "rest", ms: 1200 },
+  { moment: "fidget", ms: 320 },
+];
+const stretch: PetIdleRoutine = [
+  { moment: "stretch", ms: 1500 },
+  { moment: "rest", ms: 400 },
+  { moment: "yawn", ms: 1000 },
+  { moment: "blink", ms: 200 },
+];
+const play: PetIdleRoutine = [
+  { moment: "crouch", ms: 700 },
+  { moment: "pounce", ms: 360 },
+  { moment: "crouch", ms: 500 },
+  { moment: "pounce", ms: 360 },
+];
+const breath: PetIdleStep[] = [{ moment: "sleep", ms: 1400 }, { moment: "breathe", ms: 1400 }];
+const sleep: PetIdleRoutine = [
+  { moment: "blink", ms: 600 },
+  ...breath,
+  ...breath,
+  ...breath,
+  { moment: "sleep", ms: 1000 },
+  { moment: "blink", ms: 300 },
+];
+
+/** Played in order, each after a quiet rest; a glance comes between longer routines. */
+export const PET_IDLE_ROUTINES: readonly PetIdleRoutine[] = [glance, stretch, glance, play, glance, sleep];
+
+/** Discrete poses on the existing grid; the palette never changes. */
 export function petIdleMap(type: PetType, stage: PetStage, moment: PetIdleMoment) {
   const base = PET_ART[type][stage].frames[0];
   if (moment === "rest") return base;
   if (moment === "blink") return base.map((row) => row.replaceAll("E", "c"));
+  if (moment !== "fidget") return PET_IDLE_ART[type][stage][moment];
   const rows = base.map((row) => row.split(""));
   const move = (x: number, y: number, dx: number, dy: number) => {
     if (rows[y]?.[x] !== "c" || rows[dy]?.[dx] !== ".") return;
