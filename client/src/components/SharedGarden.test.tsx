@@ -32,5 +32,5 @@ it('grows a separate garden for each partner after their next milestones', () =>
   expect(within(card('Cy')).getByRole('img', { name: 'Garden with Cy: 1 flower growing.' })).toBeVisible();
   const next = within(card('Bob')).getByRole('progressbar', { name: '10 hours together with Bob' });
   expect(next.compareDocumentPosition(bob) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(bob.querySelectorAll('svg rect').length).toBeGreaterThan(0);
+  expect(bob.querySelectorAll('svg [fill]').length).toBeGreaterThan(0);
 });

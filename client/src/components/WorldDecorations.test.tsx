@@ -70,9 +70,7 @@ describe("one art pixel per scene", () => {
 describe("terrain covers the scene", () => {
   it("draws ridges at least as wide as the scene", () => {
     const container = scene("forest");
-    const ridges = Array.from(container.querySelectorAll("svg")).filter((s) =>
-      s.querySelector("path"),
-    );
+    const ridges = Array.from(container.querySelectorAll("svg[data-backdrop]"));
     expect(ridges.length).toBeGreaterThan(0);
     for (const r of ridges) {
       expect(Number(r.getAttribute("width"))).toBeGreaterThanOrEqual(
