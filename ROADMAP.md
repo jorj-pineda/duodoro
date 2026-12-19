@@ -464,6 +464,17 @@ for exercising the deployed client → server → database flow.
       share one recipe.
       **Outlines were tried on the characters and taken back off** at the
       owner's call, 2026-08-15 — see below.
+- [x] **4b. Companions play together** — In a connected duo where both
+      people have a companion, the pets occasionally head a little pixel ball
+      back and forth in the lobby, ready and break phases, using their existing
+      jump cycle. No socket traffic: both viewers derive the same games and the
+      same initiator from the sorted player IDs and 40-second wall-clock slots,
+      so the mirrored views agree. Reduced motion, a hidden tab, a phase or pet
+      change, a disconnect or any reaction stops the game, and a missed game is
+      never replayed. The ball is `aria-hidden`, ignores taps, stays on the
+      scene's art pixel and below the midline (`lib/companionPlay.ts`,
+      `hooks/useCompanionPlay.ts`, `components/CompanionPlay.tsx`; 2026-12-18).
+      Two-account browser play against a live server was not checked.
 - [x] **12. Pets level up and grow** — PR #42. Derived from completed focus
       (`server/petLevel.js` + `client/src/lib/petLevel.ts`, 3h / 15h), same
       two-copy pin as the rotation. Growth is more cells at `ART_PX`: young
