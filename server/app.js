@@ -36,6 +36,7 @@ const { fetchFriendIds } = require('./friendLookup');
 const { registerAccountHandlers } = require('./accountHandlers');
 const { registerSocialHandlers } = require('./socialHandlers');
 const { registerCompanionNameHandlers } = require('./companionNameHandlers');
+const { registerPetAccessoryHandlers } = require('./petAccessoryHandlers');
 const { registerReactionHandlers } = require('./reactionHandlers');
 const { registerIntentionHandlers } = require('./intentionHandlers');
 const { registerPhasePetHandlers } = require('./phasePetHandlers');
@@ -228,7 +229,7 @@ const limit = name => socketId => {
   const socket = io.sockets.sockets.get(socketId);
   return !!socket && abuse.action(name, accountKey(socket));
 };
-const rateLimits = Object.fromEntries(['createSession', 'joinSession', 'sendInvite', 'shareInvite', 'companionName', 'reaction', 'breakExtension', 'intention', 'companionProgress'].map(name => [name, limit(name)]));
+const rateLimits = Object.fromEntries(['createSession', 'joinSession', 'sendInvite', 'shareInvite', 'companionName', 'petAccessory', 'reaction', 'breakExtension', 'intention', 'companionProgress'].map(name => [name, limit(name)]));
 
 // Register a client-originated event behind one runtime boundary. Socket.IO
 // clients are not limited to this repository's TypeScript shapes: they can
@@ -801,6 +802,7 @@ io.on('connection', (socket) => {
     logger,
   });
   registerCompanionNameHandlers({ socket, io, onPayload, getSession, allow: () => rateLimits.companionName(socket.id) });
+  registerPetAccessoryHandlers({ socket, io, onPayload, getSession, allow: () => rateLimits.petAccessory(socket.id) });
   registerReactionHandlers({ socket, io, onPayload, getSession, allow: () => rateLimits.reaction(socket.id) });
   registerIntentionHandlers({ socket, io, onPayload, getSession, allow: () => rateLimits.intention(socket.id) });
 

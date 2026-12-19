@@ -1,4 +1,5 @@
 const { companionName, normalizeCompanionName } = require('../shared/companionNames');
+const { isPetAccessory } = require('../shared/petAccessories');
 // Pure parsers for every client-originated Socket.IO payload. The transport
 // boundary already rejects non-object containers; these functions validate and
 // normalize fields without reading live session state or performing I/O.
@@ -22,6 +23,12 @@ function invalid(reason) {
 
 function parsePet(pet) {
   return VALID_PETS.includes(pet) ? pet : null;
+}
+
+// Membership payloads carry the owner's saved choice. Older clients omit it
+// and unknown values are dropped, never rejected, so a join still succeeds.
+function parsePetAccessory(petAccessory) {
+  return isPetAccessory(petAccessory) ? petAccessory : null;
 }
 
 function parseDisplayName(displayName, fallback) {
@@ -74,6 +81,7 @@ function parseCreateSession(payload) {
     displayName: parseDisplayName(payload.displayName, 'Player'),
     pet: parsePet(payload.pet),
     petName: companionName(parsePet(payload.pet), payload.petName),
+    petAccessory: parsePetAccessory(payload.petAccessory),
   });
 }
 
@@ -104,6 +112,7 @@ function parseJoinSession(payload) {
     displayName: parseDisplayName(payload.displayName, 'Player'),
     pet: parsePet(payload.pet),
     petName: companionName(parsePet(payload.pet), payload.petName),
+    petAccessory: parsePetAccessory(payload.petAccessory),
   });
 }
 
@@ -138,6 +147,11 @@ function parseSetPetName(payload) {
 function parseSetPet(payload) {
   if (typeof payload.sessionId !== 'string') return invalid('session_id');
   return valid({ sessionId: payload.sessionId, pet: parsePet(payload.pet), petName: companionName(parsePet(payload.pet), payload.petName) });
+}
+
+function parseSetPetAccessory(payload) {
+  if (typeof payload.sessionId !== 'string' || (payload.accessory !== null && !isPetAccessory(payload.accessory))) return invalid('pet_accessory');
+  return valid({ sessionId: payload.sessionId, accessory: payload.accessory });
 }
 
 function parseSetIntention(payload) {
@@ -178,4 +192,5 @@ module.exports = {
   parseSessionReference,
   parseSetPet,
   parseSetPetName,
+  parseSetPetAccessory,
 };

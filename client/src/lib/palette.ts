@@ -530,6 +530,24 @@ export const RABBIT_PALETTE = coat("#EFE6D6", {
   W: "#FFFFFF",
 });
 
+// ── Companion accessories ───────────────────────────────────────────────────
+// One palette for every accessory. Its keys never collide with the coat keys
+// (C c E N M W), so an accessory composites into a companion's map as is.
+
+// The sprout is a yellow spring green so it does not vanish into teal pines.
+const SPROUT_LEAF = "#b8d86a";
+export const PET_ACCESSORY_PALETTE = {
+  L: SPROUT_LEAF,
+  l: shade(SPROUT_LEAF, 0.15),
+  S: shade(SPROUT_LEAF, 0.35),
+  R: "#e63946",
+  r: shade("#e63946", 0.2),
+  K: "#ff8fa3",
+  G: "#ffd166",
+  g: "#f0b429",
+  J: "#e76f51",
+};
+
 // ── Avatars ─────────────────────────────────────────────────────────────────
 // The fixed palette of every character, whatever the user chose for skin,
 // hair and outfit.
