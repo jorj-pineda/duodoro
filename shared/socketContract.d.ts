@@ -34,6 +34,7 @@ export interface RoundRecap {
 
 export type PetType = 'cat' | 'dog' | 'dragon' | 'rabbit';
 export type PetStage = 'young' | 'grown' | 'full';
+export type PetAccessory = 'sprout' | 'bow' | 'crown';
 export type HairStyle = 'bob' | 'mohawk' | 'long' | 'spiky' | 'bald';
 export type EyeStyle = 'normal' | 'anime' | 'sleepy';
 
@@ -52,6 +53,8 @@ export interface PlayerData {
   pet?: PetType | null;
   petStage?: PetStage | null;
   petName?: string | null;
+  /** What the companion wears: the owner's choice, only once their saved focus earns it. */
+  petAccessory?: PetAccessory | null;
   disconnected?: boolean;
 }
 
@@ -108,6 +111,7 @@ export interface ClientToServerEvents {
   request_break_extension: (payload: { sessionId: string; phaseStartTime: number }, respond: (response: { ok: boolean; message?: string }) => void) => void;
   respond_break_extension: (payload: { sessionId: string; phaseStartTime: number; proposalId: string; accept: boolean }, respond: (response: { ok: boolean; message?: string }) => void) => void;
   set_pet_name: (payload: { sessionId: string; name: string }, respond: (response: { ok: boolean; name?: string; message?: string }) => void) => void;
+  set_pet_accessory: (payload: { sessionId: string; accessory: PetAccessory | null }, respond: (response: { ok: boolean; accessory?: PetAccessory | null; message?: string }) => void) => void;
   send_reaction: (payload: { sessionId: string; reaction: ReactionType; target?: "companion" }, respond: (response: ReactionResponse) => void) => void;
   set_intention: (payload: { sessionId: string; text: string }, respond: (response: IntentionResponse) => void) => void;
   resolve_intention: (payload: { sessionId: string; round: number; action: "done" | "undo" | "carry" }, respond: (response: IntentionResponse) => void) => void;
@@ -131,6 +135,7 @@ export interface ClientToServerEvents {
     displayName: string;
     pet?: PetType | null;
     petName?: string | null;
+    petAccessory?: PetAccessory | null;
   }) => void;
   create_share_invite: (
     payload: { sessionId: string },
@@ -143,6 +148,7 @@ export interface ClientToServerEvents {
     displayName: string;
     pet?: PetType | null;
     petName?: string | null;
+    petAccessory?: PetAccessory | null;
   }) => void;
   start_session: (payload: {
     sessionId: string;
@@ -162,6 +168,7 @@ export interface ServerToClientEvents {
   authentication_expired: () => void;
   break_extension_changed: (payload: { sessionId: string; phaseStartTime: number; state: BreakExtensionState }) => void;
   companion_name_changed: (payload: { sessionId: string; playerId: string; petName: string }) => void;
+  pet_accessory_changed: (payload: { sessionId: string; playerId: string; petAccessory: PetAccessory | null }) => void;
   room_reaction: (payload: RoomReaction) => void;
   intentions_changed: (payload: { sessionId: string; intentions: SessionIntentions; recap: RoundRecap | null }) => void;
   companion_progress: (payload: { sessionId: string; focusSeconds: number | null; grewTo: PetStage | null }) => void;
@@ -179,6 +186,7 @@ export interface ServerToClientEvents {
     pet?: PetType | null;
     petName?: string | null;
     petStage?: PetStage | null;
+    petAccessory?: PetAccessory | null;
   }) => void;
   pet_changed: (payload: {
     playerId: string;

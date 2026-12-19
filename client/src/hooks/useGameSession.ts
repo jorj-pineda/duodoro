@@ -6,6 +6,8 @@ import type { Profile, PetType } from "@/lib/types";
 import { companionName, normalizeCompanionName } from "@/lib/companionNames";
 import { useCompanionPreference } from "./useCompanionPreference";
 import type { PetStage } from "@/lib/petLevel";
+import { isPetAccessory, type PetAccessory } from "@/lib/petAccessories";
+import { readPetAccessoryPreference, writePetAccessoryPreference } from "@/lib/petAccessoryPreference";
 import type {
   BreakExtensionState,
   ReactionType,
@@ -241,6 +243,7 @@ export function useGameSession(profile: Profile | null) {
       displayName: lastDisplayNameRef.current,
       pet: myPetRef.current,
       petName: myPetNameRef.current,
+      petAccessory: readPetAccessoryPreference(profileRef.current?.id),
     };
   }, []);
 
@@ -305,6 +308,11 @@ export function useGameSession(profile: Profile | null) {
     socket.on("companion_name_changed", ({ sessionId, playerId, petName }) => {
       if (sessionId !== sessionIdRef.current || normalizeCompanionName(petName) === null) return;
       setPlayers(prev => prev[playerId] ? { ...prev, [playerId]: { ...prev[playerId], petName } } : prev);
+    });
+
+    socket.on("pet_accessory_changed", ({ sessionId, playerId, petAccessory }) => {
+      if (sessionId !== sessionIdRef.current || (petAccessory !== null && !isPetAccessory(petAccessory))) return;
+      setPlayers(prev => prev[playerId] ? { ...prev, [playerId]: { ...prev[playerId], petAccessory } } : prev);
     });
 
     socket.on("room_reaction", (reaction) => {
@@ -426,6 +434,7 @@ export function useGameSession(profile: Profile | null) {
         pet,
         petName,
         petStage,
+        petAccessory,
       }) => {
         setPlayers((prev) => ({
           ...prev,
@@ -436,6 +445,7 @@ export function useGameSession(profile: Profile | null) {
             pet: pet ?? null,
             petName: companionName(pet, petName),
             petStage: pet ? (petStage ?? "grown") : null,
+            petAccessory: isPetAccessory(petAccessory) ? petAccessory : null,
           },
         }));
       },
@@ -580,6 +590,10 @@ export function useGameSession(profile: Profile | null) {
   const partnerUserId = partnerEntry?.[1].userId ?? null;
   const partnerPet = partnerEntry?.[1].pet ?? null;
   const partnerPetStage = partnerEntry?.[1].petStage ?? null;
+  // Snapshots are server data; an accessory this client cannot draw is none.
+  const wornAccessory = (value: unknown) => (isPetAccessory(value) ? value : null);
+  const partnerPetAccessory = wornAccessory(partnerEntry?.[1].petAccessory);
+  const myPetAccessory = wornAccessory(players[myId]?.petAccessory);
   const partnerDisconnected = partnerEntry?.[1].disconnected ?? false;
 
   const playerCount = Object.keys(players).length;
@@ -631,6 +645,7 @@ export function useGameSession(profile: Profile | null) {
         displayName,
         pet: myPetRef.current,
         petName: myPetNameRef.current,
+        petAccessory: readPetAccessoryPreference(profileRef.current?.id),
       });
     },
     [profile, sessionId, socketRef],
@@ -652,6 +667,7 @@ export function useGameSession(profile: Profile | null) {
         displayName,
         pet: myPetRef.current,
         petName: myPetNameRef.current,
+        petAccessory: readPetAccessoryPreference(profileRef.current?.id),
       });
     },
     [profile, socketRef],
@@ -672,6 +688,7 @@ export function useGameSession(profile: Profile | null) {
         displayName,
         pet: myPetRef.current,
         petName: myPetNameRef.current,
+        petAccessory: readPetAccessoryPreference(profileRef.current?.id),
       });
     },
     [profile, socketRef],
@@ -810,6 +827,7 @@ export function useGameSession(profile: Profile | null) {
           displayName: profile?.display_name ?? profile?.username ?? "Player",
           pet: myPetRef.current,
           petName: myPetNameRef.current,
+          petAccessory: readPetAccessoryPreference(profileRef.current?.id),
         });
       }
     },
@@ -875,6 +893,24 @@ export function useGameSession(profile: Profile | null) {
     myWorld,
     myPet,
     myPetStage,
+    myPetAccessory,
+    setMyPetAccessory: (accessory: PetAccessory | null) => new Promise<string | null>((resolve) => {
+      const owner = profileRef.current?.id;
+      const room = sessionIdRef.current;
+      const socket = socketRef.current;
+      if (!owner || !room || !socket?.connected) return resolve("Reconnect before changing accessories.");
+      let settled = false;
+      const timer = setTimeout(() => { settled = true; resolve("Couldn't confirm the accessory. Try again."); }, 5000);
+      socket.emit("set_pet_accessory", { sessionId: room, accessory }, (response) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (profileRef.current?.id !== owner || sessionIdRef.current !== room) return resolve("You have left that room.");
+        if (!response?.ok) return resolve(response?.message ?? "Couldn't change the accessory.");
+        writePetAccessoryPreference(owner, accessory);
+        resolve(null);
+      });
+    }),
     companionFocusSeconds,
     companionGrewTo,
     retryCompanionProgress: () => socketRef.current?.emit("request_companion_progress"),
@@ -931,6 +967,7 @@ export function useGameSession(profile: Profile | null) {
     partnerUserId,
     partnerPet,
     partnerPetStage,
+    partnerPetAccessory,
     partnerDisconnected,
     playerCount,
     // Session actions

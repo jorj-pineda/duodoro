@@ -75,6 +75,7 @@ describe('session entry payload parsers', () => {
         displayName: 'x'.repeat(50),
         pet: null,
         petName: null,
+        petAccessory: null,
       },
     });
   });
@@ -102,6 +103,7 @@ describe('session entry payload parsers', () => {
         displayName: 'Player',
         pet: null,
         petName: null,
+        petAccessory: null,
       },
     });
     expect(parseJoinSession({

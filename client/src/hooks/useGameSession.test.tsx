@@ -252,6 +252,43 @@ describe("useGameSession connection lifecycle", () => {
     act(() => result.current.leaveSession());
   });
 
+  it("shows only server-confirmed accessories and resends the saved choice when rejoining", async () => {
+    const avatar = { skinColor: "#e0ac69", hairStyle: "bob", hairColor: "#222222", eyeStyle: "normal", outfitColor: "#3355aa" } as const;
+    const { result } = renderHook(() => useGameSession(profile));
+    await waitFor(() => expect(fakeSocket.listenerCount("sync_state")).toBe(1));
+    act(() => fakeSocket.connect());
+    act(() => result.current.createSession(avatar));
+    expect(fakeSocket.emitted.findLast(event => event.ev === "create_session")?.payload).toMatchObject({ petAccessory: null });
+    act(() => fakeSocket.fire("sync_state", { sessionId: "wear-room", mode: "flow", phase: "waiting", phaseStartTime: null, focusDuration: 7200, breakDuration: 60, companionFocusSeconds: 54000,
+      players: { "sock-1": { userId: profile.id, avatar, pet: "cat", petAccessory: null }, partner: { userId: "other", avatar, pet: "dog", petAccessory: "top-hat" } } }));
+    expect(result.current.partnerPetAccessory).toBeNull();
+
+    let request!: Promise<string | null>;
+    act(() => { request = result.current.setMyPetAccessory("crown"); });
+    act(() => fakeSocket.emitted.findLast(event => event.ev === "set_pet_accessory")!.callback!({ ok: false, message: "Keep focusing to unlock that accessory." }));
+    expect(await request).toBe("Keep focusing to unlock that accessory.");
+    expect(localStorage.getItem(`duodoro:companion-accessory:${profile.id}`)).toBeNull();
+    act(() => { request = result.current.setMyPetAccessory("crown"); });
+    expect(fakeSocket.emitted.findLast(event => event.ev === "set_pet_accessory")?.payload).toEqual({ sessionId: "wear-room", accessory: "crown" });
+    act(() => fakeSocket.emitted.findLast(event => event.ev === "set_pet_accessory")!.callback!({ ok: true, accessory: "crown" }));
+    expect(await request).toBeNull();
+    expect(result.current.myPetAccessory).toBeNull();
+    act(() => fakeSocket.fire("pet_accessory_changed", { sessionId: "wear-room", playerId: "sock-1", petAccessory: "crown" }));
+    expect(result.current.myPetAccessory).toBe("crown");
+
+    act(() => fakeSocket.fire("pet_accessory_changed", { sessionId: "elsewhere", playerId: "partner", petAccessory: "bow" }));
+    act(() => fakeSocket.fire("pet_accessory_changed", { sessionId: "wear-room", playerId: "partner", petAccessory: "top-hat" }));
+    expect(result.current.partnerPetAccessory).toBeNull();
+    act(() => fakeSocket.fire("pet_accessory_changed", { sessionId: "wear-room", playerId: "partner", petAccessory: "bow" }));
+    act(() => fakeSocket.fire("pet_changed", { playerId: "partner", pet: "dog", petStage: "full" }));
+    expect(result.current.partnerPetAccessory).toBe("bow");
+
+    fakeSocket.emitted.length = 0;
+    act(() => fakeSocket.disconnect());
+    act(() => fakeSocket.connect());
+    await waitFor(() => expect(fakeSocket.emitted.find(event => event.ev === "join_session")?.payload).toMatchObject({ sessionId: "wear-room", petAccessory: "crown" }));
+  });
+
   it("expires live reactions, ignores duplicates and other rooms, and clears on background or snapshots", async () => {
     const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("sync_state")).toBe(1));

@@ -1,4 +1,5 @@
 const { petStageAt } = require('./petLevel');
+const { refreshPetAccessory } = require('./session');
 
 /** Refresh saved totals, never add local credit to a total that a reconnect
  * may already have loaded. Progress is private; only the visible stage is shared. */
@@ -28,6 +29,9 @@ function createCompanionGrowth({ sessions, io, totalFocusSeconds }) {
               io.to(sessionId).emit('pet_changed', { playerId: socketId, pet: player.pet, petStage: next });
               if (celebrate && knownBefore && previous && next &&
                   ['young', 'grown', 'full'].indexOf(next) > ['young', 'grown', 'full'].indexOf(previous)) grewTo = next;
+            }
+            if (refreshPetAccessory(player)) {
+              io.to(sessionId).emit('pet_accessory_changed', { sessionId, playerId: socketId, petAccessory: player.petAccessory });
             }
           }
           io.to(socketId).emit('companion_progress', {

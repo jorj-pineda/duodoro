@@ -16,6 +16,7 @@ const serverSource = readSources('.', [
   'intentionHandlers.js',
   'reactionHandlers.js',
   'companionNameHandlers.js',
+  'petAccessoryHandlers.js',
   'accountHandlers.js',
   'socialHandlers.js',
   'roomMembershipHandlers.js',
