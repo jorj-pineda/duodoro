@@ -69,7 +69,7 @@ export default function PetCharacter({
   return (
     // Animate the wrapper so its vertical hop cannot override the sprite's
     // horizontal facing transform. Both retain the existing integer grid.
-    <span className={`block ${animClass}`}>
+    <span className={`block ${animClass}`} style={{ "--jump-px": `${size}px` } as React.CSSProperties}>
       <PixelSprite
         map={wear(moment === "rest" ? art.frames[frame] : petIdleMap(type, stage ?? "grown", moment))}
         palette={accessory ? { ...art.palette, ...PET_ACCESSORY_PALETTE } : art.palette}
