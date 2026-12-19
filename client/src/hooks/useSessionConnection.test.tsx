@@ -271,6 +271,23 @@ describe("useSessionConnection", () => {
     expect(hook.result.current.connectionState).toBe("connecting");
   });
 
+  it("offers Retry when the connection cannot start, then opens one socket on Retry", async () => {
+    getSession.mockRejectedValueOnce(new Error("Network down"));
+    const config = options();
+    const { result } = renderHook(() => useSessionConnection(config));
+    await waitFor(() => expect(result.current.connectionState).toBe("offline"));
+    expect(io).not.toHaveBeenCalled();
+
+    act(() => {
+      result.current.reconnect();
+      result.current.reconnect();
+    });
+    expect(result.current.connectionState).toBe("connecting");
+    await waitFor(() => expect(config.registerSocketHandlers).toHaveBeenCalledWith(socket));
+    expect(io).toHaveBeenCalledTimes(1);
+    expect(io.mock.calls[0][1]).toMatchObject({ auth: { token: "initial-token" } });
+  });
+
   it("disconnects its one socket when the consumer unmounts", async () => {
     const config = options();
     const hook = renderHook(() => useSessionConnection(config));
