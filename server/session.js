@@ -159,7 +159,7 @@ function addPlayer(session, socketId, { avatar, displayName, userId, pet, petNam
 }
 
 function refreshPetAccessory(player) {
-  const next = wornPetAccessory(player.petAccessoryChoice, player.focusSeconds);
+  const next = player.pet ? wornPetAccessory(player.petAccessoryChoice, player.focusSeconds) : null;
   if (next === (player.petAccessory ?? null)) return false;
   player.petAccessory = next;
   return true;
@@ -218,6 +218,7 @@ function setPlayerPet(session, socketId, pet, petStage, petName) {
   player.pet = pet || null;
   player.petName = companionName(player.pet, petName);
   player.petStage = player.pet ? petStage || "young" : null;
+  refreshPetAccessory(player);
   return true;
 }
 
