@@ -423,7 +423,7 @@ export default function GameWorld({
         <div className="flex items-end gap-1">
           {myPet && (
             <Standing shadow={petShadow(myPetStage)}>
-              <CompanionInteraction key={myPet} name={myPetName ?? "Your companion"} label={`${myPetName ?? "Your companion"}, your ${myPet} companion`} reaction={myCompanionReaction} onPet={onPetCompanion} connected={canPetCompanion}>
+              <CompanionInteraction key={myPet} name={myPetName ?? "Your companion"} label={`${myPetName ?? "Your companion"}, your ${myPet} companion`} reaction={myCompanionReaction} onPet={onPetCompanion} connected={canPetCompanion} still={still}>
               <PetCharacter
                 accessory={myPetAccessory}
                 type={myPet}
@@ -475,7 +475,7 @@ export default function GameWorld({
             </Standing>
             {partnerPet && (
               <Standing shadow={petShadow(partnerPetStage)}>
-                <CompanionInteraction name={partnerPetName ?? "Companion"} label={`${partnerPetName ?? "Companion"}, ${partnerName ?? "Partner"}’s ${partnerPet} companion`} reaction={partnerCompanionReaction}>
+                <CompanionInteraction name={partnerPetName ?? "Companion"} label={`${partnerPetName ?? "Companion"}, ${partnerName ?? "Partner"}’s ${partnerPet} companion`} reaction={partnerCompanionReaction} still={still}>
                 <PetCharacter
                   accessory={partnerPetAccessory}
                   type={partnerPet}
