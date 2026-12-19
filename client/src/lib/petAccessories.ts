@@ -48,23 +48,21 @@ function headOf(map: PixelMap): { row: number; center: number } | null {
   return null;
 }
 
-/**
- * Where an accessory sits on a companion's resting pose. It starts on the
- * skull, centred between the ears, and rises one row at a time until ears or
- * horns no longer hide most of it. Poses reuse this anchor, so a blink or a
- * flicked ear never makes the accessory jump.
- */
-export function accessoryAnchor(type: PetType, stage: PetStage, accessory: PetAccessory) {
+/** Follow the current pose, raising the accessory just enough to clear ears or horns. */
+export function accessoryAnchor(type: PetType, stage: PetStage, accessory: PetAccessory, pose?: PixelMap) {
   const rest = PET_ART[type][stage].frames[0];
+  // A rabbit flicks just its ear tips. Keep its headwear steady during that frame.
+  const earFlick = type === "rabbit" && pose?.slice(1).every((row, i) => row === rest[i + 1]);
+  const map = !pose || earFlick ? rest : pose;
   const art = PET_ACCESSORY_ART[accessory][stage];
-  const head = headOf(rest);
+  const head = headOf(map);
   if (!head) return null;
-  const width = rest[0].length;
+  const width = map[0].length;
   const artWidth = art[0].length;
   const left = Math.min(Math.max(head.center - Math.floor(artWidth / 2), 0), width - artWidth);
   const filled = art.flatMap((row, y) => [...row].flatMap((cell, x) => (isClear(cell) ? [] : [[x, y]])));
   for (let top = head.row - art.length; ; top--) {
-    const visible = filled.filter(([x, y]) => isClear(rest[top + y]?.[left + x])).length;
+    const visible = filled.filter(([x, y]) => isClear(map[top + y]?.[left + x])).length;
     if (visible >= filled.length * MIN_VISIBLE) return { top, left };
   }
 }
@@ -75,7 +73,7 @@ export function accessoryAnchor(type: PetType, stage: PetStage, accessory: PetAc
  * The companion paints over the accessory: ears and horns stay in front.
  */
 export function wearAccessory(map: PixelMap, type: PetType, stage: PetStage, accessory: PetAccessory): PixelMap {
-  const anchor = accessoryAnchor(type, stage, accessory);
+  const anchor = accessoryAnchor(type, stage, accessory, map);
   if (!anchor) return map;
   const width = map[0].length;
   const art = PET_ACCESSORY_ART[accessory][stage];

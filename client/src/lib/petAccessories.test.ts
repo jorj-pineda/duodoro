@@ -70,3 +70,11 @@ describe.each(COMBOS)("$type $stage wearing a $id", ({ type, stage, id }) => {
     }
   });
 });
+
+it("lowers the accessory with a sleeping pet instead of leaving it floating", () => {
+  const sleeping = [".......", ".......", ".C.c.C.", ".CCCCC.", "cCcNcCc"];
+  const worn = wearAccessory(sleeping, "cat", "young", "sprout");
+  const forehead = worn.length - 3;
+  expect(worn[forehead - 1][3]).toBe("S");
+  expect(worn[forehead][3]).toBe("c");
+});
