@@ -36,6 +36,8 @@ import type { Conditions } from "@/lib/atmosphere";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import WeatherLayer from "./WeatherLayer";
 import SkyLayer from "./SkyLayer";
+import CompanionPlayBall from "./CompanionPlay";
+import { useCompanionPlay } from "@/hooks/useCompanionPlay";
 
 export type GamePhase =
   | "waiting"
@@ -84,7 +86,12 @@ interface Props {
   conditions?: Conditions;
   /** Quiet focus holds the weather still and the sky's moments away while focusing. */
   quietFocus?: boolean;
+  /** This viewer's socket is live; companions only play in a connected room. */
+  connected?: boolean;
 }
+
+/** The resting phases, when the pair's companions can play together. */
+const PLAY_PHASES: ReadonlySet<GamePhase> = new Set(["waiting", "ready", "break"]);
 
 // Confetti, at two sizes for depth. `near`/`far` rather than 3 and 2 so the
 // burst tracks the scene's pixel: on a phone a literal 3 would put particles
@@ -259,6 +266,7 @@ export default function GameWorld({
   partnerDisconnected,
   conditions,
   quietFocus = false,
+  connected = false,
 }: Props) {
   const world = getWorld(worldId);
   const reducedMotion = useMotionPreference();
@@ -285,6 +293,12 @@ export default function GameWorld({
     - (myPet ? PET_STAGE_SIZE[myPetStage ?? "grown"].w * artPx + 4 : 0)
     - (partnerPet ? PET_STAGE_SIZE[partnerPetStage ?? "grown"].w * artPx + 4 : 0));
   const reverseGap = useTransform(gap, value => -value);
+
+  // Any reaction interrupts a game; it resumes at the next scheduled one.
+  const play = useCompanionPlay(me.id, partner?.id ?? null,
+    connected && !partnerDisconnected && Boolean(myPet && partnerPet) && PLAY_PHASES.has(phase)
+      && !myCompanionReaction && !partnerCompanionReaction && !myReaction && !partnerReaction,
+    `${phase}:${myPet}:${myPetStage}:${partnerPet}:${partnerPetStage}`);
 
   return (
     <ScenePixel value={artPx}>
@@ -414,7 +428,7 @@ export default function GameWorld({
                 accessory={myPetAccessory}
                 type={myPet}
                 stage={myPetStage}
-                anim={myCompanionReaction ? "jump" : myAnim}
+                anim={myCompanionReaction || play?.hopper === "me" ? "jump" : myAnim}
                 idleMoments={phase === "waiting" || phase === "ready" || phase === "break"}
                 facing="right"
                 size={artPx}
@@ -466,7 +480,7 @@ export default function GameWorld({
                   accessory={partnerPetAccessory}
                   type={partnerPet}
                   stage={partnerPetStage}
-                  anim={partnerDisconnected ? "idle" : partnerCompanionReaction ? "jump" : partnerAnim}
+                  anim={partnerDisconnected ? "idle" : partnerCompanionReaction || play?.hopper === "partner" ? "jump" : partnerAnim}
                   idleMoments={!partnerDisconnected && (phase === "waiting" || phase === "ready" || phase === "break")}
                   facing="left"
                   size={artPx}
@@ -486,6 +500,9 @@ export default function GameWorld({
             bodyWidth={CHAR_W * artPx + (partnerPet ? PET_STAGE_SIZE[partnerPetStage ?? "grown"].w * artPx + 4 : 0)} />}
         </motion.div>
       )}
+
+      {play && <CompanionPlayBall play={play} myX={myX} partnerX={partnerX} sceneWidth={sceneWidth}
+        sceneHeight={sceneHeight} myPetStage={myPetStage} partnerPetStage={partnerPetStage} />}
 
       {/* Phase overlays */}
       <AnimatePresence>

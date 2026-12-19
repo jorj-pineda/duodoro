@@ -673,6 +673,7 @@ function DuoTimerContent() {
           partnerName={game.partnerName}
           conditions={roomConditions}
           quietFocus={quietFocus}
+          connected={game.connectionState === "connected"}
         />
       </div>
 
