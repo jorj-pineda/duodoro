@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { AnimatePresence, LazyMotion, domMax, m } from "framer-motion";
+import { AnimatePresence, LazyMotion, domMax, m, useIsPresent } from "framer-motion";
 import { useModalAccessibility } from "@/hooks/useModalAccessibility";
 import { handleTabKeyNavigation } from "@/lib/tabKeyboard";
 import { useStickyNotes } from "@/hooks/useStickyNotes";
@@ -183,14 +183,19 @@ function AddTaskInput({
   );
 }
 
-export default function StickyNote({
-  open,
+export default function StickyNote(props: Props) {
+  return <AnimatePresence>{props.open && <StickyNoteDialog {...props} />}</AnimatePresence>;
+}
+
+// Mounted only while open or closing; `open` turns false as the exit starts.
+function StickyNoteDialog({
   onClose,
   userId,
   roomCode,
   partnerUserId,
   partnerName,
-}: Props) {
+}: Omit<Props, "open">) {
+  const open = useIsPresent();
   const dialogRef = useModalAccessibility<HTMLDivElement>(open, onClose);
   const {
     tab,
@@ -223,294 +228,290 @@ export default function StickyNote({
   };
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <m.div
-            className="fixed inset-0 z-30 bg-black/30"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-          />
-          {/* Vertically-centered panel on the right. FriendsPanel and StatsPanel
-              already went full-width-with-side-inset below sm; this one was left
-              on a fixed w-80, which is 320px of a 360px screen pinned 16px from
-              the right edge. */}
-          <div className="fixed inset-x-2 sm:inset-x-auto sm:right-4 top-0 bottom-0 z-40 flex items-center pointer-events-none">
-            <m.div
-              ref={dialogRef}
-              id="notes-panel"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="notes-panel-title"
-              tabIndex={-1}
-              className="pointer-events-auto w-full sm:w-80 flex flex-col rounded-2xl shadow-2xl overflow-hidden"
-              style={{
-                background: color.gradient,
-                maxHeight: "min(600px, 85vh)",
-              }}
-              initial={{ x: 60, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: 60, opacity: 0 }}
-              transition={{ type: "spring", damping: 28, stiffness: 300 }}
+    <>
+      <m.div
+        className="fixed inset-0 z-30 bg-black/30"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onClose}
+      />
+      {/* Vertically-centered panel on the right. FriendsPanel and StatsPanel
+          already went full-width-with-side-inset below sm; this one was left
+          on a fixed w-80, which is 320px of a 360px screen pinned 16px from
+          the right edge. */}
+      <div className="fixed inset-x-2 sm:inset-x-auto sm:right-4 top-0 bottom-0 z-40 flex items-center pointer-events-none">
+        <m.div
+          ref={dialogRef}
+          id="notes-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="notes-panel-title"
+          tabIndex={-1}
+          className="pointer-events-auto w-full sm:w-80 flex flex-col rounded-2xl shadow-2xl overflow-hidden"
+          style={{
+            background: color.gradient,
+            maxHeight: "min(600px, 85vh)",
+          }}
+          initial={{ x: 60, opacity: 0 }}
+          animate={{ x: 0, opacity: 1 }}
+          exit={{ x: 60, opacity: 0 }}
+          transition={{ type: "spring", damping: 28, stiffness: 300 }}
+        >
+          {/* Tape decoration */}
+          <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-4 bg-white/50 rounded-sm z-10" />
+
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 pt-6 pb-3 border-b-2 border-black/10">
+            <h2
+              id="notes-panel-title"
+              className="font-black font-mono tracking-widest text-sm"
+              style={{ color: color.accent }}
             >
-              {/* Tape decoration */}
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-4 bg-white/50 rounded-sm z-10" />
-
-              {/* Header */}
-              <div className="flex items-center justify-between px-4 pt-6 pb-3 border-b-2 border-black/10">
-                <h2
-                  id="notes-panel-title"
-                  className="font-black font-mono tracking-widest text-sm"
+              SESSION NOTES
+            </h2>
+            <div className="flex items-center gap-0.5">
+              {/* Options (⋮) */}
+              <div className="relative" ref={optionsRef}>
+                <button
+                  aria-label="Open note options"
+                  aria-expanded={showOptions}
+                  aria-controls="note-options-menu"
+                  onClick={() => setShowOptions((o) => !o)}
+                  className="w-7 h-7 flex items-center justify-center rounded-lg text-lg font-bold transition-opacity hover:opacity-60"
                   style={{ color: color.accent }}
+                  title="Options"
                 >
-                  SESSION NOTES
-                </h2>
-                <div className="flex items-center gap-0.5">
-                  {/* Options (⋮) */}
-                  <div className="relative" ref={optionsRef}>
-                    <button
-                      aria-label="Open note options"
-                      aria-expanded={showOptions}
-                      aria-controls="note-options-menu"
-                      onClick={() => setShowOptions((o) => !o)}
-                      className="w-7 h-7 flex items-center justify-center rounded-lg text-lg font-bold transition-opacity hover:opacity-60"
-                      style={{ color: color.accent }}
-                      title="Options"
-                    >
-                      ⋮
-                    </button>
-                    {showOptions && (
-                      <div
-                        id="note-options-menu"
-                        aria-label="Note options"
-                        className="absolute right-0 top-8 z-50 bg-white rounded-xl shadow-2xl border border-gray-200 p-3 min-w-44"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <p className="text-xs font-bold text-gray-400 font-mono mb-2 uppercase tracking-wider">
-                          Note Color
-                        </p>
-                        <div className="flex gap-2 mb-3">
-                          {NOTE_COLORS.map((c, i) => (
-                            <button
-                              key={i}
-                              onClick={() => {
-                                setColorIdx(i);
-                                setShowOptions(false);
-                              }}
-                              className={`w-6 h-6 rounded-full border-2 transition-all ${
-                                colorIdx === i
-                                  ? "border-gray-700 scale-110"
-                                  : "border-transparent hover:border-gray-400"
-                              }`}
-                              style={{ background: c.gradient }}
-                              title={c.label}
-                              aria-label={`Use ${c.label} note color`}
-                              aria-pressed={colorIdx === i}
-                            />
-                          ))}
-                        </div>
-                        <button
-                          onClick={clearCompleted}
-                          disabled={completedCount === 0}
-                          className="w-full text-left text-xs font-mono text-gray-600 hover:text-red-500 py-1 disabled:opacity-30 transition-colors"
-                        >
-                          Clear completed ({completedCount})
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                  {/* Close */}
-                  <button
-                    data-autofocus
-                    onClick={onClose}
-                    aria-label="Close"
-                    className="w-7 h-7 flex items-center justify-center rounded-none text-base transition-opacity hover:opacity-60"
-                    style={{ color: color.accent }}
-                  >
-                    <CloseIcon className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Tabs */}
-              <div role="tablist" aria-label="Task lists" className="flex border-b-2 border-black/10">
-                {TASK_TABS.map((t) => (
-                  <button
-                    key={t}
-                    id={`tasks-tab-${t}`}
-                    role="tab"
-                    aria-selected={tab === t}
-                    aria-controls="tasks-tab-panel"
-                    tabIndex={tab === t ? 0 : -1}
-                    onKeyDown={(event) =>
-                      handleTabKeyNavigation(
-                        event,
-                        TASK_TABS,
-                        tab,
-                        setTab,
-                        (next) => `tasks-tab-${next}`,
-                      )
-                    }
-                    onClick={() => setTab(t)}
-                    className={`flex-1 py-2 text-xs font-mono font-bold transition-all ${
-                      tab === t ? "border-b-2" : "opacity-50 hover:opacity-70"
-                    }`}
-                    style={{
-                      color: color.accent,
-                      borderColor: tab === t ? color.accent : "transparent",
-                    }}
-                  >
-                    {t === "mine" ? (
-                      "My Tasks"
-                    ) : (
-                      <>
-                        Our Goals
-                        {!roomCode && (
-                          <span className="ml-1 text-[10px] opacity-60">
-                            (join first)
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </button>
-                ))}
-              </div>
-
-              {/* Progress bar */}
-              {activeTasks.length > 0 && (
-                <div className="px-4 pt-3 pb-1">
+                  ⋮
+                </button>
+                {showOptions && (
                   <div
-                    className="flex justify-between text-[10px] font-mono mb-1"
-                    style={{ color: color.accent, opacity: 0.6 }}
+                    id="note-options-menu"
+                    aria-label="Note options"
+                    className="absolute right-0 top-8 z-50 bg-white rounded-xl shadow-2xl border border-gray-200 p-3 min-w-44"
+                    onClick={(e) => e.stopPropagation()}
                   >
-                    <div className="flex items-center gap-2">
-                      <span>
-                        {completedCount}/{activeTasks.length} done
-                      </span>
-                      {completedCount > 0 && (
+                    <p className="text-xs font-bold text-gray-400 font-mono mb-2 uppercase tracking-wider">
+                      Note Color
+                    </p>
+                    <div className="flex gap-2 mb-3">
+                      {NOTE_COLORS.map((c, i) => (
                         <button
-                          onClick={clearCompleted}
-                          className="hover:opacity-100 opacity-60 transition-opacity"
-                          style={{ color: color.accent }}
-                        >
-                          Clean
-                        </button>
-                      )}
-                    </div>
-                    <span>
-                      {Math.round((completedCount / activeTasks.length) * 100)}%
-                    </span>
-                  </div>
-                  <div
-                    role="progressbar"
-                    aria-label="Task completion"
-                    aria-valuemin={0}
-                    aria-valuemax={activeTasks.length}
-                    aria-valuenow={completedCount}
-                    className="w-full h-1.5 rounded-full overflow-hidden bg-black/10"
-                  >
-                    <m.div
-                      className="h-full rounded-full bg-emerald-600"
-                      initial={{ width: 0 }}
-                      animate={{
-                        width: `${(completedCount / activeTasks.length) * 100}%`,
-                      }}
-                      transition={{ ease: "easeOut", duration: 0.4 }}
-                    />
-                  </div>
-                </div>
-              )}
-
-              {/* Task list */}
-              {error && (
-                <div
-                  role="alert"
-                  className="mx-4 mb-1 flex items-start gap-2 px-3 py-2 rounded-lg bg-danger/10 border border-danger/30 text-danger text-xs"
-                >
-                  <span className="flex-1">{error}</span>
-                  <button
-                    onClick={clearError}
-                    aria-label="Dismiss error"
-                    className="font-bold hover:opacity-70"
-                  >
-                    <CloseIcon className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
-              <div
-                id="tasks-tab-panel"
-                role="tabpanel"
-                aria-labelledby={`tasks-tab-${tab}`}
-                className="flex-1 overflow-y-auto px-4 py-2"
-              >
-                {tab === "shared" && !roomCode ? (
-                  <p
-                    className="text-sm font-mono text-center py-8 leading-relaxed"
-                    style={{ color: color.accent, opacity: 0.6 }}
-                  >
-                    Start a session with
-                    <br />
-                    your partner first to
-                    <br />
-                    share goals!
-                  </p>
-                ) : activeTasks.length === 0 ? (
-                  <p
-                    className="text-sm font-mono text-center py-8"
-                    style={{ color: color.accent, opacity: 0.6 }}
-                  >
-                    {tab === "mine"
-                      ? "No tasks yet. Add one below!"
-                      : "No shared goals yet!"}
-                  </p>
-                ) : (
-                  <LazyMotion features={domMax}>
-                    <AnimatePresence mode="popLayout">
-                      {activeTasks.map((task) => (
-                        <TaskRow
-                          key={`${roomCode}:${tab}:${task.id}`}
-                          task={task}
-                          isOwn={task.owner_id === userId}
-                          nameFor={nameFor}
-                          onToggle={toggleTask}
-                          onEdit={editTask}
-                          onDelete={deleteTask}
+                          key={i}
+                          onClick={() => {
+                            setColorIdx(i);
+                            setShowOptions(false);
+                          }}
+                          className={`w-6 h-6 rounded-full border-2 transition-all ${
+                            colorIdx === i
+                              ? "border-gray-700 scale-110"
+                              : "border-transparent hover:border-gray-400"
+                          }`}
+                          style={{ background: c.gradient }}
+                          title={c.label}
+                          aria-label={`Use ${c.label} note color`}
+                          aria-pressed={colorIdx === i}
                         />
                       ))}
-                    </AnimatePresence>
-                  </LazyMotion>
+                    </div>
+                    <button
+                      onClick={clearCompleted}
+                      disabled={completedCount === 0}
+                      className="w-full text-left text-xs font-mono text-gray-600 hover:text-red-500 py-1 disabled:opacity-30 transition-colors"
+                    >
+                      Clear completed ({completedCount})
+                    </button>
+                  </div>
                 )}
               </div>
-
-              {/* Add task */}
-              <div className="px-4 pb-4">
-                {(tab === "mine" || (tab === "shared" && roomCode)) && (
-                  <AddTaskInput
-                    onAdd={(text) => addTask(text, tab === "shared")}
-                    accent={color.accent}
-                  />
-                )}
-              </div>
-
-              {/* Notebook lines decoration */}
-              <div className="absolute inset-0 pointer-events-none overflow-hidden opacity-10">
-                {Array.from({ length: 20 }, (_, i) => (
-                  <div
-                    key={i}
-                    className="absolute left-0 right-0 h-px"
-                    style={{
-                      top: `${90 + i * 28}px`,
-                      backgroundColor: color.accent,
-                    }}
-                  />
-                ))}
-              </div>
-            </m.div>
+              {/* Close */}
+              <button
+                data-autofocus
+                onClick={onClose}
+                aria-label="Close"
+                className="w-7 h-7 flex items-center justify-center rounded-none text-base transition-opacity hover:opacity-60"
+                style={{ color: color.accent }}
+              >
+                <CloseIcon className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-        </>
-      )}
-    </AnimatePresence>
+
+          {/* Tabs */}
+          <div role="tablist" aria-label="Task lists" className="flex border-b-2 border-black/10">
+            {TASK_TABS.map((t) => (
+              <button
+                key={t}
+                id={`tasks-tab-${t}`}
+                role="tab"
+                aria-selected={tab === t}
+                aria-controls="tasks-tab-panel"
+                tabIndex={tab === t ? 0 : -1}
+                onKeyDown={(event) =>
+                  handleTabKeyNavigation(
+                    event,
+                    TASK_TABS,
+                    tab,
+                    setTab,
+                    (next) => `tasks-tab-${next}`,
+                  )
+                }
+                onClick={() => setTab(t)}
+                className={`flex-1 py-2 text-xs font-mono font-bold transition-all ${
+                  tab === t ? "border-b-2" : "opacity-50 hover:opacity-70"
+                }`}
+                style={{
+                  color: color.accent,
+                  borderColor: tab === t ? color.accent : "transparent",
+                }}
+              >
+                {t === "mine" ? (
+                  "My Tasks"
+                ) : (
+                  <>
+                    Our Goals
+                    {!roomCode && (
+                      <span className="ml-1 text-[10px] opacity-60">
+                        (join first)
+                      </span>
+                    )}
+                  </>
+                )}
+              </button>
+            ))}
+          </div>
+
+          {/* Progress bar */}
+          {activeTasks.length > 0 && (
+            <div className="px-4 pt-3 pb-1">
+              <div
+                className="flex justify-between text-[10px] font-mono mb-1"
+                style={{ color: color.accent, opacity: 0.6 }}
+              >
+                <div className="flex items-center gap-2">
+                  <span>
+                    {completedCount}/{activeTasks.length} done
+                  </span>
+                  {completedCount > 0 && (
+                    <button
+                      onClick={clearCompleted}
+                      className="hover:opacity-100 opacity-60 transition-opacity"
+                      style={{ color: color.accent }}
+                    >
+                      Clean
+                    </button>
+                  )}
+                </div>
+                <span>
+                  {Math.round((completedCount / activeTasks.length) * 100)}%
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="Task completion"
+                aria-valuemin={0}
+                aria-valuemax={activeTasks.length}
+                aria-valuenow={completedCount}
+                className="w-full h-1.5 rounded-full overflow-hidden bg-black/10"
+              >
+                <m.div
+                  className="h-full rounded-full bg-emerald-600"
+                  initial={{ width: 0 }}
+                  animate={{
+                    width: `${(completedCount / activeTasks.length) * 100}%`,
+                  }}
+                  transition={{ ease: "easeOut", duration: 0.4 }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Task list */}
+          {error && (
+            <div
+              role="alert"
+              className="mx-4 mb-1 flex items-start gap-2 px-3 py-2 rounded-lg bg-danger/10 border border-danger/30 text-danger text-xs"
+            >
+              <span className="flex-1">{error}</span>
+              <button
+                onClick={clearError}
+                aria-label="Dismiss error"
+                className="font-bold hover:opacity-70"
+              >
+                <CloseIcon className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+          <div
+            id="tasks-tab-panel"
+            role="tabpanel"
+            aria-labelledby={`tasks-tab-${tab}`}
+            className="flex-1 overflow-y-auto px-4 py-2"
+          >
+            {tab === "shared" && !roomCode ? (
+              <p
+                className="text-sm font-mono text-center py-8 leading-relaxed"
+                style={{ color: color.accent, opacity: 0.6 }}
+              >
+                Start a session with
+                <br />
+                your partner first to
+                <br />
+                share goals!
+              </p>
+            ) : activeTasks.length === 0 ? (
+              <p
+                className="text-sm font-mono text-center py-8"
+                style={{ color: color.accent, opacity: 0.6 }}
+              >
+                {tab === "mine"
+                  ? "No tasks yet. Add one below!"
+                  : "No shared goals yet!"}
+              </p>
+            ) : (
+              <LazyMotion features={domMax}>
+                <AnimatePresence mode="popLayout">
+                  {activeTasks.map((task) => (
+                    <TaskRow
+                      key={`${roomCode}:${tab}:${task.id}`}
+                      task={task}
+                      isOwn={task.owner_id === userId}
+                      nameFor={nameFor}
+                      onToggle={toggleTask}
+                      onEdit={editTask}
+                      onDelete={deleteTask}
+                    />
+                  ))}
+                </AnimatePresence>
+              </LazyMotion>
+            )}
+          </div>
+
+          {/* Add task */}
+          <div className="px-4 pb-4">
+            {(tab === "mine" || (tab === "shared" && roomCode)) && (
+              <AddTaskInput
+                onAdd={(text) => addTask(text, tab === "shared")}
+                accent={color.accent}
+              />
+            )}
+          </div>
+
+          {/* Notebook lines decoration */}
+          <div className="absolute inset-0 pointer-events-none overflow-hidden opacity-10">
+            {Array.from({ length: 20 }, (_, i) => (
+              <div
+                key={i}
+                className="absolute left-0 right-0 h-px"
+                style={{
+                  top: `${90 + i * 28}px`,
+                  backgroundColor: color.accent,
+                }}
+              />
+            ))}
+          </div>
+        </m.div>
+      </div>
+    </>
   );
 }

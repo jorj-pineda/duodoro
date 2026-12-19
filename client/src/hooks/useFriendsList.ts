@@ -80,8 +80,9 @@ export function useFriendsList(myProfileId: string, active: boolean) {
   }, [active, fetchFriends]);
 
   useEffect(() => {
+    // A unique topic keeps a reopened panel off the closing panel's channel.
     const channel = sb
-      .channel("friends-rt")
+      .channel(`friends-rt:${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "friendships" },
