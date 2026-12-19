@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { motion } from "framer-motion";
+import { m } from "framer-motion";
 import { useModalAccessibility } from "@/hooks/useModalAccessibility";
 
 interface Props {
@@ -48,7 +48,7 @@ export default function UsernameChangeModal({
         className="fixed inset-0 z-50 bg-black/50"
         onClick={onClose}
       />
-      <motion.div
+      <m.div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
@@ -104,7 +104,7 @@ export default function UsernameChangeModal({
             {submitting ? "..." : "Confirm"}
           </button>
         </div>
-      </motion.div>
+      </m.div>
     </>
   );
 }

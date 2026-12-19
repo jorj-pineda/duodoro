@@ -1,5 +1,5 @@
 "use client";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 
 export type ConnectionState =
   | "connecting"
@@ -30,7 +30,7 @@ export default function ConnectionBanner({ state, inSession, onRetry }: Props) {
   return (
     <AnimatePresence>
       {visible && (
-        <motion.div
+        <m.div
           role="status"
           aria-live="polite"
           initial={{ opacity: 0, y: -16 }}
@@ -57,7 +57,7 @@ export default function ConnectionBanner({ state, inSession, onRetry }: Props) {
           ) : (
             <span>RECONNECTING…</span>
           )}
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

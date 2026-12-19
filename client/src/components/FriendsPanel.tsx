@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { useModalAccessibility } from "@/hooks/useModalAccessibility";
 import { handleTabKeyNavigation } from "@/lib/tabKeyboard";
 import { WORLDS } from "@/lib/avatarData";
@@ -180,7 +180,7 @@ export default function FriendsPanel({
     <AnimatePresence>
       {open && (
         <>
-          <motion.div
+          <m.div
             className="fixed inset-0 z-30 bg-black/30"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -189,7 +189,7 @@ export default function FriendsPanel({
           />
           {/* Vertically-centered panel on the left */}
           <div className="fixed inset-x-2 sm:inset-x-auto sm:left-4 top-0 bottom-0 z-40 flex items-stretch py-3 pointer-events-none">
-            <motion.div
+            <m.div
               ref={dialogRef}
               id="friends-panel"
               role="dialog"
@@ -435,7 +435,7 @@ export default function FriendsPanel({
                   </button>
                 </div>
               </div>
-            </motion.div>
+            </m.div>
           </div>
         </>
       )}

@@ -1,7 +1,7 @@
 "use client";
 import type { PrepareReflectionIntention } from "./ReflectionIntention";
 import { useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { useModalAccessibility } from "@/hooks/useModalAccessibility";
 import { useReflectionExitGuard } from "@/hooks/useReflectionExitGuard";
 import { handleTabKeyNavigation } from "@/lib/tabKeyboard";
@@ -148,7 +148,7 @@ export default function StatsPanel({
     <AnimatePresence>
       {open && (
         <>
-          <motion.div
+          <m.div
             className="fixed inset-0 z-30 bg-black/30"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -156,7 +156,7 @@ export default function StatsPanel({
             onClick={close}
           />
           <div className="fixed inset-x-2 sm:inset-x-auto sm:right-4 top-0 bottom-0 z-40 flex items-stretch justify-end py-3 pointer-events-none">
-            <motion.div
+            <m.div
               ref={dialogRef}
               id="stats-panel"
               role="dialog"
@@ -328,7 +328,7 @@ export default function StatsPanel({
                   View detailed stats →
                 </button>
               </div>
-            </motion.div>
+            </m.div>
           </div>
         </>
       )}
