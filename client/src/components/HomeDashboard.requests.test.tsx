@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useEffect } from "react";
 import HomeDashboard from "./HomeDashboard";
 import { useStats } from "@/lib/useStats";
@@ -53,12 +53,22 @@ function StatsScreenStandIn() {
 }
 
 const settle = () => act(() => vi.advanceTimersByTimeAsync(0));
+const count = (request: string) => requests.filter(name => name === request).length;
 const STATS = ["rpc:get_focus_stats", "rpc:get_duo_stats", "rpc:get_recent_sessions", "rpc:get_daily_focus"];
 const statsRpcs = () => requests.filter(name => STATS.includes(name)).length;
+const TOGETHER = ["from:focus_dates", "rpc:get_shared_daily_goals"];
+const PROGRESS = ["rpc:get_duo_streaks", "rpc:get_weekly_duo_recap"];
 
 function returnToTab() {
   fireEvent(document, new Event("visibilitychange"));
   fireEvent(window, new Event("focus"));
+}
+
+async function openPanel(name: string) {
+  const before = requests.length;
+  fireEvent.click(screen.getByRole("button", { name }));
+  await settle();
+  return requests.slice(before).sort();
 }
 
 beforeEach(() => {
@@ -109,3 +119,20 @@ describe("Home stats refresh", () => {
   });
 });
 
+describe("Home panel requests", () => {
+  it("reads Together and Progress data only once each panel is opened", async () => {
+    render(home);
+    await settle();
+    for (const request of [...TOGETHER, ...PROGRESS]) expect(requests).not.toContain(request);
+    expect(channels).not.toContain("shared-daily-goals:user-1");
+
+    expect(await openPanel("Together")).toEqual(TOGETHER);
+    expect(channels).toContain("shared-daily-goals:user-1");
+    expect(await openPanel("Progress")).toEqual(PROGRESS);
+
+    // Opened panels stay mounted, so coming back does not reload them.
+    expect(await openPanel("Today")).toEqual([]);
+    expect(await openPanel("Together")).toEqual([]);
+    for (const request of [...TOGETHER, ...PROGRESS]) expect(count(request)).toBe(1);
+  });
+});
