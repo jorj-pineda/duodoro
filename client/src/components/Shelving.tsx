@@ -5,6 +5,7 @@ import { useArtPx } from "./SceneScale";
 import { columnsFor } from "@/lib/terrain";
 import { shelfItems, shelfBoards } from "@/lib/interior";
 import { blend, hazedPalette, INK, type Depth } from "@/lib/palette";
+import { painted } from "@/lib/painting";
 
 interface ShelvingProps {
   sceneWidth: number;
@@ -76,19 +77,36 @@ export default function Shelving({
     [tones, sky, depth],
   );
 
-  const boards = useMemo(() => shelfBoards(rows, spacing), [rows, spacing]);
-
-  const bays = useMemo(() => {
-    const out: number[] = [];
-    for (let x = 0; x < columns; x += bayWidth) out.push(x);
-    return out;
-  }, [columns, bayWidth]);
-
-  const hidden = (x: number) =>
-    clearFrom !== undefined &&
-    clearTo !== undefined &&
-    x + bayWidth > clearFrom &&
-    x < clearTo;
+  const paths = useMemo(() => {
+    const key = JSON.stringify(["shelving", spacing, seed, shaded, shadedTones, bayWidth, clearFrom, clearTo]);
+    return painted(key, columns, rows, (p) => {
+      const boards = shelfBoards(rows, spacing);
+      for (let bx = 0, bi = 0; bx < columns; bx += bayWidth, bi++) {
+        const hidden =
+          clearFrom !== undefined &&
+          clearTo !== undefined &&
+          bx + bayWidth > clearFrom &&
+          bx < clearTo;
+        if (hidden) continue;
+        p.box(bx, 0, bayWidth, rows, shaded.back);
+        // Carcass: an upright each side of the bay.
+        p.box(bx, 0, 1, rows, shaded.carcass);
+        p.box(bx + bayWidth - 1, 0, 1, rows, shaded.lip);
+        boards.forEach((by, si) => {
+          p.box(bx, by, bayWidth, 1, shaded.board);
+          const items = shelfItems({
+            width: bayWidth - 2,
+            seed: seed + bi * 31 + si * 7,
+            height: spacing - 2,
+            tones: shadedTones.length,
+          });
+          for (const it of items) {
+            p.box(bx + 1 + it.x + (it.leaning ? 1 : 0), by - it.h, it.w, it.h, shadedTones[it.tone]);
+          }
+        });
+      }
+    });
+  }, [columns, rows, spacing, seed, shaded, shadedTones, bayWidth, clearFrom, clearTo]);
 
   return (
     <svg
@@ -99,50 +117,7 @@ export default function Shelving({
       style={{ bottom, zIndex, shapeRendering: "crispEdges", display: "block" }}
       aria-hidden="true"
     >
-      {bays.map((bx, bi) => {
-        if (hidden(bx)) return null;
-        const inner = bayWidth - 2;
-        return (
-          <g key={bi}>
-            <rect x={bx} y={0} width={bayWidth} height={rows} fill={shaded.back} />
-            {/* Carcass: an upright each side of the bay. */}
-            <rect x={bx} y={0} width={1} height={rows} fill={shaded.carcass} />
-            <rect
-              x={bx + bayWidth - 1}
-              y={0}
-              width={1}
-              height={rows}
-              fill={shaded.lip}
-            />
-            {boards.map((by, si) => (
-              <g key={si}>
-                <rect
-                  x={bx}
-                  y={by}
-                  width={bayWidth}
-                  height={1}
-                  fill={shaded.board}
-                />
-                {shelfItems({
-                  width: inner,
-                  seed: seed + bi * 31 + si * 7,
-                  height: spacing - 2,
-                  tones: shadedTones.length,
-                }).map((it, ii) => (
-                  <rect
-                    key={ii}
-                    x={bx + 1 + it.x + (it.leaning ? 1 : 0)}
-                    y={by - it.h}
-                    width={it.w}
-                    height={it.h}
-                    fill={shadedTones[it.tone]}
-                  />
-                ))}
-              </g>
-            ))}
-          </g>
-        );
-      })}
+      {paths.map(({ fill, d }) => <path key={fill} fill={fill} d={d} />)}
     </svg>
   );
 }

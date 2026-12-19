@@ -67,6 +67,19 @@ describe("one art pixel per scene", () => {
   }
 });
 
+describe("scenery DOM size", () => {
+  // The city once drew every tower, window and roof as its own <rect>: ~3,600
+  // elements at desktop size, and thousands more across the shelving worlds.
+  for (const worldId of worldIds) {
+    it(`${worldId} draws each colour of an svg as one shape`, () => {
+      for (const svg of Array.from(scene(worldId).querySelectorAll("svg"))) {
+        const fills = Array.from(svg.children, (el) => el.getAttribute("fill"));
+        expect(new Set(fills).size, `${worldId} repeats a fill`).toBe(fills.length);
+      }
+    });
+  }
+});
+
 describe("terrain covers the scene", () => {
   it("draws ridges at least as wide as the scene", () => {
     const container = scene("forest");

@@ -1,5 +1,6 @@
 "use client";
 import { sceneryPaths, type BackdropId } from "@/lib/scenery";
+import { painted } from "@/lib/painting";
 import { useMemo } from "react";
 import PixelSprite, { type PixelMap, type PixelPalette } from "./PixelSprite";
 import { getWorld, HORIZON, type WorldId } from "@/lib/avatarData";
@@ -804,6 +805,14 @@ export function SpaceDecor({ sceneWidth }: DecorProps) {
 function Shore({ sceneWidth, rows }: DecorProps & { rows: number }) {
   const artPx = useArtPx();
   const columns = Math.ceil((sceneWidth || 320) / artPx);
+  const sea = useMemo(() => painted("shore", columns, rows, (p) => {
+    p.box(0, 0, columns, rows, SEA.water);
+    p.box(0, 0, columns, 3, SEA.ripple);
+    for (let i = 0; i < Math.ceil(columns / 5); i++) {
+      p.box(Math.floor(((i * 0.618034) % 1) * columns), 2 + (i * 13) % (rows - 4),
+        2 + (i * 7) % 11, 1, i % 5 === 0 ? SEA.foam : SEA.ripple);
+    }
+  }), [columns, rows]);
   return (
     <svg
       viewBox={`0 -10 ${columns} ${rows + 10}`}
@@ -813,13 +822,7 @@ function Shore({ sceneWidth, rows }: DecorProps & { rows: number }) {
       style={{ bottom: GROUND, shapeRendering: "crispEdges" }}
       aria-hidden="true"
     >
-      <rect width={columns} height={rows} fill={SEA.water} />
-      <rect width={columns} height={3} fill={SEA.ripple} />
-      {Array.from({ length: Math.ceil(columns / 5) }, (_, i) => (
-        <rect key={i} x={Math.floor(((i * 0.618034) % 1) * columns)} y={2 + (i * 13) % (rows - 4)}
-          width={2 + (i * 7) % 11} height={1}
-          fill={i % 5 === 0 ? SEA.foam : SEA.ripple} />
-      ))}
+      {sea.map(({ fill, d }) => <path key={fill} fill={fill} d={d} />)}
       {/* Sailing boat on the far side of the bay. */}
       <g transform={`translate(${Math.floor(columns * 0.73)} 4)`}>
         <path fill={SEA.foam} d="M0 0V-13H-1V-11H-2V-9H-3V-7H-4V-5H-5V-3H-6V0ZM2 0V-9H3V-7H4V-5H5V-3H6V0Z" />
