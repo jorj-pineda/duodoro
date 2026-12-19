@@ -10,6 +10,7 @@ import { getWorld, type WorldId, type AvatarConfig } from "@/lib/avatarData";
 import type { PetType } from "@/lib/types";
 import { PET_STAGE_SIZE } from "@/lib/petMaps";
 import type { PetStage } from "@/lib/petLevel";
+import type { PetAccessory } from "@/lib/petAccessories";
 import {
   useCharacterPosition,
   useSceneBox,
@@ -69,6 +70,8 @@ interface Props {
   partnerPetName?: string | null;
   myPetStage?: PetStage | null;
   partnerPetStage?: PetStage | null;
+  myPetAccessory?: PetAccessory | null;
+  partnerPetAccessory?: PetAccessory | null;
   myReaction?: RoomReaction;
   partnerReaction?: RoomReaction;
   myIntention?: string;
@@ -245,6 +248,8 @@ export default function GameWorld({
   partnerPetName,
   myPetStage,
   partnerPetStage,
+  myPetAccessory,
+  partnerPetAccessory,
   myReaction,
   partnerReaction,
   myIntention,
@@ -406,6 +411,7 @@ export default function GameWorld({
             <Standing shadow={petShadow(myPetStage)}>
               <CompanionInteraction key={myPet} name={myPetName ?? "Your companion"} label={`${myPetName ?? "Your companion"}, your ${myPet} companion`} reaction={myCompanionReaction} onPet={onPetCompanion} connected={canPetCompanion}>
               <PetCharacter
+                accessory={myPetAccessory}
                 type={myPet}
                 stage={myPetStage}
                 anim={myCompanionReaction ? "jump" : myAnim}
@@ -457,6 +463,7 @@ export default function GameWorld({
               <Standing shadow={petShadow(partnerPetStage)}>
                 <CompanionInteraction name={partnerPetName ?? "Companion"} label={`${partnerPetName ?? "Companion"}, ${partnerName ?? "Partner"}’s ${partnerPet} companion`} reaction={partnerCompanionReaction}>
                 <PetCharacter
+                  accessory={partnerPetAccessory}
                   type={partnerPet}
                   stage={partnerPetStage}
                   anim={partnerDisconnected ? "idle" : partnerCompanionReaction ? "jump" : partnerAnim}

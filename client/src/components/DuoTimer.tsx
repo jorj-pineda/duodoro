@@ -5,6 +5,8 @@ import { ReactionControls } from "./PixelReactions";
 import SessionIntentions, { IntentionRecap } from "./SessionIntentions";
 import CompanionNameEditor from "./CompanionNameEditor";
 import CompanionGrowth from "./CompanionGrowth";
+import PetAccessoryPicker from "./PetAccessoryPicker";
+import { PET_ACCESSORIES } from "@/lib/petAccessories";
 import RoundRecap from "./RoundRecap";
 import SessionWrapUp from "./SessionWrapUp";
 import type { Task } from "@/lib/types";
@@ -660,6 +662,8 @@ function DuoTimerContent() {
           partnerPet={game.partnerPet}
           myPetStage={game.myPetStage}
           partnerPetStage={game.partnerPetStage}
+          myPetAccessory={game.myPetAccessory}
+          partnerPetAccessory={game.partnerPetAccessory}
           partnerDisconnected={game.partnerDisconnected}
           myReaction={game.reactions.find((r) => r.playerId === game.myId && !r.target)}
           partnerReaction={game.reactions.find((r) => r.playerId === game.partner?.id && !r.target)}
@@ -734,7 +738,8 @@ function DuoTimerContent() {
           companionNames={<>
             {game.myPet && game.myPetName && <CompanionNameEditor key={`${profile?.id}:${game.myPet}`} pet={game.myPet} name={game.myPetName}
               connected={game.connectionState === "connected"} onSave={game.setMyPetName} />}
-            {game.partnerPetName && <p className="text-xs text-muted max-w-xs break-words">{game.partnerName ?? "Partner"}&apos;s companion · <strong>{game.partnerPetName}</strong></p>}
+            {game.partnerPetName && <p className="text-xs text-muted max-w-xs break-words">{game.partnerName ?? "Partner"}&apos;s companion · <strong>{game.partnerPetName}</strong>
+              {game.partnerPetAccessory && <> · wearing a {PET_ACCESSORIES.find(a => a.id === game.partnerPetAccessory)?.label.toLowerCase()}</>}</p>}
           </>}
           reactions={<ReactionControls key={game.sessionId} connected={game.connectionState === "connected" && Boolean(game.sessionId)} onSend={game.sendReaction} />}
           startBlocked={hasIntentionDraft}
@@ -742,6 +747,8 @@ function DuoTimerContent() {
             names={Object.fromEntries([[profile.id, displayName], ...(game.partnerUserId ? [[game.partnerUserId, game.partnerName ?? "Partner"]] : [])])}
             onSave={game.setIntention} onEditingChange={setIntentionEditing} goalDraft={goalDraft?.owner === profile.id ? goalDraft.text : undefined} onGoalDismiss={() => setGoalDraft(null)} />}
           companionGrowth={companionGrowth}
+          petAccessories={game.myPet && isPremium ? <PetAccessoryPicker key={`${profile?.id}:${game.sessionId}`} worn={game.myPetAccessory}
+            focusSeconds={game.companionFocusSeconds} onSelect={game.setMyPetAccessory} /> : null}
           recap={profile && game.roundRecap ? <RoundRecap key={`${profile.id}:${game.sessionId}:${game.roundRecap.round}`} recap={game.roundRecap} userId={profile.id} growth={companionGrowth} intentions={<IntentionRecap recap={game.roundRecap} userId={profile.id} roomId={game.sessionId ?? undefined} next={game.intentions.next[profile.id] ?? ""} onResolve={game.resolveIntention} />} /> : null}
           phase={game.phase}
           serverMode={game.serverMode}
