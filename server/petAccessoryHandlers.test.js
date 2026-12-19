@@ -1,3 +1,4 @@
+import { registerPhasePetHandlers } from './phasePetHandlers.js';
 import { describe, expect, it, vi } from 'vitest';
 import { registerPetAccessoryHandlers } from './petAccessoryHandlers.js';
 import { registerRoomMembershipHandlers } from './roomMembershipHandlers.js';
@@ -41,6 +42,25 @@ describe('accessory milestones', () => {
     expect(earnedPetAccessories(54000)).toEqual(['sprout', 'bow', 'crown']);
     for (const unknown of [null, undefined, NaN, -1]) expect(earnedPetAccessories(unknown)).toBeNull();
   });
+});
+
+it('keeps an earned choice private until a pet is present and restores it after removal', () => {
+  const session = room();
+  addPlayer(session, 'a', { avatar: AVATAR, userId: ALICE, pet: null, focusSeconds: 1500, petAccessory: 'sprout' });
+  const visible = () => buildSyncPayload(session, 'b').players.a.petAccessory;
+  expect(visible()).toBeNull();
+  const handlers = new Map();
+  const emit = vi.fn();
+  registerPhasePetHandlers({
+    socket: { id: 'a' }, io: { to: () => ({ emit }) },
+    onPayload: (_, event, fn) => handlers.set(event, fn), getSession: () => session,
+  });
+  for (const pet of ['cat', null, 'dog']) {
+    handlers.get('set_pet')({ sessionId: session.id, pet });
+    const petAccessory = pet ? 'sprout' : null;
+    expect(visible()).toBe(petAccessory);
+    expect(emit).toHaveBeenLastCalledWith('pet_accessory_changed', { sessionId: session.id, playerId: 'a', petAccessory });
+  }
 });
 
 describe('set_pet_accessory', () => {
