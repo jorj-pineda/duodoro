@@ -53,6 +53,14 @@ for exercising the deployed client → server → database flow.
       CI audit follow-up patches the existing `proxy-addr` and `source-map-js`
       transitive dependencies to 2.0.8 and 1.2.2 respectively.
 
+- [x] Petting feedback (2026-12-18). The confirmed companion heart now plays
+      on both screens as a pixel hand patting the head twice, then a rising
+      heart and one hop in place of the looping jump. Hover and keyboard focus
+      preview the hand; the 44px hit box grows away from the owner's avatar.
+      The same single reaction, cooldown and error path; reduced motion and
+      quiet focus show the hand and heart at rest (`CompanionInteraction.tsx`,
+      `lib/petPatSprites.ts`, `globals.css`).
+
 - [x] Account safeguards (2026-12-13). Sign-out errors surface on Home and in
       rooms. Account deletion rechecks the session with Auth and requires OAuth
       within five minutes before discarding pending focus (`accountHandlers.js`).

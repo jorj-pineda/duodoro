@@ -444,6 +444,49 @@ body {
   .pixel-reaction { animation: none; transform: none; opacity: 1; }
 }
 
+/* Petting a companion, on the reaction's 2.8s life: a hand pats the head
+   twice, a heart rises and the pet answers with one hop in place of its
+   looping jump. Poses move by whole scene pixels (--pat-px). Without motion,
+   the resting frame is the whole picture: hand on the head, heart above. */
+.pat-hand-lift { opacity: 0; }
+.companion-pat-still .pixel-jump { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .companion-pat:not(.companion-pat-still) .pat-hand { animation: pat-hand 2.8s steps(1, end) both; }
+  .companion-pat:not(.companion-pat-still) .pat-hand-lift { animation: pat-lift 2.8s steps(1, end) both; }
+  .companion-pat:not(.companion-pat-still) .pat-hand-press { animation: pat-press 2.8s steps(1, end) both; }
+  .companion-pat:not(.companion-pat-still) .pat-heart { animation: pat-heart 2.8s steps(1, end) both; }
+  .companion-pat:not(.companion-pat-still) .pixel-jump { animation: pat-hop 2.8s steps(1, end) both; }
+}
+@keyframes pat-hand {
+  0% { transform: translateY(calc(-3 * var(--pat-px))); opacity: 1; }
+  7% { transform: translateY(calc(-1 * var(--pat-px))); }
+  13%, 31% { transform: translateY(0); }
+  22%, 40% { transform: translateY(calc(-2 * var(--pat-px))); }
+  44%, 100% { transform: translateY(calc(-4 * var(--pat-px))); opacity: 0; }
+}
+@keyframes pat-lift {
+  0%, 22%, 40%, 100% { opacity: 1; }
+  13%, 31% { opacity: 0; }
+}
+@keyframes pat-press {
+  0%, 22%, 40%, 100% { opacity: 0; }
+  13%, 31% { opacity: 1; }
+}
+@keyframes pat-heart {
+  0% { transform: translateY(0); opacity: 0; }
+  44% { transform: translateY(0); opacity: 1; }
+  56% { transform: translateY(calc(-1 * var(--pat-px))); }
+  70% { transform: translateY(calc(-2 * var(--pat-px))); }
+  84% { transform: translateY(calc(-3 * var(--pat-px))); opacity: 1; }
+  100% { transform: translateY(calc(-3 * var(--pat-px))); opacity: 0; }
+}
+@keyframes pat-hop {
+  0%, 44%, 66%, 78%, 100% { transform: translateY(0); }
+  48%, 60% { transform: translateY(calc(-2 * var(--pat-px))); }
+  54% { transform: translateY(calc(-3 * var(--pat-px))); }
+  72% { transform: translateY(calc(-1 * var(--pat-px))); }
+}
+
 .pixel-frame {
   border: 2px solid var(--ink);
   border-radius: 0.75rem;
