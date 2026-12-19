@@ -1,44 +1,9 @@
 import { SCENERY as colors, WHITE, blend } from "./palette";
+import { painted, type Painting } from "./painting";
 import type { WorldId } from "./avatarData";
 
 const { pine, lake, alpine, night, orbit, neon, walnut, brass, mint, cream, tomato } = colors;
 const round = Math.round;
-
-// Paint in whole art pixels. Only the visible runs reach React, as one SVG
-// path per colour, even for overlapping mountains or a sky full of stars.
-class Painting {
-  private readonly pixels: Uint8Array;
-  private readonly inks = new Map<string, number>();
-  constructor(readonly w: number, readonly h: number) {
-    this.pixels = new Uint8Array(w * h);
-  }
-
-  box(x: number, y: number, width: number, height: number, color: string) {
-    const left = Math.max(0, round(x));
-    const right = Math.min(this.w, round(x + width));
-    if (right <= left) return;
-    if (!this.inks.has(color)) this.inks.set(color, this.inks.size + 1);
-    const ink = this.inks.get(color)!;
-    const end = Math.min(this.h, round(y + height));
-    for (let row = Math.max(0, round(y)); row < end; row++) {
-      this.pixels.fill(ink, row * this.w + left, row * this.w + right);
-    }
-  }
-
-  paths() {
-    const paths = Array<string>(this.inks.size + 1).fill("");
-    for (let y = 0; y < this.h; y++) {
-      let x = 0;
-      while (x < this.w) {
-        const start = x;
-        const ink = this.pixels[y * this.w + x++];
-        while (x < this.w && ink === this.pixels[y * this.w + x]) x++;
-        if (ink) paths[ink] += `M${start} ${y}H${x}v1H${start}Z`;
-      }
-    }
-    return Array.from(this.inks, ([fill, index]) => ({ fill, d: paths[index] })).filter(path => path.d);
-  }
-}
 
 function fir(p: Painting, x: number, base: number, size: number, color: string) {
   for (let i = 0; i < size; i++) {
@@ -298,7 +263,5 @@ const painters = { forest, space, mountain: mountains, city, library, cafe, groc
 export type BackdropId = Exclude<WorldId, "beach">;
 
 export function sceneryPaths(id: BackdropId, width: number, height: number) {
-  const painting = new Painting(width, height);
-  painters[id](painting);
-  return painting.paths();
+  return painted(`scenery ${id}`, width, height, painters[id]);
 }
