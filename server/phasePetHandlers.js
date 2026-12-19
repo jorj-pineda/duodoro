@@ -146,6 +146,7 @@ function registerPhasePetHandlers({
     if (!player) return;
 
     const petStage = pet ? (player.focusSeconds === null ? player.petStage ?? "grown" : stageForPet(player.focusSeconds || 0)) : null;
+    const previousAccessory = player.petAccessory;
     updatePet(session, socket.id, pet, petStage, petName);
     io.to(sessionId).emit('pet_changed', {
       playerId: socket.id,
@@ -153,6 +154,9 @@ function registerPhasePetHandlers({
       petName,
       petStage,
     });
+    if (previousAccessory !== player.petAccessory) {
+      io.to(sessionId).emit('pet_accessory_changed', { sessionId, playerId: socket.id, petAccessory: player.petAccessory });
+    }
   });
 }
 
