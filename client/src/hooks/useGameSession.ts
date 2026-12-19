@@ -519,6 +519,7 @@ export function useGameSession(profile: Profile | null) {
 
   const { socketRef, myId, connectionState, reconnect } =
     useSessionConnection({
+      userId: profile?.id ?? null,
       getResumeSnapshot,
       registerSocketHandlers,
     });
