@@ -1,0 +1,111 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { useEffect } from "react";
+import HomeDashboard from "./HomeDashboard";
+import { useStats } from "@/lib/useStats";
+import type { Profile } from "@/lib/types";
+
+// Real data hooks against a fake client that records what Supabase receives.
+const { requests, channels } = vi.hoisted(() => ({ requests: [] as string[], channels: [] as string[] }));
+vi.mock("@/lib/supabase", () => {
+  const query = (table: string) => {
+    let single = false;
+    const builder: object = new Proxy({}, {
+      get: (_, key) => {
+        if (key !== "then") return () => { if (key === "maybeSingle") single = true; return builder; };
+        requests.push(`from:${table}`);
+        const result = Promise.resolve({ data: single ? null : [], error: null });
+        return result.then.bind(result);
+      },
+    });
+    return builder;
+  };
+  const client = {
+    rpc: async (name: string) => { requests.push(`rpc:${name}`); return { data: [], error: null }; },
+    from: query,
+    channel: (name: string) => {
+      channels.push(name);
+      const subscription = { on: () => subscription, subscribe: () => subscription };
+      return subscription;
+    },
+    removeChannel: async () => "ok",
+    auth: { getSession: async () => ({ data: { session: null }, error: null }) },
+  };
+  return { getSupabase: () => client };
+});
+
+const profile: Profile = {
+  id: "user-1", username: "jorge", discriminator: "0001", username_changed: false,
+  display_name: "Jorge", display_name_changed_at: null, avatar_config: null, is_premium: false,
+  current_room: null, current_session_id: null, current_world_id: null, updated_at: "2026-08-12T00:00:00Z",
+};
+
+const noop = () => {};
+const home = <HomeDashboard profile={profile} socketRef={{ current: null }} connectionState="connected"
+  onFocus={noop} onOpenPremium={noop} onRejoinSession={noop} onJoinSession={noop} onInvite={noop}
+  onEditAvatar={noop} onChangeUsername={noop} onChangeDisplayName={noop} onSignOut={noop}
+  onAccountDeleted={noop} onOpenFriends={noop} onOpenStats={noop} />;
+
+function StatsScreenStandIn() {
+  const { fetchStats } = useStats(profile.id);
+  useEffect(() => { void fetchStats(); }, [fetchStats]);
+  return null;
+}
+
+const settle = () => act(() => vi.advanceTimersByTimeAsync(0));
+const STATS = ["rpc:get_focus_stats", "rpc:get_duo_stats", "rpc:get_recent_sessions", "rpc:get_daily_focus"];
+const statsRpcs = () => requests.filter(name => STATS.includes(name)).length;
+
+function returnToTab() {
+  fireEvent(document, new Event("visibilitychange"));
+  fireEvent(window, new Event("focus"));
+}
+
+beforeEach(() => {
+  requests.length = 0;
+  channels.length = 0;
+  localStorage.clear();
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 7, 12, 9, 7, 30));
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("Home stats refresh", () => {
+  it("sends the stats RPCs once for the visibilitychange and focus of one tab return", async () => {
+    render(home);
+    await settle();
+    expect(statsRpcs()).toBe(4);
+
+    for (const total of [8, 12]) {
+      await act(() => vi.advanceTimersByTimeAsync(2_000));
+      returnToTab();
+      await settle();
+      expect(statsRpcs()).toBe(total);
+    }
+  });
+
+  it("refreshes stats when the local day rolls over", async () => {
+    vi.setSystemTime(new Date(2026, 7, 12, 23, 59, 59, 500));
+    render(home);
+    await settle();
+    expect(statsRpcs()).toBe(4);
+
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(statsRpcs()).toBe(8);
+  });
+
+  it("refreshes stats on return from a round even while another screen keeps them cached", async () => {
+    const { rerender } = render(<StatsScreenStandIn />);
+    await settle();
+    expect(statsRpcs()).toBe(4);
+
+    rerender(<><StatsScreenStandIn />{home}</>);
+    await settle();
+    expect(statsRpcs()).toBe(8);
+  });
+});
+
