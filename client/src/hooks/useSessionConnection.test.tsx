@@ -42,13 +42,15 @@ function createFakeSocket() {
 let socket: ReturnType<typeof createFakeSocket>;
 const getSession = vi.fn();
 const refreshSession = vi.fn();
+const { io } = vi.hoisted(() => ({ io: vi.fn() }));
 
-vi.mock("socket.io-client", () => ({ io: () => socket }));
+vi.mock("socket.io-client", () => ({ io }));
 vi.mock("@/lib/supabase", () => ({
   getSupabase: () => ({ auth: { getSession, refreshSession } }),
 }));
 
 const options = () => ({
+  userId: "user-1",
   getResumeSnapshot: () => null,
   registerSocketHandlers: vi.fn(),
 });
@@ -56,6 +58,7 @@ const options = () => ({
 describe("useSessionConnection", () => {
   beforeEach(() => {
     socket = createFakeSocket();
+    io.mockReset().mockImplementation(() => socket);
     getSession.mockReset().mockResolvedValue({
       data: { session: { access_token: "initial-token" } },
     });
@@ -221,6 +224,51 @@ describe("useSessionConnection", () => {
     await act(async () => result.current.reconnect());
     expect(refreshSession).toHaveBeenCalledTimes(1);
     expect(socket.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens no socket while signed out, then connects with the signed-in session", async () => {
+    const config = options();
+    const hook = renderHook((userId: string | null) => useSessionConnection({ ...config, userId }), {
+      initialProps: null as string | null,
+    });
+    await act(async () => {});
+    expect(io).not.toHaveBeenCalled();
+    expect(getSession).not.toHaveBeenCalled();
+    expect(hook.result.current.socketRef.current).toBeNull();
+
+    hook.rerender("user-1");
+    await waitFor(() => expect(config.registerSocketHandlers).toHaveBeenCalledWith(socket));
+    expect(io).toHaveBeenCalledTimes(1);
+    expect(io.mock.calls[0][1]).toMatchObject({ auth: { token: "initial-token" } });
+  });
+
+  it("closes the socket on sign-out and gives the next account its own connection", async () => {
+    const config = options();
+    const hook = renderHook((userId: string | null) => useSessionConnection({ ...config, userId }), {
+      initialProps: "user-1" as string | null,
+    });
+    await waitFor(() => expect(config.registerSocketHandlers).toHaveBeenCalledWith(socket));
+    act(() => socket.fire("connect"));
+    expect(hook.result.current.connectionState).toBe("connected");
+    const first = socket;
+    first.disconnect.mockImplementation(() => first.fire("disconnect", "io client disconnect"));
+
+    hook.rerender(null);
+    expect(first.disconnect).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.socketRef.current).toBeNull();
+    expect(hook.result.current.myId).toBe("");
+    expect(hook.result.current.connectionState).toBe("connecting");
+    await act(async () => hook.result.current.reconnect());
+    expect(refreshSession).not.toHaveBeenCalled();
+    expect(first.connect).not.toHaveBeenCalled();
+
+    socket = createFakeSocket();
+    getSession.mockResolvedValue({ data: { session: { access_token: "second-token" } } });
+    hook.rerender("user-2");
+    await waitFor(() => expect(config.registerSocketHandlers).toHaveBeenCalledWith(socket));
+    expect(io).toHaveBeenCalledTimes(2);
+    expect(io.mock.calls[1][1]).toMatchObject({ auth: { token: "second-token" } });
+    expect(hook.result.current.connectionState).toBe("connecting");
   });
 
   it("disconnects its one socket when the consumer unmounts", async () => {

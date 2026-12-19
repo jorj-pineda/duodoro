@@ -18,6 +18,8 @@ export type ConnectionState =
   | "offline";
 
 interface ConnectionOptions {
+  /** The signed-in account. No socket exists without one. */
+  userId: string | null;
   getResumeSnapshot: () => {
     sessionId: string;
     avatar: AvatarConfig | null;
@@ -30,17 +32,26 @@ interface ConnectionOptions {
 }
 
 export function useSessionConnection({
+  userId,
   getResumeSnapshot,
   registerSocketHandlers,
 }: ConnectionOptions) {
   const [myId, setMyId] = useState("");
   const [connectionState, setConnectionState] =
     useState<ConnectionState>("connecting");
+  // A new account starts from a fresh connection, never the last one's state.
+  const [connectedUser, setConnectedUser] = useState(userId);
+  if (connectedUser !== userId) {
+    setConnectedUser(userId);
+    setMyId("");
+    setConnectionState("connecting");
+  }
   const socketRef = useRef<DuodoroSocket | null>(null);
   const reconnectRef = useRef<() => void>(() => {});
   const [sb] = useState(getSupabase);
 
   useEffect(() => {
+    if (!userId) return;
     let cancelled = false;
     let detachResume = () => {};
 
@@ -117,6 +128,7 @@ export function useSessionConnection({
         setConnectionState("connected");
       });
       socket.on("disconnect", (reason) => {
+        if (cancelled) return;
         if (reason === "io server disconnect" && authenticationExpired) {
           authenticationExpired = false;
           authRecoveryAttempted = true;
@@ -173,10 +185,11 @@ export function useSessionConnection({
     return () => {
       cancelled = true;
       detachResume();
+      reconnectRef.current = () => {};
       socketRef.current?.disconnect();
       socketRef.current = null;
     };
-  }, [getResumeSnapshot, registerSocketHandlers, sb]);
+  }, [userId, getResumeSnapshot, registerSocketHandlers, sb]);
 
   const reconnect = useCallback(() => reconnectRef.current(), []);
   return { socketRef, myId, connectionState, reconnect };

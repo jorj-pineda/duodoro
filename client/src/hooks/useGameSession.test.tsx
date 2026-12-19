@@ -450,7 +450,7 @@ describe("useGameSession connection lifecycle", () => {
   it("keeps the title aligned with live phases, Go again, reconnect snapshots and tab return", async () => {
     vi.useFakeTimers();
     const { result, unmount } = renderHook(() => {
-      const game = useGameSession(null);
+      const game = useGameSession(profile);
       useGameTitle(true, game);
       return game;
     });
@@ -511,7 +511,7 @@ describe("useGameSession connection lifecycle", () => {
   // way are silently never attached.
   it("reads a closed-tab resume id from localStorage", () => {
     localStorage.setItem("duodoro:session", "3f2504e0-4f89-41d3-9a0c-0305e82c3301");
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     expect(result.current.resumeSessionId).toBe(
       "3f2504e0-4f89-41d3-9a0c-0305e82c3301",
     );
@@ -523,7 +523,7 @@ describe("useGameSession connection lifecycle", () => {
     // join and a "Session not found" toast for something that was never a
     // session. It is dropped, and cleared so the next read is cheap.
     localStorage.setItem("duodoro:session", "kept-room");
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     expect(result.current.resumeSessionId).toBeNull();
     expect(localStorage.getItem("duodoro:session")).toBeNull();
     expect(sessionStorage.getItem("duodoro:session")).toBeNull();
@@ -531,7 +531,7 @@ describe("useGameSession connection lifecycle", () => {
 
   it("keeps a valid sessionStorage id when localStorage has none", () => {
     sessionStorage.setItem("duodoro:session", "3f2504e0-4f89-41d3-9a0c-0305e82c3301");
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     expect(result.current.resumeSessionId).toBe(
       "3f2504e0-4f89-41d3-9a0c-0305e82c3301",
     );
@@ -548,13 +548,13 @@ describe("useGameSession connection lifecycle", () => {
   });
 
   it("wires tab-wake and reconnect handlers to the socket once it exists", async () => {
-    renderHook(() => useGameSession(null));
+    renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
     expect(fakeSocket.listenerCount("disconnect")).toBeGreaterThan(0);
   });
 
   it("asks the server to resync when the tab becomes visible mid-session", async () => {
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
 
     // Get into a session: connect, then let the server confirm one.
@@ -571,7 +571,7 @@ describe("useGameSession connection lifecycle", () => {
   });
 
   it("clears the old room when the server ends it for a restart", async () => {
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
     act(() => fakeSocket.connect());
     act(() => fakeSocket.fire("session_created", { sessionId: "sess-1" }));
@@ -588,7 +588,7 @@ describe("useGameSession connection lifecycle", () => {
   });
 
   it("shows delayed focus history until the server confirms replay", async () => {
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("focus_save_status")).toBe(1));
 
     act(() => fakeSocket.fire("focus_save_status", { state: "pending" }));
@@ -599,7 +599,7 @@ describe("useGameSession connection lifecycle", () => {
   });
 
   it("repeats the server's completed round settings from a ready room", async () => {
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("sync_state")).toBe(1));
     act(() => fakeSocket.fire("sync_state", {
       sessionId: "room-1",
@@ -627,7 +627,7 @@ describe("useGameSession connection lifecycle", () => {
   });
 
   it("syncs completed rounds without adding duplicates and clears them on leave", async () => {
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("phase_change")).toBe(1));
     const change = { mode: "pomodoro", phase: "celebration", phaseStartTime: 1,
       focusDuration: 1500, breakDuration: 300, completedRounds: 1 };
@@ -638,7 +638,7 @@ describe("useGameSession connection lifecycle", () => {
   });
 
   it.each(["pomodoro", "flow"])("chimes once per live break completion in %s mode", async (mode) => {
-    renderHook(() => useGameSession(null));
+    renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("phase_change")).toBe(1));
     const payload = { mode, phase: "break", phaseStartTime: 1, focusDuration: 1500, breakDuration: 300, players: {} };
     act(() => fakeSocket.fire("sync_state", payload));
@@ -654,7 +654,7 @@ describe("useGameSession connection lifecycle", () => {
   });
 
   it("does not chime for snapshots, stopping, or leaving during a break", async () => {
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("sync_state")).toBe(1));
     const payload = { mode: "pomodoro", phase: "break", phaseStartTime: 1, focusDuration: 1500, breakDuration: 300, players: {} };
     act(() => fakeSocket.fire("sync_state", payload));
@@ -671,7 +671,7 @@ describe("useGameSession connection lifecycle", () => {
   // again, so a tab backgrounded past the retry budget was stranded even
   // though the server still held the slot.
   it("reconnects when the tab returns after the retry budget is exhausted", async () => {
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
 
     act(() => fakeSocket.connect());
@@ -692,7 +692,7 @@ describe("useGameSession connection lifecycle", () => {
   });
 
   it("reconnects when the browser reports the network is back", async () => {
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
 
     act(() => fakeSocket.connect());
@@ -712,7 +712,7 @@ describe("useGameSession connection lifecycle", () => {
   // Manual reconnects don't emit the manager's "reconnect" event, so rejoin
   // must hang off plain "connect" or the player silently isn't in the session.
   it("rejoins the session on a manual reconnect, not just an automatic one", async () => {
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
 
     act(() => fakeSocket.connect());
@@ -754,7 +754,7 @@ describe("useGameSession connection lifecycle", () => {
   // The banner's action used to be a full page reload — the only recovery
   // available when nothing could re-open the socket.
   it("exposes a reconnect() the connection banner can call", async () => {
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
 
     act(() => fakeSocket.connect());
@@ -769,7 +769,7 @@ describe("useGameSession connection lifecycle", () => {
 
   it("clears an optimistic room id when the room is full", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
     act(() => fakeSocket.connect());
 
@@ -793,7 +793,7 @@ describe("useGameSession connection lifecycle", () => {
 
   it("restores the current room when switching to a full one is rejected", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
     act(() => fakeSocket.connect());
     act(() =>
@@ -844,7 +844,7 @@ describe("useGameSession connection lifecycle", () => {
   });
 
   it("joins with an opaque share token without treating it as a room id", async () => {
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
     act(() => fakeSocket.connect());
 
@@ -865,7 +865,7 @@ describe("useGameSession connection lifecycle", () => {
   });
 
   it("requests a share token for the current server-confirmed room", async () => {
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
     act(() => fakeSocket.connect());
     act(() => fakeSocket.fire("session_created", { sessionId: "sess-1" }));
@@ -904,7 +904,7 @@ describe("useGameSession pet stage", () => {
   });
 
   it("takes own petStage from sync_state", async () => {
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
     act(() => fakeSocket.connect());
     act(() =>
@@ -924,7 +924,7 @@ describe("useGameSession pet stage", () => {
   });
 
   it("updates own stage when the server emits pet_changed for this socket", async () => {
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
     act(() => fakeSocket.connect());
     act(() =>
@@ -938,7 +938,7 @@ describe("useGameSession pet stage", () => {
   });
 
   it("reads the partner's stage off their slot", async () => {
-    const { result } = renderHook(() => useGameSession(null));
+    const { result } = renderHook(() => useGameSession(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
     act(() => fakeSocket.connect());
     act(() =>
