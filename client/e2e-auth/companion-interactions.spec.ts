@@ -3,7 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { test, expect, AUTH_STORAGE_KEY } from './duoFixture';
 import { onboard } from './onboard';
 
-test('petting a companion shares a crisp heart and respects cooldown, touch targets and reconnect', async ({ duo }) => {
+test('petting a companion shares a crisp pat and heart and respects cooldown, touch targets and reconnect', async ({ duo }) => {
   test.setTimeout(120_000);
   const { a, b, roomCodes } = duo;
   const suffix = randomUUID().slice(0, 8);
@@ -63,7 +63,7 @@ test('petting a companion shares a crisp heart and respects cooldown, touch targ
   const pet = a.page.getByRole('button', { name: 'Pet Moon Bean' });
   await pet.click();
   await expect(pet).toBeDisabled();
-  for (const actor of [a, b]) await expect(actor.page.getByRole('img', { name: 'Moon Bean sent a heart reaction' })).toBeVisible();
+  for (const actor of [a, b]) await expect(actor.page.getByRole('img', { name: 'Moon Bean was petted' })).toBeVisible();
   const partnerSprite = b.page.getByRole('img', { name: "Moon Bean, Names Alpha’s cat companion", exact: true }).locator('svg').first();
   expect(await partnerSprite.evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element).transform).a)).toBe(-1);
   const hop = await partnerSprite.evaluate(element => new DOMMatrixReadOnly(getComputedStyle(element.parentElement!).transform).f);
@@ -72,15 +72,15 @@ test('petting a companion shares a crisp heart and respects cooldown, touch targ
   expect(box!.width).toBeGreaterThanOrEqual(44); expect(box!.height).toBeGreaterThanOrEqual(44);
   await a.page.screenshot({ path: test.info().outputPath('pet-heart-phone.png') });
   expect((await new AxeBuilder({ page: a.page }).include('.z-20').withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
-  await expect(a.page.getByRole('img', { name: 'Moon Bean sent a heart reaction' })).toHaveCount(0);
+  await expect(a.page.getByRole('img', { name: 'Moon Bean was petted' })).toHaveCount(0);
   await expect(pet).toBeEnabled();
   await a.page.emulateMedia({ reducedMotion: 'reduce' });
   await pet.click();
-  await expect(a.page.locator('.pixel-reaction-heart')).toHaveCSS('animation-name', 'none');
+  await expect(a.page.locator('.pat-heart')).toHaveCSS('animation-name', 'none');
   await expect(a.page.locator('.z-20 .pixel-jump')).toHaveCSS('animation-name', 'none');
   await a.page.reload();
   await expect(a.page.getByRole('button', { name: 'Pet Moon Bean' })).toBeVisible();
-  await expect(a.page.getByRole('img', { name: 'Moon Bean sent a heart reaction' })).toHaveCount(0);
+  await expect(a.page.getByRole('img', { name: 'Moon Bean was petted' })).toHaveCount(0);
   await a.page.getByRole('button', { name: 'Leave room' }).click();
   await b.page.getByRole('button', { name: 'Leave room' }).click();
   expect(errors).toEqual([]);
