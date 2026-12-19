@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useMotionPreference } from "./useMotionPreference";
-import type { PetIdleMoment } from "@/lib/petIdle";
+import { PET_IDLE_ROUTINES, type PetIdleMoment } from "@/lib/petIdle";
 
 const subscribe = (notify: () => void) => {
   document.addEventListener("visibilitychange", notify);
@@ -9,6 +9,7 @@ const subscribe = (notify: () => void) => {
 };
 const visible = () => document.visibilityState === "visible";
 const serverVisible = () => false;
+const quietGap = () => 7000 + Math.random() * 5000;
 
 export function usePetIdleMoment(enabled: boolean, identity: string) {
   const pageVisible = useSyncExternalStore(subscribe, visible, serverVisible);
@@ -21,17 +22,21 @@ export function usePetIdleMoment(enabled: boolean, identity: string) {
     if (!active) return;
     let timer: ReturnType<typeof setTimeout>;
     let cancelled = false;
-    const schedule = (moment: PetIdleMoment, delay: number, next: () => void) => {
+    // Shows each step of a routine, then rest for a quiet gap before the next.
+    const play = (routine: number, step: number, delay: number) => {
+      const steps = PET_IDLE_ROUTINES[routine];
       timer = setTimeout(() => {
         if (cancelled) return;
-        setPose({ scope, moment });
-        next();
+        if (step < steps.length) {
+          setPose({ scope, moment: steps[step].moment });
+          play(routine, step + 1, steps[step].ms);
+        } else {
+          setPose({ scope, moment: "rest" });
+          play((routine + 1) % PET_IDLE_ROUTINES.length, 0, quietGap());
+        }
       }, delay);
     };
-    const cycle = () => schedule("blink", 7000 + Math.random() * 5000, () =>
-      schedule("rest", 180, () =>
-        schedule("fidget", 1200, () => schedule("rest", 320, cycle))));
-    cycle();
+    play(0, 0, quietGap());
     return () => { cancelled = true; clearTimeout(timer); };
   }, [active, scope]);
   return active && pose?.scope === scope ? pose.moment : "rest";
