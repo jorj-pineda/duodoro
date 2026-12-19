@@ -68,8 +68,9 @@ export function useStickyNotes(
 
   useEffect(() => {
     if (!roomCode) return;
+    // A unique topic keeps a reopened board off the closing board's channel.
     const channel = sb
-      .channel(`tasks-shared-${roomCode}`)
+      .channel(`tasks-shared-${roomCode}:${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
         {

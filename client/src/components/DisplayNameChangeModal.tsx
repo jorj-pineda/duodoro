@@ -20,19 +20,20 @@ function getCooldownText(changedAt: string | null): string | null {
   return `Available in ${days} day${days === 1 ? "" : "s"}`;
 }
 
-export default function DisplayNameChangeModal({
-  open,
+export default function DisplayNameChangeModal(props: Props) {
+  return props.open ? <DisplayNameChangeDialog {...props} /> : null;
+}
+
+function DisplayNameChangeDialog({
   currentName,
   changedAt,
   onSubmit,
   onClose,
-}: Props) {
-  const dialogRef = useModalAccessibility<HTMLDivElement>(open, onClose);
+}: Omit<Props, "open">) {
+  const dialogRef = useModalAccessibility<HTMLDivElement>(true, onClose);
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-
-  if (!open) return null;
 
   const cooldown = getCooldownText(changedAt);
 

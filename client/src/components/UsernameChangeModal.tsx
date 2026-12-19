@@ -10,18 +10,19 @@ interface Props {
   onClose: () => void;
 }
 
-export default function UsernameChangeModal({
-  open,
+export default function UsernameChangeModal(props: Props) {
+  return props.open ? <UsernameChangeDialog {...props} /> : null;
+}
+
+function UsernameChangeDialog({
   currentUsername,
   onSubmit,
   onClose,
-}: Props) {
-  const dialogRef = useModalAccessibility<HTMLDivElement>(open, onClose);
+}: Omit<Props, "open">) {
+  const dialogRef = useModalAccessibility<HTMLDivElement>(true, onClose);
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-
-  if (!open) return null;
 
   const handleSubmit = async () => {
     if (!value || value.length < 3 || value.length > 20) {

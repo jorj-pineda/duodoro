@@ -1,7 +1,7 @@
 "use client";
 import type { PrepareReflectionIntention } from "./ReflectionIntention";
 import { useEffect } from "react";
-import { m, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence, useIsPresent } from "framer-motion";
 import { useModalAccessibility } from "@/hooks/useModalAccessibility";
 import { useReflectionExitGuard } from "@/hooks/useReflectionExitGuard";
 import { handleTabKeyNavigation } from "@/lib/tabKeyboard";
@@ -118,13 +118,18 @@ function SessionRow({ session }: { session: SessionWithPartner }) {
 
 import { useState } from "react";
 
-export default function StatsPanel({
-  open,
+export default function StatsPanel(props: Props) {
+  return <AnimatePresence>{props.open && <StatsPanelDialog {...props} />}</AnimatePresence>;
+}
+
+// Mounted only while open or closing; `open` turns false as the exit starts.
+function StatsPanelDialog({
   onClose,
   userId,
   onViewFullStats,
   onPrepareIntention,
-}: Props) {
+}: Omit<Props, "open">) {
+  const open = useIsPresent();
   const guard = useReflectionExitGuard(open, userId);
   const close = () => { guard.leave(onClose); };
   const dialogRef = useModalAccessibility<HTMLDivElement>(open, close);
@@ -145,193 +150,189 @@ export default function StatsPanel({
   }, [open, fetchStats]);
 
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <m.div
-            className="fixed inset-0 z-30 bg-black/30"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={close}
-          />
-          <div className="fixed inset-x-2 sm:inset-x-auto sm:right-4 top-0 bottom-0 z-40 flex items-stretch justify-end py-3 pointer-events-none">
-            <m.div
-              ref={dialogRef}
-              id="stats-panel"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="stats-panel-title"
-              tabIndex={-1}
-              className="pointer-events-auto w-full sm:w-[400px] pixel-frame bg-surface flex flex-col overflow-hidden"
-              initial={{ x: 60, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: 60, opacity: 0 }}
-              transition={{ type: "spring", damping: 28, stiffness: 300 }}
+    <>
+      <m.div
+        className="fixed inset-0 z-30 bg-black/30"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={close}
+      />
+      <div className="fixed inset-x-2 sm:inset-x-auto sm:right-4 top-0 bottom-0 z-40 flex items-stretch justify-end py-3 pointer-events-none">
+        <m.div
+          ref={dialogRef}
+          id="stats-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="stats-panel-title"
+          tabIndex={-1}
+          className="pointer-events-auto w-full sm:w-[400px] pixel-frame bg-surface flex flex-col overflow-hidden"
+          initial={{ x: 60, opacity: 0 }}
+          animate={{ x: 0, opacity: 1 }}
+          exit={{ x: 60, opacity: 0 }}
+          transition={{ type: "spring", damping: 28, stiffness: 300 }}
+        >
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 py-4 border-b border-line">
+            <h2 id="stats-panel-title" className="font-display text-2xl text-ink font-semibold">
+              Stats
+            </h2>
+            <button
+              data-autofocus
+              onClick={close}
+              aria-label="Close"
+              className="grid size-11 place-items-center rounded-lg text-muted hover:bg-raise hover:text-ink"
             >
-              {/* Header */}
-              <div className="flex items-center justify-between px-4 py-4 border-b border-line">
-                <h2 id="stats-panel-title" className="font-display text-2xl text-ink font-semibold">
-                  Stats
-                </h2>
-                <button
-                  data-autofocus
-                  onClick={close}
-                  aria-label="Close"
-                  className="grid size-11 place-items-center rounded-lg text-muted hover:bg-raise hover:text-ink"
-                >
-                  <CloseIcon />
-                </button>
-              </div>
+              <CloseIcon />
+            </button>
+          </div>
 
-              {guard.message && <p role="status" className="px-4 py-2 text-xs text-ink">{guard.message}</p>}
+          {guard.message && <p role="status" className="px-4 py-2 text-xs text-ink">{guard.message}</p>}
 
-              {/* Tabs */}
-              <div role="tablist" aria-label="Stats sections" className="grid grid-cols-3 border-b border-line">
-                {TABS.map((t) => (
-                  <button
-                    key={t}
-                    id={`stats-tab-${t}`}
-                    role="tab"
-                    aria-selected={tab === t}
-                    aria-controls="stats-tab-panel"
-                    tabIndex={tab === t ? 0 : -1}
-                    onKeyDown={(event) =>
-                      handleTabKeyNavigation(
-                        event,
-                        TABS,
-                        tab,
-                        selectTab,
-                        (next) => `stats-tab-${next}`,
-                      )
-                    }
-                    onClick={() => selectTab(t)}
-                    className={`min-h-11 px-1 py-2.5 text-xs font-bold capitalize transition-colors ${
-                      tab === t
-                        ? "text-accent border-b-2 border-accent"
-                        : "text-muted hover:text-ink"
-                    }`}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-
-              {/* Content */}
-              <div
-                id="stats-tab-panel"
-                role="tabpanel"
-                aria-labelledby={`stats-tab-${tab}`}
-                className="flex-1 overflow-y-auto p-3"
+          {/* Tabs */}
+          <div role="tablist" aria-label="Stats sections" className="grid grid-cols-3 border-b border-line">
+            {TABS.map((t) => (
+              <button
+                key={t}
+                id={`stats-tab-${t}`}
+                role="tab"
+                aria-selected={tab === t}
+                aria-controls="stats-tab-panel"
+                tabIndex={tab === t ? 0 : -1}
+                onKeyDown={(event) =>
+                  handleTabKeyNavigation(
+                    event,
+                    TABS,
+                    tab,
+                    selectTab,
+                    (next) => `stats-tab-${next}`,
+                  )
+                }
+                onClick={() => selectTab(t)}
+                className={`min-h-11 px-1 py-2.5 text-xs font-bold capitalize transition-colors ${
+                  tab === t
+                    ? "text-accent border-b-2 border-accent"
+                    : "text-muted hover:text-ink"
+                }`}
               >
-                {tab !== "calendar" && tab !== "insights" && tab !== "reflections" && loading && (
+                {t}
+              </button>
+            ))}
+          </div>
+
+          {/* Content */}
+          <div
+            id="stats-tab-panel"
+            role="tabpanel"
+            aria-labelledby={`stats-tab-${tab}`}
+            className="flex-1 overflow-y-auto p-3"
+          >
+            {tab !== "calendar" && tab !== "insights" && tab !== "reflections" && loading && (
+              <p className="text-faint text-sm text-center py-8">
+                Loading...
+              </p>
+            )}
+
+            {tab === "calendar" && <FocusCalendar key={userId} userId={userId} onPrepareIntention={onPrepareIntention} onDraftStateChange={guard.onDraftStateChange} />}
+            {tab === "insights" && <FocusInsights key={userId} userId={userId} />}
+            {tab === "reflections" && <ReflectionReview userId={userId} onPrepareIntention={onPrepareIntention} />}
+
+            {/* Personal tab */}
+            {tab !== "calendar" && tab !== "insights" && tab !== "reflections" && !loading && statsError && (
+              <StatsErrorState onRetry={retry} className="py-10" />
+            )}
+
+            {!loading && !statsError && tab === "personal" && (
+              <div>
+                {personalStats ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <StatCard
+                      label="Total Focus"
+                      value={formatDuration(personalStats.totalFocusTime)}
+                    />
+                    <StatCard
+                      label="This Week"
+                      value={formatDuration(personalStats.weeklyFocusTime)}
+                    />
+                    <StatCard
+                      label="Sessions"
+                      value={String(personalStats.sessionsCompleted)}
+                    />
+                    <StatCard
+                      label="Avg Length"
+                      value={formatDuration(personalStats.avgSessionLength)}
+                    />
+                    <StatCard
+                      label="Streak"
+                      value={`${personalStats.currentStreak}d`}
+                    />
+                    <StatCard
+                      label="Best Streak"
+                      value={`${personalStats.longestStreak}d`}
+                    />
+                  </div>
+                ) : (
                   <p className="text-faint text-sm text-center py-8">
-                    Loading...
+                    No sessions yet.
+                    <br />
+                    Start focusing to see stats!
                   </p>
                 )}
+              </div>
+            )}
 
-                {tab === "calendar" && <FocusCalendar key={userId} userId={userId} onPrepareIntention={onPrepareIntention} onDraftStateChange={guard.onDraftStateChange} />}
-                {tab === "insights" && <FocusInsights key={userId} userId={userId} />}
-                {tab === "reflections" && <ReflectionReview userId={userId} onPrepareIntention={onPrepareIntention} />}
-
-                {/* Personal tab */}
-                {tab !== "calendar" && tab !== "insights" && tab !== "reflections" && !loading && statsError && (
-                  <StatsErrorState onRetry={retry} className="py-10" />
-                )}
-
-                {!loading && !statsError && tab === "personal" && (
-                  <div>
-                    {personalStats ? (
-                      <div className="grid grid-cols-2 gap-2">
-                        <StatCard
-                          label="Total Focus"
-                          value={formatDuration(personalStats.totalFocusTime)}
-                        />
-                        <StatCard
-                          label="This Week"
-                          value={formatDuration(personalStats.weeklyFocusTime)}
-                        />
-                        <StatCard
-                          label="Sessions"
-                          value={String(personalStats.sessionsCompleted)}
-                        />
-                        <StatCard
-                          label="Avg Length"
-                          value={formatDuration(personalStats.avgSessionLength)}
-                        />
-                        <StatCard
-                          label="Streak"
-                          value={`${personalStats.currentStreak}d`}
-                        />
-                        <StatCard
-                          label="Best Streak"
-                          value={`${personalStats.longestStreak}d`}
-                        />
-                      </div>
-                    ) : (
-                      <p className="text-faint text-sm text-center py-8">
-                        No sessions yet.
-                        <br />
-                        Start focusing to see stats!
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {/* Duo tab */}
-                {!loading && !statsError && tab === "duo" && (
-                  <div>
-                    {duoStats.length === 0 ? (
-                      <p className="text-faint text-sm text-center py-8">
-                        No partner sessions yet.
-                        <br />
-                        Focus with a friend to see duo stats!
-                      </p>
-                    ) : (
-                      <div className="space-y-1">
-                        {duoStats.map((duo, i) => (
-                          <PartnerRow
-                            key={duo.partnerId}
-                            duo={duo}
-                            rank={i + 1}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* History tab */}
-                {!loading && !statsError && tab === "history" && (
-                  <div>
-                    {recentSessions.length === 0 ? (
-                      <p className="text-faint text-sm text-center py-8">
-                        No sessions recorded yet.
-                      </p>
-                    ) : (
-                      <div className="space-y-1.5">
-                        {recentSessions.map((s) => (
-                          <SessionRow key={s.id} session={s} />
-                        ))}
-                      </div>
-                    )}
+            {/* Duo tab */}
+            {!loading && !statsError && tab === "duo" && (
+              <div>
+                {duoStats.length === 0 ? (
+                  <p className="text-faint text-sm text-center py-8">
+                    No partner sessions yet.
+                    <br />
+                    Focus with a friend to see duo stats!
+                  </p>
+                ) : (
+                  <div className="space-y-1">
+                    {duoStats.map((duo, i) => (
+                      <PartnerRow
+                        key={duo.partnerId}
+                        duo={duo}
+                        rank={i + 1}
+                      />
+                    ))}
                   </div>
                 )}
               </div>
+            )}
 
-              {/* Footer */}
-              <div className="border-t border-line px-4 py-3">
-                <button
-                  onClick={() => guard.leave(onViewFullStats)}
-                  className="w-full text-center text-xs text-accent hover:text-accent-deep font-bold transition-colors"
-                >
-                  View detailed stats →
-                </button>
+            {/* History tab */}
+            {!loading && !statsError && tab === "history" && (
+              <div>
+                {recentSessions.length === 0 ? (
+                  <p className="text-faint text-sm text-center py-8">
+                    No sessions recorded yet.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {recentSessions.map((s) => (
+                      <SessionRow key={s.id} session={s} />
+                    ))}
+                  </div>
+                )}
               </div>
-            </m.div>
+            )}
           </div>
-        </>
-      )}
-    </AnimatePresence>
+
+          {/* Footer */}
+          <div className="border-t border-line px-4 py-3">
+            <button
+              onClick={() => guard.leave(onViewFullStats)}
+              className="w-full text-center text-xs text-accent hover:text-accent-deep font-bold transition-colors"
+            >
+              View detailed stats →
+            </button>
+          </div>
+        </m.div>
+      </div>
+    </>
   );
 }
