@@ -71,6 +71,7 @@ function clearResumeSession() {
   } catch {}
 }
 const SHARE_JOIN_PENDING = "__share_invite__";
+const TIMED_PHASES: ReadonlySet<GamePhase> = new Set(["focus", "celebration", "break", "returning"]);
 
 export type { InviteData };
 
@@ -168,13 +169,16 @@ export function useGameSession(profile: Profile | null) {
   const [sessionStarted, setSessionStarted] = useState(false);
 
   // ── Timer tick ──────────────────────────────────────────────────────────
+  // Only a running phase reads the clock, so idle screens never re-render on
+  // a timer. Phase events and tab return refresh `now` themselves.
   const [now, setNow] = useState(() => Date.now());
+  const clockRunning = Boolean(sessionId) && TIMED_PHASES.has(phase);
   useEffect(() => {
     const refreshClock = () => setNow(Date.now());
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") refreshClock();
     };
-    const id = setInterval(refreshClock, 500);
+    const id = clockRunning ? setInterval(refreshClock, 500) : undefined;
     document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("focus", refreshClock);
     return () => {
@@ -182,7 +186,7 @@ export function useGameSession(profile: Profile | null) {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("focus", refreshClock);
     };
-  }, []);
+  }, [clockRunning]);
 
   // ── UI state ────────────────────────────────────────────────────────────
   const [pendingInvite, setPendingInvite] = useState<InviteData | null>(null);
