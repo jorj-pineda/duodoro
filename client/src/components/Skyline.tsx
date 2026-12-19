@@ -5,6 +5,7 @@ import { useArtPx } from "./SceneScale";
 import { columnsFor } from "@/lib/terrain";
 import { skyline, windows, roofParts, type SkylineSpec } from "@/lib/skyline";
 import { blend, hazedPalette, INK, type Depth } from "@/lib/palette";
+import { painted } from "@/lib/painting";
 
 interface SkylineProps {
   spec: Omit<SkylineSpec, "columns">;
@@ -43,12 +44,12 @@ export default function Skyline({
   const artPx = useArtPx();
   const columns = columnsFor(sceneWidth, artPx);
 
-  const { towers, rows, face, lit, edge, pane, dark } = useMemo(() => {
+  const { rows, paths } = useMemo(() => {
     const towers = skyline({ ...spec, columns });
     const tallest = towers.reduce((m, b) => Math.max(m, b.h), 0);
     // Headroom for antennas and spires, which are drawn above the parapet.
     const rows = tallest + 14;
-    const shaded = hazedPalette(
+    const { face, lit, edge, pane, dark } = hazedPalette(
       {
         face: ramp[1],
         lit: ramp[2],
@@ -59,8 +60,26 @@ export default function Skyline({
       sky,
       depth,
     );
-    return { towers, rows, ...shaded };
-  }, [spec, columns, ramp, glow, sky, depth]);
+    const key = JSON.stringify(["skyline", spec, face, lit, edge, pane, dark, showWindows]);
+    const paths = painted(key, columns, rows, (p) => {
+      for (const b of towers) {
+        const top = rows - b.h;
+        // Body, with the left two columns catching the light so towers
+        // separate from each other without needing an outline.
+        p.box(b.x, top, b.w, b.h, face);
+        p.box(b.x, top, 2, b.h, lit);
+        p.box(b.x + b.w - 1, top, 1, b.h, edge);
+        // Parapet
+        p.box(b.x, top, b.w, 1, lit);
+        roofParts(b).forEach((part, j) =>
+          p.box(b.x + part.x, top + part.y, part.w, part.h, j === 0 ? face : dark),
+        );
+        if (!showWindows) continue;
+        for (const w of windows(b)) p.box(b.x + w.x, top + w.y, 2, 2, w.lit ? pane : edge);
+      }
+    });
+    return { rows, paths };
+  }, [spec, columns, ramp, glow, sky, depth, showWindows]);
 
   return (
     <svg
@@ -71,41 +90,7 @@ export default function Skyline({
       style={{ bottom, zIndex, shapeRendering: "crispEdges", display: "block" }}
       aria-hidden="true"
     >
-      {towers.map((b, i) => {
-        const top = rows - b.h;
-        return (
-          <g key={i}>
-            {/* Body, with the left two columns catching the light so towers
-                separate from each other without needing an outline. */}
-            <rect x={b.x} y={top} width={b.w} height={b.h} fill={face} />
-            <rect x={b.x} y={top} width={2} height={b.h} fill={lit} />
-            <rect x={b.x + b.w - 1} y={top} width={1} height={b.h} fill={edge} />
-            {/* Parapet */}
-            <rect x={b.x} y={top} width={b.w} height={1} fill={lit} />
-            {roofParts(b).map((p, j) => (
-              <rect
-                key={j}
-                x={b.x + p.x}
-                y={top + p.y}
-                width={p.w}
-                height={p.h}
-                fill={j === 0 ? face : dark}
-              />
-            ))}
-            {showWindows &&
-              windows(b).map((w, j) => (
-                <rect
-                  key={`w${j}`}
-                  x={b.x + w.x}
-                  y={top + w.y}
-                  width={2}
-                  height={2}
-                  fill={w.lit ? pane : edge}
-                />
-              ))}
-          </g>
-        );
-      })}
+      {paths.map(({ fill, d }) => <path key={fill} fill={fill} d={d} />)}
     </svg>
   );
 }
