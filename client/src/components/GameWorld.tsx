@@ -501,7 +501,8 @@ export default function GameWorld({
         </motion.div>
       )}
 
-      {play && <CompanionPlayBall play={play} myX={myX} partnerX={partnerX} sceneWidth={sceneWidth}
+      {play && myPet && partnerPet && <CompanionPlayBall play={play} myX={myX} partnerX={partnerX} sceneWidth={sceneWidth}
+        myPet={myPet} partnerPet={partnerPet} myPetAccessory={myPetAccessory} partnerPetAccessory={partnerPetAccessory}
         sceneHeight={sceneHeight} myPetStage={myPetStage} partnerPetStage={partnerPetStage} />}
 
       {/* Phase overlays */}

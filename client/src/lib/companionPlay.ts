@@ -1,3 +1,15 @@
+import { PET_ART, PET_STAGE_SIZE } from "./petMaps";
+import { wearAccessory, type PetAccessory } from "./petAccessories";
+import type { PetStage } from "./petLevel";
+import type { PetType } from "./types";
+
+export function playSize(type: PetType, stage: PetStage, accessory?: PetAccessory | null) {
+  const size = PET_STAGE_SIZE[stage];
+  if (!accessory) return size;
+  const map = PET_ART[type][stage].frames[0];
+  return { w: size.w, h: wearAccessory(map, type, stage, accessory).length };
+}
+
 // Two companions occasionally knock a ball between them. Nothing is sent over
 // the socket: both viewers derive the same play from the pair's player IDs and
 // the wall clock, the way countdowns already trust each client's clock.
@@ -12,8 +24,8 @@ interface Toss { from: PlayRole; at: number; ms: number }
 /** One cycle of `jump-anim` in globals.css, and when it holds at its peak. */
 export const HOP_MS = 900;
 export const HOP_PEAK_MS = 315;
-/** The CSS px `jump-anim` lifts a sprite at its peak. */
-export const HOP_PEAK_PX = 18;
+/** The art pixels `jump-anim` lifts a sprite at its peak. */
+export const HOP_PEAK_CELLS = 6;
 const TOSS_MS = 1400;
 
 // The initiator headers the ball off as it jumps; each catch lands at the
@@ -70,8 +82,8 @@ export interface Perch { x: number; head: number }
  */
 export function ballPosition(flight: BallFlight, from: Perch, to: Perch, size: { artPx: number; width: number; apex: number }) {
   const snap = (value: number) => Math.round(value / size.artPx) * size.artPx;
-  const y0 = from.head + (flight.fromPeak ? HOP_PEAK_PX : 0);
-  const y1 = to.head + (flight.toPeak ? HOP_PEAK_PX : 0);
+  const y0 = from.head + (flight.fromPeak ? HOP_PEAK_CELLS * size.artPx : 0);
+  const y1 = to.head + (flight.toPeak ? HOP_PEAK_CELLS * size.artPx : 0);
   const peak = Math.max(y0, y1, size.apex);
   const { t } = flight;
   return {

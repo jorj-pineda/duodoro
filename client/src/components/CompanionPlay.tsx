@@ -4,10 +4,11 @@ import PixelSprite from "./PixelSprite";
 import { useArtPx } from "./SceneScale";
 import { GROUND } from "@/lib/scene";
 import { CHAR_H } from "@/lib/characterMaps";
-import { PET_STAGE_SIZE } from "@/lib/petMaps";
+import type { PetType } from "@/lib/types";
+import type { PetAccessory } from "@/lib/petAccessories";
 import type { PetStage } from "@/lib/petLevel";
 import { HEART_PALETTE, WHITE, shade } from "@/lib/palette";
-import { ballAt, ballPosition } from "@/lib/companionPlay";
+import { ballAt, ballPosition, playSize } from "@/lib/companionPlay";
 import type { CompanionPlay } from "@/hooks/useCompanionPlay";
 
 const BALL = [
@@ -27,12 +28,16 @@ const BALL_PALETTE = { B: HEART_PALETTE.H, b: shade(HEART_PALETTE.H, 0.16), H: W
  * ball rests on a pet's head and arcs high enough to clear both people, landing
  * on the scene's art-pixel grid every frame.
  */
-export default function CompanionPlayBall({ play, myX, partnerX, sceneWidth, sceneHeight, myPetStage, partnerPetStage }: {
+export default function CompanionPlayBall({ play, myX, partnerX, sceneWidth, sceneHeight, myPet, partnerPet, myPetAccessory, partnerPetAccessory, myPetStage, partnerPetStage }: {
   play: CompanionPlay;
   myX: MotionValue<number>;
   partnerX: MotionValue<number>;
   sceneWidth: number;
   sceneHeight: number;
+  myPet: PetType;
+  partnerPet: PetType;
+  myPetAccessory?: PetAccessory | null;
+  partnerPetAccessory?: PetAccessory | null;
   myPetStage?: PetStage | null;
   partnerPetStage?: PetStage | null;
 }) {
@@ -41,11 +46,12 @@ export default function CompanionPlayBall({ play, myX, partnerX, sceneWidth, sce
   const y = useMotionValue(0);
   const opacity = useMotionValue(0);
 
+  const mine = playSize(myPet, myPetStage ?? "grown", myPetAccessory);
+  const theirs = playSize(partnerPet, partnerPetStage ?? "grown", partnerPetAccessory);
+
   useAnimationFrame(() => {
     const flight = ballAt(Date.now() - play.startsAt);
     if (!flight) { opacity.set(0); return; }
-    const mine = PET_STAGE_SIZE[myPetStage ?? "grown"];
-    const theirs = PET_STAGE_SIZE[partnerPetStage ?? "grown"];
     const me = { x: myX.get() + (mine.w * artPx) / 2, head: mine.h * artPx };
     const partner = { x: sceneWidth + partnerX.get() - (theirs.w * artPx) / 2, head: theirs.h * artPx };
     const myThrow = (flight.from === "initiator") === (play.initiator === "me");
