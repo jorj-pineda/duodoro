@@ -27,11 +27,11 @@ describe("companion idle phase boundaries", () => {
       const dimensions = [pet().getAttribute("width"), pet().getAttribute("height")];
       expect(pet().parentElement).toHaveClass("pixel-jump");
       act(() => vi.advanceTimersByTime(7000));
-      expect(pet().querySelectorAll(`rect[fill="${PET_ART.cat.full.palette.E}"]`).length).toBeGreaterThan(0);
+      expect(pet().querySelectorAll(`[fill="${PET_ART.cat.full.palette.E}"]`).length).toBeGreaterThan(0);
       scene.rerender(<GameWorld {...props} />);
       expect(pet().parentElement).not.toHaveClass("pixel-jump");
       act(() => vi.advanceTimersByTime(7000));
-      expect(pet().querySelectorAll(`rect[fill="${PET_ART.cat.full.palette.E}"]`)).toHaveLength(0);
+      expect(pet().querySelectorAll(`[fill="${PET_ART.cat.full.palette.E}"]`)).toHaveLength(0);
       expect([pet().getAttribute("width"), pet().getAttribute("height")]).toEqual(dimensions);
       for (const wrapper of characterWrappers(scene.container)) expect(wrapper.style.bottom).toBe(GROUND);
     } finally { scene.unmount(); vi.restoreAllMocks(); vi.useRealTimers(); }
@@ -43,7 +43,7 @@ describe("companion idle phase boundaries", () => {
       const scene = renderScene(phase, 0, 0, true);
       try {
         act(() => vi.advanceTimersByTime(7000));
-        const eyes = findSprite(scene.container, 11, 8).querySelectorAll(`rect[fill="${PET_ART.cat.grown.palette.E}"]`);
+        const eyes = findSprite(scene.container, 11, 8).querySelectorAll(`[fill="${PET_ART.cat.grown.palette.E}"]`);
         expect(eyes.length === 0).toBe(["waiting", "ready", "break"].includes(phase));
       } finally { scene.unmount(); vi.restoreAllMocks(); vi.useRealTimers(); }
     });
@@ -54,7 +54,7 @@ describe("companion idle phase boundaries", () => {
       me={me} partner={partner} partnerPet="dog" partnerDisconnected />);
     try {
       act(() => vi.advanceTimersByTime(7000));
-      expect(findSprite(scene.container, 11, 8).querySelectorAll(`rect[fill="${PET_ART.dog.grown.palette.E}"]`).length).toBeGreaterThan(0);
+      expect(findSprite(scene.container, 11, 8).querySelectorAll(`[fill="${PET_ART.dog.grown.palette.E}"]`).length).toBeGreaterThan(0);
     } finally { scene.unmount(); vi.restoreAllMocks(); vi.useRealTimers(); }
   });
 });

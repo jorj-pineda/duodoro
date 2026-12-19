@@ -3,26 +3,22 @@ import { render, act } from "@testing-library/react";
 import PetCharacter from "./PetCharacter";
 import { PET_OPTIONS } from "@/lib/types";
 import { PET_STAGES } from "@/lib/petLevel";
+import { paintedCells } from "@/test/paintedCells";
 
-// A rect drawn outside the viewBox is silently clipped — it costs nothing at
+// A cell drawn outside the viewBox is silently clipped — it costs nothing at
 // runtime and produces no warning, so the cat and rabbit shipped with their
 // planted foot at y=10 inside a `0 0 10 10` viewBox and simply never drew it.
 // Reading the source can't catch that; comparing geometry to the viewBox can.
-
-type Box = { x: number; y: number; w: number; h: number };
 
 function spriteGeometry(el: HTMLElement) {
   const svg = el.querySelector("svg");
   if (!svg) throw new Error("no svg rendered");
   const vb = (svg.getAttribute("viewBox") ?? "").split(/\s+/).map(Number);
-  const rects: Box[] = Array.from(svg.querySelectorAll("rect")).map((r) => ({
-    x: Number(r.getAttribute("x") ?? 0),
-    y: Number(r.getAttribute("y") ?? 0),
-    w: Number(r.getAttribute("width") ?? 0),
-    h: Number(r.getAttribute("height") ?? 0),
-  }));
-  return { minX: vb[0], minY: vb[1], width: vb[2], height: vb[3], rects };
+  return { minX: vb[0], minY: vb[1], width: vb[2], height: vb[3], cells: paintedCells(svg) };
 }
+
+const bottomRow = ({ cells, height }: ReturnType<typeof spriteGeometry>) =>
+  cells.filter((c) => c.y === height - 1).map((c) => c.x).sort((a, b) => a - b);
 
 const PETS = PET_OPTIONS.map((p) => p.type);
 
@@ -43,13 +39,13 @@ describe("pet sprite geometry", () => {
           if (frame === 1) {
             act(() => void vi.advanceTimersByTime(250));
           }
-          const { minX, minY, width, height, rects } = spriteGeometry(container);
-          expect(rects.length).toBeGreaterThan(0);
-          for (const r of rects) {
-            expect(r.x).toBeGreaterThanOrEqual(minX);
-            expect(r.y).toBeGreaterThanOrEqual(minY);
-            expect(r.x + r.w).toBeLessThanOrEqual(minX + width);
-            expect(r.y + r.h).toBeLessThanOrEqual(minY + height);
+          const { minX, minY, width, height, cells } = spriteGeometry(container);
+          expect(cells.length).toBeGreaterThan(0);
+          for (const c of cells) {
+            expect(c.x).toBeGreaterThanOrEqual(minX);
+            expect(c.y).toBeGreaterThanOrEqual(minY);
+            expect(c.x + 1).toBeLessThanOrEqual(minX + width);
+            expect(c.y + 1).toBeLessThanOrEqual(minY + height);
           }
         });
       }
@@ -63,9 +59,9 @@ describe("pet sprite geometry", () => {
         const { container } = render(
           <PetCharacter type={type} stage={stage} size={2} />,
         );
-        const { minY, height, rects } = spriteGeometry(container);
+        const { minY, height, cells } = spriteGeometry(container);
         const bottom = minY + height;
-        expect(rects.some((r) => r.y + r.h === bottom)).toBe(true);
+        expect(cells.some((c) => c.y + 1 === bottom)).toBe(true);
       });
     }
   }
@@ -87,13 +83,13 @@ describe("pet sprite geometry", () => {
     for (const stage of PET_STAGES) {
       for (const type of PETS) {
         const plain = spriteGeometry(render(<PetCharacter type={type} stage={stage} size={2} />).container);
-        const feet = plain.rects.filter((r) => r.y + r.h === plain.height).map((r) => `${r.x}:${r.w}`);
+        const feet = bottomRow(plain);
         for (const accessory of ["sprout", "bow", "crown"] as const) {
           const worn = spriteGeometry(render(<PetCharacter type={type} stage={stage} size={2} accessory={accessory} facing="left" />).container);
           expect(worn.width).toBe(plain.width);
           expect(worn.height).toBeGreaterThan(plain.height - 1);
-          expect(worn.rects.filter((r) => r.y + r.h === worn.height).map((r) => `${r.x}:${r.w}`)).toEqual(feet);
-          for (const r of worn.rects) expect(r.y).toBeGreaterThanOrEqual(0);
+          expect(bottomRow(worn)).toEqual(feet);
+          for (const c of worn.cells) expect(c.y).toBeGreaterThanOrEqual(0);
         }
       }
     }
