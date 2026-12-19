@@ -7,6 +7,8 @@ import { PET_ART } from "@/lib/petMaps";
 import type { PetStage } from "@/lib/petLevel";
 import { petIdleMap } from "@/lib/petIdle";
 import { usePetIdleMoment } from "@/hooks/usePetIdleMoment";
+import { wearAccessory, type PetAccessory } from "@/lib/petAccessories";
+import { PET_ACCESSORY_PALETTE } from "@/lib/palette";
 import PixelSprite from "./PixelSprite";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -27,6 +29,8 @@ interface PetCharacterProps {
   size?: number;
   outline?: string;
   idleMoments?: boolean;
+  /** Worn on the head; the sprite grows upward so the feet stay planted. */
+  accessory?: PetAccessory | null;
 }
 
 const STEP_MS = 250;
@@ -39,6 +43,7 @@ export default function PetCharacter({
   size = ART_PX,
   outline,
   idleMoments = false,
+  accessory = null,
 }: PetCharacterProps) {
   const [walkFrame, setWalkFrame] = useState(0);
   const moment = usePetIdleMoment(idleMoments && (anim === "idle" || anim === "sit"), `${type}:${stage}:${anim}`);
@@ -54,6 +59,8 @@ export default function PetCharacter({
   const frame = anim === "walk" ? walkFrame : 0;
   const art = PET_ART[type][stage ?? "grown"];
 
+  const wear = (pose: readonly string[]) => (accessory ? wearAccessory(pose, type, stage ?? "grown", accessory) : pose);
+
   let animClass = "";
   if (anim === "idle") animClass = "pixel-idle";
   if (anim === "jump") animClass = "pixel-jump";
@@ -64,8 +71,8 @@ export default function PetCharacter({
     // horizontal facing transform. Both retain the existing integer grid.
     <span className={`block ${animClass}`}>
       <PixelSprite
-        map={moment === "rest" ? art.frames[frame] : petIdleMap(type, stage ?? "grown", moment)}
-        palette={art.palette}
+        map={wear(moment === "rest" ? art.frames[frame] : petIdleMap(type, stage ?? "grown", moment))}
+        palette={accessory ? { ...art.palette, ...PET_ACCESSORY_PALETTE } : art.palette}
         scale={size}
         outline={outline}
         style={{ transform: facing === "left" ? "scaleX(-1)" : undefined }}

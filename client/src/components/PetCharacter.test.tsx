@@ -83,6 +83,22 @@ describe("pet sprite geometry", () => {
     }
   });
 
+  it("grows an accessory upward without moving the feet or widening the companion", () => {
+    for (const stage of PET_STAGES) {
+      for (const type of PETS) {
+        const plain = spriteGeometry(render(<PetCharacter type={type} stage={stage} size={2} />).container);
+        const feet = plain.rects.filter((r) => r.y + r.h === plain.height).map((r) => `${r.x}:${r.w}`);
+        for (const accessory of ["sprout", "bow", "crown"] as const) {
+          const worn = spriteGeometry(render(<PetCharacter type={type} stage={stage} size={2} accessory={accessory} facing="left" />).container);
+          expect(worn.width).toBe(plain.width);
+          expect(worn.height).toBeGreaterThan(plain.height - 1);
+          expect(worn.rects.filter((r) => r.y + r.h === worn.height).map((r) => `${r.x}:${r.w}`)).toEqual(feet);
+          for (const r of worn.rects) expect(r.y).toBeGreaterThanOrEqual(0);
+        }
+      }
+    }
+  });
+
   it("defaults a missing stage to grown, so an older server does not shrink pets", () => {
     const grown = spriteGeometry(
       render(<PetCharacter type="cat" stage="grown" size={2} />).container,
