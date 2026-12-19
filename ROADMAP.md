@@ -344,6 +344,25 @@ for exercising the deployed client → server → database flow.
       `CompanionGrowth.tsx`, `useCompanionPreference.ts`, `server/companionGrowth.js`,
       and the authenticated `companion-growth.spec.ts` browser test. Production
       deployment and two-account visual approval remain release checks.
+- [x] **12d. Companion accessories** — A sprout, a bow and a crown unlock at
+      25 minutes, 3 hours and 15 hours of saved completed focus. That is the
+      solo and duo total that already grows companions, so past rounds count
+      on the first join. Free. The owner picks one or none under the pet
+      picker; locked items stay focusable and say what unlocks them. The
+      choice is saved per account in this browser and sent on create, join and
+      reconnect. The server derives what is worn from that choice and the saved
+      total: no new table or stored unlock. A failed read earns nothing and
+      keeps what a known total already earned; a later good read puts the
+      saved choice on. Partners and snapshots get only the worn accessory,
+      never the choice or the total. `set_pet_accessory` is validated,
+      membership-checked and limited to 20 a minute. Each accessory is drawn
+      per stage at the scene's art pixel, sits on the skull of the resting
+      pose between the ears, and rises until ears or horns hide under a
+      quarter of it, so sprites grow upward and feet stay planted. See
+      `shared/petAccessories.js`, `server/petAccessoryHandlers.js`,
+      `lib/petAccessories.ts` and `PetAccessoryPicker.tsx`. Checked in local
+      Chromium against a temporary preview route at desktop, phone and
+      landscape sizes. Two real accounts and production remain release checks.
 - [x] **12c. Shared garden per partner** — Milestones together grows a pixel
       garden for each partner from the completed duo rounds already loaded
       there: no new requests, writes, currency or penalties. Each saved round

@@ -60,6 +60,7 @@ interface SessionHUDProps {
   recap?: ReactNode;
   companionGrowth?: ReactNode;
   companionNames?: ReactNode;
+  petAccessories?: ReactNode;
   phase: GamePhase;
   serverMode: "pomodoro" | "flow";
   breakActivities?: ReactNode;
@@ -117,6 +118,7 @@ export default function SessionHUD({
   recap,
   companionGrowth,
   companionNames,
+  petAccessories,
   phase,
   serverMode,
   breakActivities,
@@ -317,6 +319,7 @@ export default function SessionHUD({
               isPremium={isPremium}
               onPremiumClick={onPremiumClick}
             />
+            {petAccessories}
           </div>
         )}
 
