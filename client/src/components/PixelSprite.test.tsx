@@ -110,6 +110,12 @@ describe("PixelSprite drawing", () => {
     );
   });
 
+  it("draws one element per colour however many runs it has", () => {
+    const map = ["A.A.A", ".B.B.", "A.A.A"];
+    const { svg } = draw("#1b1b1b", map, { A: "#112233", B: "#445566" });
+    expect(svg.children).toHaveLength(3);
+  });
+
   it("redraws the same map for a different palette or outline", () => {
     expect(new Set(draw(undefined, MAP, { X: "#aa0000" }).cells.map((c) => c.fill))).toEqual(new Set(["#aa0000"]));
     expect(new Set(draw(undefined, MAP, { X: "#00aa00" }).cells.map((c) => c.fill))).toEqual(new Set(["#00aa00"]));

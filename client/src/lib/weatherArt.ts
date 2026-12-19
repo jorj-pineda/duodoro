@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { PixelMap, PixelPalette } from "@/components/PixelSprite";
+import { spritePaths } from "./pixelMap";
 import { hash32 } from "./rotation";
 import { RAIN_PALETTE, SCENERY, SNOW_FLAKE_PALETTE, WHITE } from "./palette";
 
@@ -82,22 +83,9 @@ export const FIREFLY: PixelMap = [".f.", "fFf", ".f."];
  * the way `PixelSprite` does.
  */
 export function tileDataUri(map: PixelMap, palette: PixelPalette, px: number): string {
-  const rows = map.length;
-  const cols = map.reduce((m, r) => Math.max(m, r.length), 0);
-  let rects = "";
-  map.forEach((row, y) => {
-    let x = 0;
-    while (x < row.length) {
-      const key = row[x];
-      const fill = palette[key];
-      if (!fill) { x++; continue; }
-      let end = x + 1;
-      while (row[end] === key) end++;
-      rects += `<rect x="${x * px}" y="${y * px}" width="${(end - x) * px}" height="${px}" fill="${fill}"/>`;
-      x = end;
-    }
-  });
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${cols * px}" height="${rows * px}" shape-rendering="crispEdges">${rects}</svg>`;
+  const { width, height, paths } = spritePaths(map, palette);
+  const shapes = paths.map(({ fill, d }) => `<path d="${d}" fill="${fill}"/>`).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * px}" height="${height * px}" viewBox="0 0 ${width} ${height}" shape-rendering="crispEdges">${shapes}</svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 

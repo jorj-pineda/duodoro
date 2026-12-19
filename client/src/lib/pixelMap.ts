@@ -11,7 +11,7 @@
 // "last non-transparent cell wins" and no palette merging is needed.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import type { PixelMap } from "@/components/PixelSprite";
+import type { PixelMap, PixelPalette } from "@/components/PixelSprite";
 
 const TRANSPARENT = new Set([".", " "]);
 
@@ -92,4 +92,69 @@ export function keysUsed(map: PixelMap): Set<string> {
     for (const cell of row) if (!isClear(cell)) keys.add(cell);
   }
   return keys;
+}
+
+/** A sprite as one SVG path per colour, in art pixels. */
+export interface SpritePaths {
+  /** Cells added on every side for an outline: 1 with one, otherwise 0. */
+  pad: number;
+  width: number;
+  height: number;
+  paths: readonly { fill: string; d: string }[];
+}
+
+const SPRITE_CACHE_LIMIT = 512;
+const spriteCache = new Map<string, SpritePaths>();
+
+/**
+ * Trace a map into one path per colour, merging each row's same-colour cells
+ * into a single rectangle. The outline colour paints every empty cell that
+ * touches a filled one, including the ring of cells just outside the map.
+ *
+ * Callers often rebuild equal maps and palettes on every render, so results
+ * are cached by content rather than identity.
+ */
+export function spritePaths(
+  map: PixelMap,
+  palette: PixelPalette,
+  outline?: string,
+): SpritePaths {
+  const key = JSON.stringify([map, palette, outline]);
+  const cached = spriteCache.get(key);
+  if (cached) return cached;
+
+  const rows = map.length;
+  const cols = map.reduce((m, r) => Math.max(m, r.length), 0);
+  const pad = outline ? 1 : 0;
+  const ink = (x: number, y: number) => {
+    const cell = map[y]?.[x];
+    return isClear(cell) ? undefined : palette[cell!] || undefined;
+  };
+  const fillAt = (x: number, y: number) =>
+    ink(x, y) ??
+    (outline && (ink(x - 1, y) || ink(x + 1, y) || ink(x, y - 1) || ink(x, y + 1))
+      ? outline
+      : undefined);
+
+  const runs = new Map<string, string>();
+  for (let y = -pad; y < rows + pad; y++) {
+    let x = -pad;
+    while (x < cols + pad) {
+      const fill = fillAt(x, y);
+      let end = x + 1;
+      while (end < cols + pad && fillAt(end, y) === fill) end++;
+      if (fill) runs.set(fill, `${runs.get(fill) ?? ""}M${x} ${y}h${end - x}v1h${x - end}z`);
+      x = end;
+    }
+  }
+
+  const sprite: SpritePaths = {
+    pad,
+    width: cols + pad * 2,
+    height: rows + pad * 2,
+    paths: Array.from(runs, ([fill, d]) => ({ fill, d })),
+  };
+  if (spriteCache.size >= SPRITE_CACHE_LIMIT) spriteCache.delete(spriteCache.keys().next().value!);
+  spriteCache.set(key, sprite);
+  return sprite;
 }
