@@ -458,6 +458,19 @@ for exercising the deployed client → server → database flow.
       see below. Outlines were left one prop away and deliberately not turned
       on; item 4 turned them on, the owner didn't like them, and they came back
       off. `PixelCharacter`/`PetCharacter` still accept the prop.
+- [x] **7b-char-idle. Companion idle routines** — Idle companions now stretch
+      and yawn, crouch and pounce, and doze with a whole-pixel breath, as well as
+      the original blink and fidget. There are six drawn poses for each companion
+      and growth stage, laid out side by side in `lib/petIdleArt.ts`, on the
+      same grid, palette and ground row. `PET_IDLE_ROUTINES` in `lib/petIdle.ts`
+      is the typed sequence: a glance between each longer routine, every pose
+      held 150–1500 ms, and a 7–12 s rest between routines. Gating is unchanged
+      (waiting, ready and break only; reduced motion and hidden tabs stop it;
+      petting and walking interrupt at once). Checked with screenshots of every
+      stage and pose from a temporary local route, on desktop and phone sizes.
+      **Not checked with two real accounts or by the owner.** A sleeping pose
+      still bobs with `pixel-idle` in waiting and ready, because `PetCharacter`
+      applies that class to `idle`.
 - [x] **2. Premium button on home is a no-op** — PR #40. Wired through, and
       premium is now *grantable at all*: `claim_premium` (migration 020) turns
       it on free in exchange for the OAuth-confirmed email. Feature list is
