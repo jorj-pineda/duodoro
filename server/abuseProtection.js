@@ -22,7 +22,7 @@ const ACTION_LIMITS = Object.freeze({
   deleteAccount: [3, 60_000],
   createSession: [5, 60_000], joinSession: [30, 60_000],
   sendInvite: [10, 60_000], shareInvite: [10, 60_000],
-  companionName: [20, 60_000], reaction: [1, 3000],
+  companionName: [20, 60_000], petAccessory: [20, 60_000], reaction: [1, 3000],
   breakExtension: [10, 60_000], intention: [30, 60_000],
   companionProgress: [10, 60_000],
   roundControl: [30, 60_000], onlineFriends: [20, 60_000],

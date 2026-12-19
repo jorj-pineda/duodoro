@@ -1,4 +1,5 @@
 const { companionName } = require('../shared/companionNames');
+const { wornPetAccessory } = require('../shared/petAccessories');
 const { randomBytes, randomUUID } = require("crypto");
 const { petStageAt } = require("./petLevel");
 
@@ -132,9 +133,9 @@ function isInvited(session, userId) {
   return Boolean(userId) && session.invitedUserIds.has(userId);
 }
 
-function addPlayer(session, socketId, { avatar, displayName, userId, pet, petName, petStage, focusSeconds }) {
+function addPlayer(session, socketId, { avatar, displayName, userId, pet, petName, petStage, focusSeconds, petAccessory = null }) {
   const safePet = pet || null;
-  session.players[socketId] = {
+  const player = session.players[socketId] = {
     avatar,
     displayName: displayName || "Player",
     userId: userId || null,
@@ -148,9 +149,20 @@ function addPlayer(session, socketId, { avatar, displayName, userId, pet, petNam
     // Private cache of the total that produced petStage. Stripped from
     // buildSyncPayload — the partner sees the animal, not the hours.
     focusSeconds: focusSeconds === null ? null : Number.isFinite(focusSeconds) ? focusSeconds : 0,
+    // The owner's choice stays private; partners only see what it has earned.
+    petAccessoryChoice: petAccessory,
+    petAccessory: null,
     disconnected: false,
   };
+  refreshPetAccessory(player);
   return Object.keys(session.players).length;
+}
+
+function refreshPetAccessory(player) {
+  const next = wornPetAccessory(player.petAccessoryChoice, player.focusSeconds);
+  if (next === (player.petAccessory ?? null)) return false;
+  player.petAccessory = next;
+  return true;
 }
 
 function findPlayerByUserId(session, userId) {
@@ -270,7 +282,7 @@ function findUserSessions(sessions, userId) {
 }
 
 function publicPlayer(player) {
-  const { focusSeconds: _focusSeconds, ...rest } = player;
+  const { focusSeconds: _focusSeconds, petAccessoryChoice: _petAccessoryChoice, ...rest } = player;
   return rest;
 }
 
@@ -311,6 +323,7 @@ module.exports = {
   addPlayer,
   removePlayer,
   setPlayerPet,
+  refreshPetAccessory,
   creditFocus,
   creditFocusRound,
   inviteUser,

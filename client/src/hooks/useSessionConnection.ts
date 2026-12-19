@@ -5,6 +5,7 @@ import { io } from "socket.io-client";
 import { getSupabase } from "@/lib/supabase";
 import type { AvatarConfig } from "@/lib/avatarData";
 import type { PetType } from "@/lib/types";
+import type { PetAccessory } from "@/lib/petAccessories";
 import type { DuodoroSocket } from "@/lib/socketContract";
 
 const SOCKET_URL =
@@ -23,6 +24,7 @@ interface ConnectionOptions {
     displayName: string;
     pet: PetType | null;
     petName?: string | null;
+    petAccessory?: PetAccessory | null;
   } | null;
   registerSocketHandlers: (socket: DuodoroSocket) => void;
 }

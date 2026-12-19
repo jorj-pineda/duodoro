@@ -66,7 +66,7 @@ function registerRoomMembershipHandlers({
       socket.emit('session_error', { message: 'Invalid avatar' });
       return;
     }
-    const { avatar, displayName, pet, petName } = parsed.value;
+    const { avatar, displayName, pet, petName, petAccessory } = parsed.value;
     const safeWorld = currentWorld();
 
     const prevSession = socketToSession[socket.id];
@@ -89,6 +89,7 @@ function registerRoomMembershipHandlers({
       petName,
       petStage: pet ? stageForTotal(focusSeconds) : null,
       focusSeconds,
+      petAccessory,
     });
 
     if (userId) setPresence(userId, sessionId, safeWorld);
@@ -179,6 +180,7 @@ function registerRoomMembershipHandlers({
       displayName,
       pet,
       petName,
+      petAccessory,
     } = parsed.value;
 
     let session;
@@ -272,6 +274,7 @@ function registerRoomMembershipHandlers({
         petName,
         petStage,
         focusSeconds: focusSeconds ?? previousPlayer?.focusSeconds ?? null,
+        petAccessory,
       });
 
       if (userId) setPresence(userId, sessionId, session.world);
@@ -289,6 +292,7 @@ function registerRoomMembershipHandlers({
         pet,
         petName,
         petStage,
+        petAccessory: session.players[socket.id].petAccessory,
       });
       socket.emit('sync_state', buildSyncPayload(session, socket.id));
     } finally {
