@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { onTabReturn } from "@/lib/tabReturn";
 import type { SharedDailyGoal } from "@/lib/types";
 export type { SharedDailyGoal } from "@/lib/types";
 
@@ -46,9 +47,8 @@ export function useSharedDailyGoals(userId: string) {
     const lifecycle = { active, generation };
     const visibleRefresh = () => { if (document.visibilityState === "visible") void refresh(); };
     void refresh();
-    window.addEventListener("focus", visibleRefresh);
+    const stopReturns = onTabReturn(visibleRefresh);
     window.addEventListener("online", visibleRefresh);
-    document.addEventListener("visibilitychange", visibleRefresh);
     // Scoped visible-only fallback covers missed deletes and saves from either
     // person's solo rooms without subscribing to their private session history.
     const timer = setInterval(visibleRefresh, 30_000);
@@ -60,9 +60,8 @@ export function useSharedDailyGoals(userId: string) {
       lifecycle.active.current = false;
       ++lifecycle.generation.current;
       clearInterval(timer);
-      window.removeEventListener("focus", visibleRefresh);
+      stopReturns();
       window.removeEventListener("online", visibleRefresh);
-      document.removeEventListener("visibilitychange", visibleRefresh);
       void sb.removeChannel(channel);
     };
   }, [sb, userId, refresh]);

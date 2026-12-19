@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { onTabReturn } from "@/lib/tabReturn";
 import { taskFromRow, type Task } from "@/lib/types";
 
 type Tab = "mine" | "shared";
@@ -100,12 +101,10 @@ export function useStickyNotes(
       try { await fetchShared(); } finally { inFlight = false; }
     };
     const interval = window.setInterval(refresh, 5000);
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
+    const stopReturns = onTabReturn(refresh);
     return () => {
       window.clearInterval(interval);
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
+      stopReturns();
     };
   }, [open, tab, roomCode, fetchShared]);
 

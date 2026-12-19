@@ -29,7 +29,7 @@ vi.mock("@/lib/supabase", () => {
       return subscription;
     },
     removeChannel: async () => "ok",
-    auth: { getSession: async () => ({ data: { session: null }, error: null }) },
+    auth: { getSession: async () => ({ data: { session: { user: { id: "user-1" }, access_token: "token" } }, error: null }) },
   };
   return { getSupabase: () => client };
 });
@@ -58,10 +58,19 @@ const STATS = ["rpc:get_focus_stats", "rpc:get_duo_stats", "rpc:get_recent_sessi
 const statsRpcs = () => requests.filter(name => STATS.includes(name)).length;
 const TOGETHER = ["from:focus_dates", "rpc:get_shared_daily_goals"];
 const PROGRESS = ["rpc:get_duo_streaks", "rpc:get_weekly_duo_recap"];
+const TODAY = ["from:account_preferences", "from:tasks", "from:weekly_focus_plans", "rpc:list_postcards", ...STATS];
 
-function returnToTab() {
+// A minute away with the page hidden, then one return: visibilitychange, then focus.
+async function awayAndBack() {
+  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  fireEvent(document, new Event("visibilitychange"));
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  visibility.mockReturnValue("visible");
+  const before = requests.length;
   fireEvent(document, new Event("visibilitychange"));
   fireEvent(window, new Event("focus"));
+  await settle();
+  return requests.slice(before).sort();
 }
 
 async function openPanel(name: string) {
@@ -82,22 +91,29 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("Home tab return", () => {
+  it("sends each Today read once for the visibilitychange and focus of one return", async () => {
+    render(home);
+    await settle();
+    expect(await awayAndBack()).toEqual([...TODAY].sort());
+    expect(await awayAndBack()).toEqual([...TODAY].sort());
+  });
+
+  it("sends each read of all three opened panels once per return", async () => {
+    render(home);
+    await settle();
+    await openPanel("Together");
+    await openPanel("Progress");
+    const all = [...TODAY, ...TOGETHER, ...PROGRESS].sort();
+    expect(await awayAndBack()).toEqual(all);
+    expect(await awayAndBack()).toEqual(all);
+  });
 });
 
 describe("Home stats refresh", () => {
-  it("sends the stats RPCs once for the visibilitychange and focus of one tab return", async () => {
-    render(home);
-    await settle();
-    expect(statsRpcs()).toBe(4);
-
-    for (const total of [8, 12]) {
-      await act(() => vi.advanceTimersByTimeAsync(2_000));
-      returnToTab();
-      await settle();
-      expect(statsRpcs()).toBe(total);
-    }
-  });
-
   it("refreshes stats when the local day rolls over", async () => {
     vi.setSystemTime(new Date(2026, 7, 12, 23, 59, 59, 500));
     render(home);

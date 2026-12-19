@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { onTabReturn } from "@/lib/tabReturn";
 import { useLocalDay } from "./useDailyFocusGoal";
 
 /** Read persisted progress only; a completed but unsaved round is not credit. */
@@ -30,14 +31,12 @@ export function useRecapProgress(userId: string, round: number, saveState: strin
     };
     const onReturn = () => { if (document.visibilityState === "visible") void refresh(); };
     void refresh();
-    window.addEventListener("focus", onReturn);
+    const stopReturns = onTabReturn(onReturn);
     window.addEventListener("online", onReturn);
-    document.addEventListener("visibilitychange", onReturn);
     return () => {
       active = false;
-      window.removeEventListener("focus", onReturn);
+      stopReturns();
       window.removeEventListener("online", onReturn);
-      document.removeEventListener("visibilitychange", onReturn);
     };
   }, [userId, today, round, saveState, attempt]);
   return { ...progress, retry };

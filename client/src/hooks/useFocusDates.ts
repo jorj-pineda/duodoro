@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { onTabReturn } from "@/lib/tabReturn";
 import { readFocusDate, type DateResponse, type RescheduleAction, type FocusDate } from "@/lib/focusDates";
 
 type State = { scope: object; dates: FocusDate[] | null; loadError: string | null; actionError: string | null };
@@ -42,10 +43,8 @@ export function useFocusDates(userId: string) {
     queueMicrotask(() => { if (!cancelled) void refresh(); });
     const visible = () => { if (document.visibilityState === "visible") void refresh(); };
     const timer = window.setInterval(visible, 30_000);
-    window.addEventListener("focus", visible); window.addEventListener("online", visible);
-    document.addEventListener("visibilitychange", visible);
-    return () => { cancelled = true; clearInterval(timer); window.removeEventListener("focus", visible);
-      window.removeEventListener("online", visible); document.removeEventListener("visibilitychange", visible); };
+    const stopReturns = onTabReturn(visible); window.addEventListener("online", visible);
+    return () => { cancelled = true; clearInterval(timer); stopReturns(); window.removeEventListener("online", visible); };
   }, [refresh]);
 
   async function write(run: () => PromiseLike<{ data: FocusDate[] | null; error: { code?: string } | null }>,

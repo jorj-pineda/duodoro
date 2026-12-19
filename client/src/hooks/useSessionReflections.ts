@@ -9,6 +9,7 @@ import {
   type ReflectionFailure,
   type SessionReflection,
 } from "@/lib/sessionReflections";
+import { onTabReturn } from "@/lib/tabReturn";
 
 // Private reflections live in an account-scoped in-memory store, never in
 // storage. Every entry is keyed by account and session, so a response from one
@@ -213,18 +214,9 @@ export function useLoadSessionReflections(userId: string, sessionIds: string[]) 
     if (missing.length) void loadSessionReflections(userId, missing);
   }, [userId, ids]);
 
-  useEffect(() => {
-    const refresh = () => {
-      if (document.visibilityState !== "visible" || !latestIds.current.length) return;
-      void loadSessionReflections(userId, latestIds.current);
-    };
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [userId]);
+  useEffect(() => onTabReturn(() => {
+    if (latestIds.current.length) void loadSessionReflections(userId, latestIds.current);
+  }), [userId]);
 }
 
 // Reads one session's entry for the current account only. Callers pass the

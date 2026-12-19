@@ -1,6 +1,7 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { getSupabase } from "@/lib/supabase";
+import { onTabReturn } from "@/lib/tabReturn";
 import { taskFromRow, type Task } from "@/lib/types";
 
 export function useTasks(ownerId: string) {
@@ -76,17 +77,15 @@ export function useTasks(ownerId: string) {
     // Filtered DELETE events may contain only the primary key. Reconcile with
     // an owner-scoped read while Home is visible, and catch up after tab return.
     const interval = window.setInterval(refresh, 5000);
-    window.addEventListener("focus", refresh);
+    const stopReturns = onTabReturn(refresh);
     window.addEventListener("online", refresh);
-    document.addEventListener("visibilitychange", refresh);
     // The initial read updates React state only after its network await.
     void refresh();
     return () => {
       disposed = true;
       window.clearInterval(interval);
-      window.removeEventListener("focus", refresh);
+      stopReturns();
       window.removeEventListener("online", refresh);
-      document.removeEventListener("visibilitychange", refresh);
       void sb.removeChannel(channel);
     };
   }, [sb, ownerId]);
