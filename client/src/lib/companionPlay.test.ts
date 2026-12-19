@@ -1,9 +1,11 @@
+import { PET_ART } from "./petMaps";
+import { wearAccessory } from "./petAccessories";
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
-  HOP_CUES, HOP_MS, HOP_PEAK_MS, HOP_PEAK_PX, PLAY_MS, PLAY_SLOT_MS,
-  ballAt, ballPosition, hopperAt, nextPlay, playInSlot,
+  HOP_CUES, HOP_MS, HOP_PEAK_MS, HOP_PEAK_CELLS, PLAY_MS, PLAY_SLOT_MS,
+  playSize, ballAt, ballPosition, hopperAt, nextPlay, playInSlot,
 } from "./companionPlay";
 
 const PAIR = ["socket-a", "socket-b"] as const;
@@ -71,8 +73,8 @@ describe("companion play timeline", () => {
     expect(css).toMatch(/\.pixel-jump\s*\{\s*animation:\s*jump-anim 0\.9s/);
     expect(HOP_MS).toBe(900);
     const frames = css.match(/@keyframes jump-anim\s*\{([^}]*\}[^@]*?)\n\}/)?.[1] ?? "";
-    const lift = (pct: number) => Number(frames.match(new RegExp(`${pct}%\\s*\\{ transform: translateY\\((-?\\d+)px\\)`))?.[1]);
-    expect([lift(30), lift(40)]).toEqual([-HOP_PEAK_PX, -HOP_PEAK_PX]);
+    const lift = (pct: number) => Number(frames.match(new RegExp(`${pct}%\\s*\\{ transform: translateY\\(calc\\((-?\\d+) \\* var\\(--jump-px\\)`))?.[1]);
+    expect([lift(30), lift(40)]).toEqual([-HOP_PEAK_CELLS, -HOP_PEAK_CELLS]);
     expect(HOP_PEAK_MS).toBeGreaterThanOrEqual(0.3 * HOP_MS);
     expect(HOP_PEAK_MS).toBeLessThan(0.4 * HOP_MS);
   });
@@ -82,6 +84,24 @@ describe("ball position", () => {
   const size = { artPx: 3, width: 15, apex: 108 };
   const left = { x: 40, head: 24 };
   const right = { x: 1000, head: 36 };
+
+  it("meets both worn sprites on the compact grid at the peak of a hop", () => {
+    const compact = { artPx: 2, width: 10, apex: 72 };
+    for (const [type, accessory] of [["cat", "sprout"], ["dog", "crown"]] as const) {
+      const head = playSize(type, "grown", accessory).h * compact.artPx;
+      const rendered = wearAccessory(PET_ART[type].grown.frames[0], type, "grown", accessory);
+      for (const t of [0, 1]) {
+        const flight = { from: "initiator" as const, t, fromPeak: true, toPeak: true };
+        const ball = ballPosition(flight, { ...left, head }, { ...right, head }, compact);
+        expect(ball.lift).toBe((rendered.length + 6) * compact.artPx);
+      }
+    }
+  });
+
+  it("hops six art pixels on a compact screen", () => {
+    const flight = { from: "initiator" as const, t: 0, fromPeak: true, toPeak: true };
+    expect(ballPosition(flight, left, right, { ...size, artPx: 2 }).lift).toBe(left.head + 12);
+  });
 
   it("stays on the art-pixel grid for the whole flight", () => {
     for (let ms = 0; ms < PLAY_MS; ms += 7) {
@@ -99,6 +119,6 @@ describe("ball position", () => {
     expect(ballPosition(flight(0.5), left, right, size).lift).toBeGreaterThanOrEqual(size.apex);
     const landing = ballPosition(flight(1), left, right, size);
     expect(Math.abs(landing.x + 7.5 - right.x)).toBeLessThanOrEqual(1.5);
-    expect(Math.abs(landing.lift - (right.head + HOP_PEAK_PX))).toBeLessThanOrEqual(1.5);
+    expect(Math.abs(landing.lift - (right.head + size.artPx * HOP_PEAK_CELLS))).toBeLessThanOrEqual(1.5);
   });
 });
