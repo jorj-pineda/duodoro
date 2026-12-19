@@ -1,11 +1,11 @@
 "use client";
 import type { CSSProperties } from "react";
+import { spritePaths } from "@/lib/pixelMap";
 
 // ─────────────────────────────────────────────────────────────────────────────
-// PixelSprite — generic pixel-map → SVG renderer, matching the rect-grid
-// idiom of PixelCharacter. A sprite is an array of equal-length strings;
-// each character indexes into `palette`, '.' and ' ' are transparent.
-// Horizontal runs of the same colour are merged into single <rect>s.
+// PixelSprite — generic pixel-map → SVG renderer. A sprite is an array of
+// equal-length strings; each character indexes into `palette`, '.' and ' ' are
+// transparent. Each colour is drawn as one <path> of merged horizontal runs.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type PixelMap = readonly string[];
@@ -37,96 +37,24 @@ export default function PixelSprite({
   className,
   style,
 }: PixelSpriteProps) {
-  const rows = map.length;
-  const cols = map.reduce((m, r) => Math.max(m, r.length), 0);
-
-  const filled = (x: number, y: number) => {
-    if (y < 0 || y >= rows || x < 0) return false;
-    const key = map[y][x];
-    return key !== undefined && key !== "." && key !== " " && !!palette[key];
-  };
-
-  const rects: React.ReactNode[] = [];
-
   // The outline lives one cell outside the map, so the viewBox has to grow to
   // match. SVG clips out-of-bounds geometry without a word — that is how two
   // pets shipped walking on one leg — and an outline is *entirely* made of
   // out-of-bounds cells.
-  const pad = outline ? 1 : 0;
-  if (outline) {
-    for (let y = -1; y <= rows; y++) {
-      let x = -1;
-      while (x <= cols) {
-        const isEdge =
-          !filled(x, y) &&
-          (filled(x - 1, y) ||
-            filled(x + 1, y) ||
-            filled(x, y - 1) ||
-            filled(x, y + 1));
-        if (!isEdge) {
-          x++;
-          continue;
-        }
-        let end = x + 1;
-        while (
-          end <= cols &&
-          !filled(end, y) &&
-          (filled(end - 1, y) ||
-            filled(end + 1, y) ||
-            filled(end, y - 1) ||
-            filled(end, y + 1))
-        )
-          end++;
-        rects.push(
-          <rect
-            key={`o${x},${y}`}
-            x={x}
-            y={y}
-            width={end - x}
-            height={1}
-            fill={outline}
-          />,
-        );
-        x = end;
-      }
-    }
-  }
-
-  for (let y = 0; y < rows; y++) {
-    const row = map[y];
-    let x = 0;
-    while (x < row.length) {
-      const key = row[x];
-      if (key === "." || key === " " || !palette[key]) {
-        x++;
-        continue;
-      }
-      let end = x + 1;
-      while (end < row.length && row[end] === key) end++;
-      rects.push(
-        <rect
-          key={`${x},${y}`}
-          x={x}
-          y={y}
-          width={end - x}
-          height={1}
-          fill={palette[key]}
-        />,
-      );
-      x = end;
-    }
-  }
+  const { pad, width, height, paths } = spritePaths(map, palette, outline);
 
   return (
     <svg
-      viewBox={`${-pad} ${-pad} ${cols + pad * 2} ${rows + pad * 2}`}
-      width={(cols + pad * 2) * scale}
-      height={(rows + pad * 2) * scale}
+      viewBox={`${-pad} ${-pad} ${width} ${height}`}
+      width={width * scale}
+      height={height * scale}
       className={className}
       style={{ shapeRendering: "crispEdges", display: "block", ...style }}
       aria-hidden="true"
     >
-      {rects}
+      {paths.map(({ fill, d }) => (
+        <path key={fill} d={d} fill={fill} />
+      ))}
     </svg>
   );
 }
