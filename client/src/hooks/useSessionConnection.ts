@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { io } from "socket.io-client";
 import { getSupabase } from "@/lib/supabase";
 import type { AvatarConfig } from "@/lib/avatarData";
 import type { PetType } from "@/lib/types";
@@ -56,10 +55,19 @@ export function useSessionConnection({
     let detachResume = () => {};
 
     async function connectSocket() {
-      const {
-        data: { session },
-      } = await sb.auth.getSession();
+      // Imported here so signed-out visitors never download the socket client.
+      const loaded = await Promise.all([sb.auth.getSession(), import("socket.io-client")]).catch(() => null);
       if (cancelled) return;
+      if (!loaded) {
+        setConnectionState("offline");
+        reconnectRef.current = () => {
+          reconnectRef.current = () => {};
+          setConnectionState("connecting");
+          void connectSocket();
+        };
+        return;
+      }
+      const [{ data: { session } }, { io }] = loaded;
 
       const socket = io(SOCKET_URL, {
         reconnection: true,
