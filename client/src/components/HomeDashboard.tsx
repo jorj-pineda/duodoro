@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useStats } from "@/lib/useStats";
 import { formatDuration, formatTag } from "@/lib/format";
 import { useTasks } from "@/hooks/useTasks";
@@ -106,9 +106,22 @@ function QuickStat({
 }
 
 const panels = ["Today", "Together", "Progress"] as const;
+type Panel = (typeof panels)[number];
 
 // One tab return fires both visibilitychange and focus.
 const TAB_RETURN_MS = 1_000;
+
+/** Mounts a section's widgets, and their reads, the first time it is shown. */
+function HomePanel({ name, selected, children }: { name: Panel; selected: Panel; children: ReactNode }) {
+  const shown = name === selected;
+  const [opened, setOpened] = useState(shown);
+  if (shown && !opened) setOpened(true);
+  return (
+    <section hidden={!shown} aria-labelledby={`home-${name.toLowerCase()}`} className="min-w-0 space-y-4">
+      {opened && children}
+    </section>
+  );
+}
 
 function PanelArrow({ step, onClick }: { step: -1 | 1; onClick: () => void }) {
   return (
@@ -417,7 +430,7 @@ export default function HomeDashboard({
               ))}
               <PanelArrow step={1} onClick={() => selectPanel(panel + 1)} />
             </nav>
-            <section hidden={panel !== 0} aria-labelledby="home-today" className="min-w-0 space-y-4">
+            <HomePanel name="Today" selected={panels[panel]}>
               <DailyFocusGoal key={profile.id} userId={profile.id} today={today} dailyFocus={dailyFocus}
                 loading={loading} loaded={loaded} error={statsError} />
 
@@ -441,9 +454,9 @@ export default function HomeDashboard({
                 error={taskError}
                 onDismissError={clearTaskError}
               />
-            </section>
+            </HomePanel>
 
-            <section hidden={panel !== 1} aria-labelledby="home-together" className="min-w-0 space-y-4">
+            <HomePanel name="Together" selected={panels[panel]}>
               <FriendsOnlineSection
                 onlineFriends={onlineFriends}
                 error={friendsError}
@@ -458,9 +471,9 @@ export default function HomeDashboard({
               <SharedFocusDates userId={profile.id} friends={friends} friendsLoaded={friendsLoaded}
                 friendsError={friendsError} onOpenFriends={onOpenFriends} onOpenRoom={onFocus} onInvite={onInvite} onlineFriends={onlineFriends}
                 roomDisabled={connectionState !== "connected" || !!activeSessionId} />
-            </section>
+            </HomePanel>
 
-            <section hidden={panel !== 2} aria-labelledby="home-progress" className="min-w-0 space-y-4">
+            <HomePanel name="Progress" selected={panels[panel]}>
               {!loading && personalStats && (
                 <div className="flex gap-2">
                   <QuickStat
@@ -514,7 +527,7 @@ export default function HomeDashboard({
               <WeeklyDuoRecap key={`weekly:${profile.id}`} userId={profile.id} connected={connectionState === "connected"} />
 
               <SharedMilestones key={`milestones:${profile.id}`} userId={profile.id} connected={connectionState === "connected"} />
-            </section>
+            </HomePanel>
           </div>
         </div>
       </div>
