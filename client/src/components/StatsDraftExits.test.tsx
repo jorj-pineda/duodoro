@@ -110,3 +110,25 @@ it("blocks a confirmed Stats exit when browser-copy cleanup fails, then permits 
   expect(screen.getByRole("textbox")).toHaveValue("private draft");
   fireEvent.click(screen.getByRole("button",{ name:"Close" })); expect(onClose).toHaveBeenCalledOnce();
 });
+
+it("returns focus to the Stats opener after moving to full Stats and closing it", async () => {
+  function Harness() {
+    const [panel, setPanel] = useState(false);
+    const [full, setFull] = useState(false);
+    return <>
+      <button onClick={() => setPanel(true)}>Open stats</button>
+      <StatsPanel open={panel} userId="alice" onClose={() => setPanel(false)} onViewFullStats={() => { setPanel(false); setFull(true); }} />
+      <StatsScreen open={full} userId="alice" onClose={() => setFull(false)} />
+    </>;
+  }
+  render(<Harness />);
+  const opener = screen.getByRole("button", { name: "Open stats" });
+  opener.focus();
+  fireEvent.click(opener);
+  await waitFor(() => expect(opener).not.toHaveFocus());
+  fireEvent.click(screen.getByRole("button", { name: "View detailed stats →" }));
+  await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
+  fireEvent.keyDown(document, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(opener).toHaveFocus();
+});

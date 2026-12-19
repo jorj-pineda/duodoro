@@ -71,8 +71,10 @@ export function useOnlineFriends(
   }, [fetchFriends]);
 
   useEffect(() => {
+    // Supabase reuses a channel by topic, even one still leaving. Home and the
+    // Friends panel each mount this hook, so each subscription needs its own.
     const channel = sb
-      .channel("online-friends-rt")
+      .channel(`online-friends-rt:${crypto.randomUUID()}`)
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "friendships" },

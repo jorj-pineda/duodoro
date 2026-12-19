@@ -2,12 +2,15 @@
 import { useState } from "react";
 import { useModalAccessibility } from "@/hooks/useModalAccessibility";
 
-export default function KeyboardShortcuts({ open, onClose, enabled, onEnabledChange }: {
-  open: boolean; onClose: () => void; enabled: boolean; onEnabledChange: (enabled: boolean) => boolean;
-}) {
-  const ref = useModalAccessibility<HTMLDivElement>(open, onClose);
+type Props = { open: boolean; onClose: () => void; enabled: boolean; onEnabledChange: (enabled: boolean) => boolean };
+
+export default function KeyboardShortcuts(props: Props) {
+  return props.open ? <KeyboardShortcutsDialog {...props} /> : null;
+}
+
+function KeyboardShortcutsDialog({ onClose, enabled, onEnabledChange }: Omit<Props, "open">) {
+  const ref = useModalAccessibility<HTMLDivElement>(true, onClose);
   const [temporary, setTemporary] = useState(false);
-  if (!open) return null;
   return <div className="fixed inset-0 z-[80] bg-black/60 flex items-center justify-center p-4" onClick={onClose}>
     <div ref={ref} role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" tabIndex={-1}
       onClick={event => event.stopPropagation()} className="w-full max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-xl border border-line bg-surface p-4 text-ink space-y-4">
