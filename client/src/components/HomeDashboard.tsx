@@ -107,6 +107,9 @@ function QuickStat({
 
 const panels = ["Today", "Together", "Progress"] as const;
 
+// One tab return fires both visibilitychange and focus.
+const TAB_RETURN_MS = 1_000;
+
 function PanelArrow({ step, onClick }: { step: -1 | 1; onClick: () => void }) {
   return (
     <button type="button" className={step < 0 ? "home-arrow home-previous" : "home-arrow home-next"}
@@ -212,7 +215,12 @@ export default function HomeDashboard({
     if (!today) return;
     // Refresh after returning from a round, even inside the shared cache TTL.
     void fetchStats(true);
-    const refresh = () => { if (document.visibilityState === "visible") void fetchStats(true); };
+    let refreshedAt = performance.now();
+    const refresh = () => {
+      if (document.visibilityState !== "visible" || performance.now() - refreshedAt < TAB_RETURN_MS) return;
+      refreshedAt = performance.now();
+      void fetchStats(true);
+    };
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
     return () => {
