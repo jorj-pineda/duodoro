@@ -7,24 +7,15 @@ import CompanionNameEditor from "./CompanionNameEditor";
 import CompanionGrowth from "./CompanionGrowth";
 import PetAccessoryPicker from "./PetAccessoryPicker";
 import { PET_ACCESSORIES } from "@/lib/petAccessories";
-import RoundRecap from "./RoundRecap";
-import SessionWrapUp from "./SessionWrapUp";
 import type { Task } from "@/lib/types";
 import BreakActivities from "./BreakActivities";
 import BreakCheckIn from "./BreakCheckIn";
 import BreakExtension from "./BreakExtension";
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import AvatarCreator from "./AvatarCreator";
-import GameWorld from "./GameWorld";
 import LandingPage from "./LandingPage";
-import FriendsPanel from "./FriendsPanel";
-import StickyNote from "./StickyNote";
-import PremiumModal from "./PremiumModal";
-import StatsPanel from "./StatsPanel";
-import StatsScreen from "./StatsScreen";
-import HomeDashboard from "./HomeDashboard";
 import InvitePopup from "./InvitePopup";
 import ConnectionBanner from "./ConnectionBanner";
 import SessionTopBar from "./SessionTopBar";
@@ -33,7 +24,6 @@ import QuietFocusSetting from "./QuietFocusSetting";
 import KeepAwakeSetting from "./KeepAwakeSetting";
 import AtmosphereSetting from "./AtmosphereSetting";
 import { startShortcutAction } from "@/lib/keyboardShortcuts";
-import KeyboardShortcuts from "./KeyboardShortcuts";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useShortcutPreference } from "@/hooks/useShortcutPreference";
 import { useQuietFocus } from "@/hooks/useQuietFocus";
@@ -42,8 +32,6 @@ import { useAccountPreferenceSync } from "@/hooks/useAccountPreferenceSync";
 import { useAmbientSoundscape, useRoomConditions } from "@/hooks/useAtmosphere";
 import PreferenceSyncStatus from "./PreferenceSyncStatus";
 import SessionPresets from "./SessionPresets";
-import UsernameChangeModal from "./UsernameChangeModal";
-import DisplayNameChangeModal from "./DisplayNameChangeModal";
 import { useAuth } from "@/hooks/useAuth";
 import { useGameSession } from "@/hooks/useGameSession";
 import { useGameTitle } from "@/hooks/useGameTitle";
@@ -55,6 +43,47 @@ import {
   readPendingShareInvite,
   shareInviteUrl,
 } from "@/lib/shareInvite";
+
+const HomeDashboard = dynamic(() => import("./HomeDashboard"), { loading: () => <LoadingScreen /> });
+const AvatarCreator = dynamic(() => import("./AvatarCreator"));
+const GameWorld = dynamic(() => import("./GameWorld"));
+const FriendsPanel = dynamic(() => import("./FriendsPanel"));
+const StatsPanel = dynamic(() => import("./StatsPanel"));
+const StatsScreen = dynamic(() => import("./StatsScreen"));
+const PremiumModal = dynamic(() => import("./PremiumModal"));
+const StickyNote = dynamic(() => import("./StickyNote"));
+const KeyboardShortcuts = dynamic(() => import("./KeyboardShortcuts"));
+const UsernameChangeModal = dynamic(() => import("./UsernameChangeModal"));
+const DisplayNameChangeModal = dynamic(() => import("./DisplayNameChangeModal"));
+const SessionWrapUp = dynamic(() => import("./SessionWrapUp"));
+const RoundRecap = dynamic(() => import("./RoundRecap"));
+
+function LoadingScreen() {
+  return (
+    <div className="min-h-dvh bg-bg flex items-center justify-center">
+      <div className="flex flex-col items-center gap-5">
+        <div className="font-display text-4xl text-ink tracking-wide">
+          Duodoro
+        </div>
+        <div className="flex items-center gap-2">
+          <div
+            className="w-2 h-2 rounded-full bg-accent animate-bounce"
+            style={{ animationDelay: "0ms" }}
+          />
+          <div
+            className="w-2 h-2 rounded-full bg-accent animate-bounce"
+            style={{ animationDelay: "150ms" }}
+          />
+          <div
+            className="w-2 h-2 rounded-full bg-accent animate-bounce"
+            style={{ animationDelay: "300ms" }}
+          />
+        </div>
+        <span className="text-faint text-xs">signing you in...</span>
+      </div>
+    </div>
+  );
+}
 
 export default function DuoTimer() {
   return <><BrowserDraftWarning /><DuoTimerContent /></>;
@@ -326,6 +355,11 @@ function DuoTimerContent() {
     void refreshProfilePresence();
   }, [appStep, profile?.id, refreshProfilePresence]);
 
+  // Fetch the room's world while Home is up, so entering a room paints it at once.
+  useEffect(() => {
+    if (appStep === "home") void import("./GameWorld");
+  }, [appStep]);
+
   // Danger-styled sibling of the "Invite sent!" toast; rendered on every
   // screen that can produce an error (avatar/home/game)
   const errorToastEl = (
@@ -438,30 +472,7 @@ function DuoTimerContent() {
 
   // ── Loading ─────────────────────────────────────────────────────────────
   if (appStep === "loading") {
-    return (
-      <div className="min-h-dvh bg-bg flex items-center justify-center">
-        <div className="flex flex-col items-center gap-5">
-          <div className="font-display text-4xl text-ink tracking-wide">
-            Duodoro
-          </div>
-          <div className="flex items-center gap-2">
-            <div
-              className="w-2 h-2 rounded-full bg-accent animate-bounce"
-              style={{ animationDelay: "0ms" }}
-            />
-            <div
-              className="w-2 h-2 rounded-full bg-accent animate-bounce"
-              style={{ animationDelay: "150ms" }}
-            />
-            <div
-              className="w-2 h-2 rounded-full bg-accent animate-bounce"
-              style={{ animationDelay: "300ms" }}
-            />
-          </div>
-          <span className="text-faint text-xs">signing you in...</span>
-        </div>
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   if (appStep === "unavailable") {
