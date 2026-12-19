@@ -1,6 +1,6 @@
 "use client";
 import { useRef, type ReactNode } from "react";
-import { motion, AnimatePresence, useTransform, type MotionValue } from "framer-motion";
+import { m, AnimatePresence, useTransform, type MotionValue } from "framer-motion";
 import { PixelReaction } from "./PixelReactions";
 import type { RoomReaction } from "@/lib/sessionTypes";
 import PixelCharacter from "./PixelCharacter";
@@ -119,8 +119,8 @@ function IntentionLabel({ text, name, offset, sceneWidth, bodyWidth, partner = f
     const max = partner ? sceneWidth - 8 - width : sceneWidth / 2 - 8 - width;
     return Math.round(Math.max(min, Math.min(max, preferred)) - wrapperLeft);
   });
-  return <motion.div aria-label={`${name} focus intention: ${text}`} title={text} style={{ left, width }}
-    className="absolute top-[calc(100%+1.5rem)] truncate rounded bg-black/75 px-1 py-0.5 text-center text-[10px] font-mono text-white">{text}</motion.div>;
+  return <m.div aria-label={`${name} focus intention: ${text}`} title={text} style={{ left, width }}
+    className="absolute top-[calc(100%+1.5rem)] truncate rounded bg-black/75 px-1 py-0.5 text-center text-[10px] font-mono text-white">{text}</m.div>;
 }
 
 function CelebrationOverlay() {
@@ -131,7 +131,7 @@ function CelebrationOverlay() {
   return (
     <div className="absolute inset-0 pointer-events-none overflow-hidden">
       {CELEBRATION_SPRITES.map((s, i) => (
-        <motion.div
+        <m.div
           key={i}
           className="absolute"
           initial={{ y: 60, x: `${15 + i * 14}%`, opacity: 0 }}
@@ -148,7 +148,7 @@ function CelebrationOverlay() {
             palette={s.palette}
             scale={s.depth === "near" ? artPx : far}
           />
-        </motion.div>
+        </m.div>
       ))}
     </div>
   );
@@ -396,7 +396,7 @@ export default function GameWorld({
 
       {/* Meeting heart marker */}
       <div className="absolute bottom-[17%] left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-none">
-        <motion.div
+        <m.div
           animate={{
             opacity: phase === "focus" ? 0.4 : 0.9,
           }}
@@ -406,7 +406,7 @@ export default function GameWorld({
           }}
         >
           <PixelSprite map={HEART} palette={HEART_PALETTE} scale={artPx} />
-        </motion.div>
+        </m.div>
         <div className="w-0.5 h-8 bg-white/20 mt-1" />
       </div>
 
@@ -415,7 +415,7 @@ export default function GameWorld({
           the wrapper's bottom edge, so anchoring the wrapper to the ground put
           the label on the ground and held the character a label's height above
           it. That is what the `- 4px` was nudging at. */}
-      <motion.div
+      <m.div
         className="absolute z-20"
         style={{ bottom: GROUND, left: 0, x: myX }}
       >
@@ -450,11 +450,11 @@ export default function GameWorld({
         </div>
         {myIntention && <IntentionLabel text={myIntention} name="Your" offset={myX} sceneWidth={sceneWidth}
           bodyWidth={CHAR_W * artPx + (myPet ? PET_STAGE_SIZE[myPetStage ?? "grown"].w * artPx + 4 : 0)} />}
-      </motion.div>
+      </m.div>
 
       {/* Partner (right side, walks left) */}
       {partner && (
-        <motion.div
+        <m.div
           key={partner.id}
           className="absolute z-20"
           style={{ bottom: GROUND, right: 0, x: partnerX }}
@@ -498,7 +498,7 @@ export default function GameWorld({
           </div>
           {partnerIntention && <IntentionLabel text={partnerIntention} name={partnerName ?? "Partner"} offset={partnerX} sceneWidth={sceneWidth} partner
             bodyWidth={CHAR_W * artPx + (partnerPet ? PET_STAGE_SIZE[partnerPetStage ?? "grown"].w * artPx + 4 : 0)} />}
-        </motion.div>
+        </m.div>
       )}
 
       {play && myPet && partnerPet && <CompanionPlayBall play={play} myX={myX} partnerX={partnerX} sceneWidth={sceneWidth}
@@ -508,7 +508,7 @@ export default function GameWorld({
       {/* Phase overlays */}
       <AnimatePresence>
         {phase === "celebration" && (
-          <motion.div
+          <m.div
             key="celebration"
             className="absolute inset-0 pointer-events-none"
             initial={{ opacity: 0 }}
@@ -516,10 +516,10 @@ export default function GameWorld({
             exit={{ opacity: 0 }}
           >
             <CelebrationOverlay />
-          </motion.div>
+          </m.div>
         )}
         {phase === "break" && (
-          <motion.div
+          <m.div
             key="break"
             className="absolute inset-0 pointer-events-none"
             initial={{ opacity: 0 }}
@@ -527,7 +527,7 @@ export default function GameWorld({
             exit={{ opacity: 0 }}
           >
             <BreakOverlay worldId={worldId} />
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
 

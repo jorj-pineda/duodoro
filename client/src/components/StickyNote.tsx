@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, LazyMotion, domMax, m } from "framer-motion";
 import { useModalAccessibility } from "@/hooks/useModalAccessibility";
 import { handleTabKeyNavigation } from "@/lib/tabKeyboard";
 import { useStickyNotes } from "@/hooks/useStickyNotes";
@@ -68,7 +68,7 @@ export function TaskRow({
   };
   const credit = task.completed_by ? nameFor(task.completed_by) : null;
   return (
-    <motion.div
+    <m.div
       layout
       initial={{ opacity: 0, x: 10 }}
       animate={{ opacity: 1, x: 0 }}
@@ -140,7 +140,7 @@ export function TaskRow({
           </button>
         </div>
       )}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -226,7 +226,7 @@ export default function StickyNote({
     <AnimatePresence>
       {open && (
         <>
-          <motion.div
+          <m.div
             className="fixed inset-0 z-30 bg-black/30"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -238,7 +238,7 @@ export default function StickyNote({
               on a fixed w-80, which is 320px of a 360px screen pinned 16px from
               the right edge. */}
           <div className="fixed inset-x-2 sm:inset-x-auto sm:right-4 top-0 bottom-0 z-40 flex items-center pointer-events-none">
-            <motion.div
+            <m.div
               ref={dialogRef}
               id="notes-panel"
               role="dialog"
@@ -411,7 +411,7 @@ export default function StickyNote({
                     aria-valuenow={completedCount}
                     className="w-full h-1.5 rounded-full overflow-hidden bg-black/10"
                   >
-                    <motion.div
+                    <m.div
                       className="h-full rounded-full bg-emerald-600"
                       initial={{ width: 0 }}
                       animate={{
@@ -466,19 +466,21 @@ export default function StickyNote({
                       : "No shared goals yet!"}
                   </p>
                 ) : (
-                  <AnimatePresence mode="popLayout">
-                    {activeTasks.map((task) => (
-                      <TaskRow
-                        key={`${roomCode}:${tab}:${task.id}`}
-                        task={task}
-                        isOwn={task.owner_id === userId}
-                        nameFor={nameFor}
-                        onToggle={toggleTask}
-                        onEdit={editTask}
-                        onDelete={deleteTask}
-                      />
-                    ))}
-                  </AnimatePresence>
+                  <LazyMotion features={domMax}>
+                    <AnimatePresence mode="popLayout">
+                      {activeTasks.map((task) => (
+                        <TaskRow
+                          key={`${roomCode}:${tab}:${task.id}`}
+                          task={task}
+                          isOwn={task.owner_id === userId}
+                          nameFor={nameFor}
+                          onToggle={toggleTask}
+                          onEdit={editTask}
+                          onDelete={deleteTask}
+                        />
+                      ))}
+                    </AnimatePresence>
+                  </LazyMotion>
                 )}
               </div>
 
@@ -505,7 +507,7 @@ export default function StickyNote({
                   />
                 ))}
               </div>
-            </motion.div>
+            </m.div>
           </div>
         </>
       )}

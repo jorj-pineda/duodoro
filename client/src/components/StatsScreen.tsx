@@ -1,7 +1,7 @@
 "use client";
 import type { PrepareReflectionIntention } from "./ReflectionIntention";
 import { useEffect, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { useReflectionExitGuard } from "@/hooks/useReflectionExitGuard";
 import { useStats } from "@/lib/useStats";
 import { useModalAccessibility } from "@/hooks/useModalAccessibility";
@@ -142,7 +142,7 @@ export default function StatsScreen({ open, onClose, userId, onPrepareIntention 
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+        <m.div
           ref={dialogRef}
           role="dialog"
           aria-modal="true"
@@ -325,7 +325,7 @@ export default function StatsScreen({ open, onClose, userId, onPrepareIntention 
               <FocusHistoryExport key={`export-${userId}`} userId={userId} />
             </div>
           </div>
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );

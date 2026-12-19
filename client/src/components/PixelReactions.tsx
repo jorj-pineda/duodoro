@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { animate, motion, useMotionValue, useTransform, type MotionValue } from "framer-motion";
+import { animate, m, useMotionValue, useTransform, type MotionValue } from "framer-motion";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import { CHAR_W } from "@/lib/characterMaps";
 import PixelSprite from "./PixelSprite";
@@ -54,14 +54,14 @@ export function PixelReaction({ reaction, name, side, distance, height = 0 }: {
   });
   const inset = Math.round((CHAR_W - art.map[0].length - 2) * artPx / 2);
   return (
-    <motion.div role="img" aria-label={`${name} sent a ${reaction} reaction`}
+    <m.div role="img" aria-label={`${name} sent a ${reaction} reaction`}
       className="absolute bottom-full mb-2 pointer-events-none"
       style={{ [side ?? "left"]: side ? inset : 0, x: flying ? x : 0, y: flying ? y : 0 }}>
       <div className={`pixel-reaction pixel-reaction-${reaction}`}
         style={{ "--reaction-px": `${artPx}px`, animationName: flying ? "none" : undefined } as CSSProperties}>
         <PixelSprite map={art.map} palette={art.palette} scale={artPx} outline={INK} />
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { animate, motion, useMotionValue, useTransform } from "framer-motion";
+import { animate, m, useMotionValue, useTransform } from "framer-motion";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import { useSceneBox } from "@/hooks/useCharacterPosition";
 import { CHAR_W } from "@/lib/characterMaps";
@@ -76,15 +76,15 @@ function Walkers({ width, pixel, reduced }: { width: number; pixel: number; redu
 
   return (
     <div className="absolute inset-x-0 flex items-center justify-center gap-2" style={{ bottom: GROUND }}>
-      <motion.div className="relative" style={{ x: left }}>
+      <m.div className="relative" style={{ x: left }}>
         <ContactShadow width={12} />
         <PixelCharacter {...LEFT_CHAR} anim={anim} facing="right" size={pixel} />
-      </motion.div>
+      </m.div>
       <PixelSprite map={HEART} palette={HEART_PALETTE} scale={pixel} />
-      <motion.div className="relative" style={{ x: right }}>
+      <m.div className="relative" style={{ x: right }}>
         <ContactShadow width={12} />
         <PixelCharacter {...RIGHT_CHAR} anim={anim} facing="left" size={pixel} />
-      </motion.div>
+      </m.div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import InlineTaskEditor from "./InlineTaskEditor";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, LazyMotion, domMax, m } from "framer-motion";
 import type { Task } from "@/lib/types";
 import { CloseIcon, PencilIcon } from "./Icons";
 
@@ -37,7 +37,7 @@ function GoalRow({ task, missing, onEditingChange, toggleTask, deleteTask, editT
     window.requestAnimationFrame(() => editButton.current?.focus());
   };
   return (
-    <motion.div
+    <m.div
       layout
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
@@ -95,7 +95,7 @@ function GoalRow({ task, missing, onEditingChange, toggleTask, deleteTask, editT
           <CloseIcon className="w-3.5 h-3.5" />
         </button>
       </div>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -175,21 +175,23 @@ export default function TaskSection({
 
       {onFocusGoal && <p className="text-xs text-muted mb-2">Focus opens a private draft. Save intention to share its text in the room.</p>}
       <div className="space-y-1.5 max-h-48 overflow-y-auto">
-        <AnimatePresence mode="popLayout">
-          {visibleTasks.map((task) => (
-            <GoalRow
-              key={task.id}
-              task={task}
-              missing={!tasks.some((row) => row.id === task.id)}
-              onEditingChange={onEditingChange}
-              toggleTask={toggleTask}
-              deleteTask={deleteTask}
-              editTask={editTask}
-              onFocusGoal={onFocusGoal}
-              focusDisabled={focusDisabled || editingTasks.length > 0}
-            />
-          ))}
-        </AnimatePresence>
+        <LazyMotion features={domMax}>
+          <AnimatePresence mode="popLayout">
+            {visibleTasks.map((task) => (
+              <GoalRow
+                key={task.id}
+                task={task}
+                missing={!tasks.some((row) => row.id === task.id)}
+                onEditingChange={onEditingChange}
+                toggleTask={toggleTask}
+                deleteTask={deleteTask}
+                editTask={editTask}
+                onFocusGoal={onFocusGoal}
+                focusDisabled={focusDisabled || editingTasks.length > 0}
+              />
+            ))}
+          </AnimatePresence>
+        </LazyMotion>
       </div>
 
       {visibleTasks.length === 0 && (
