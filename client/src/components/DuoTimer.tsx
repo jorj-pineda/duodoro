@@ -14,7 +14,7 @@ import BreakExtension from "./BreakExtension";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import LandingPage from "./LandingPage";
 import InvitePopup from "./InvitePopup";
 import ConnectionBanner from "./ConnectionBanner";
@@ -365,7 +365,7 @@ function DuoTimerContent() {
   const errorToastEl = (
     <AnimatePresence>
       {errorToast && (
-        <motion.div
+        <m.div
           role="alert"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -373,7 +373,7 @@ function DuoTimerContent() {
           className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] bg-danger text-white text-sm font-bold px-4 py-2.5 rounded-xl shadow-lg"
         >
           {errorToast}
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
   );
@@ -418,7 +418,7 @@ function DuoTimerContent() {
       )}
       <AnimatePresence>
         {(game.inviteSentName || shareInviteCopied) && (
-          <motion.div
+          <m.div
             role="status"
             aria-live="polite"
             initial={{ opacity: 0, y: 20 }}
@@ -427,7 +427,7 @@ function DuoTimerContent() {
             className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-go text-white text-sm font-bold px-4 py-2.5 rounded-xl shadow-lg"
           >
             {shareInviteCopied ? "Invite link copied!" : "Invite sent!"}
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
       {profile && (

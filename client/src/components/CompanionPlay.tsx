@@ -1,5 +1,5 @@
 "use client";
-import { motion, useAnimationFrame, useMotionValue, type MotionValue } from "framer-motion";
+import { m, useAnimationFrame, useMotionValue, type MotionValue } from "framer-motion";
 import PixelSprite from "./PixelSprite";
 import { useArtPx } from "./SceneScale";
 import { GROUND } from "@/lib/scene";
@@ -65,9 +65,9 @@ export default function CompanionPlayBall({ play, myX, partnerX, sceneWidth, sce
   });
 
   return (
-    <motion.div aria-hidden="true" data-companion-ball className="pointer-events-none absolute left-0 z-30"
+    <m.div aria-hidden="true" data-companion-ball className="pointer-events-none absolute left-0 z-30"
       style={{ bottom: GROUND, x, y, opacity }}>
       <PixelSprite map={BALL} palette={BALL_PALETTE} scale={artPx} />
-    </motion.div>
+    </m.div>
   );
 }
