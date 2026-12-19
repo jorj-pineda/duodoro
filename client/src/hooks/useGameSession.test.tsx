@@ -506,6 +506,41 @@ describe("useGameSession connection lifecycle", () => {
     }
   });
 
+  it("re-renders on the clock only while a phase is running", async () => {
+    vi.useFakeTimers();
+    let renders = 0;
+    const { result, unmount } = renderHook(() => {
+      renders++;
+      return useGameSession(profile);
+    });
+    const rendersOver = async (ms: number) => {
+      const start = renders;
+      for (let elapsed = 0; elapsed < ms; elapsed += 100) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+      }
+      return renders - start;
+    };
+    try {
+      await act(async () => {});
+      act(() => fakeSocket.connect());
+      expect(await rendersOver(3000)).toBe(0);
+
+      const room = { sessionId: "room-1", mode: "pomodoro", phase: "waiting", phaseStartTime: null, focusDuration: 1500, breakDuration: 300, players: {} };
+      act(() => fakeSocket.fire("sync_state", room));
+      expect(await rendersOver(3000)).toBe(0);
+
+      act(() => fakeSocket.fire("phase_change", { ...room, phase: "focus", phaseStartTime: Date.now() }));
+      expect(await rendersOver(3000)).toBeGreaterThan(0);
+      expect(result.current.timeLeft).toBe(1497);
+
+      act(() => fakeSocket.fire("phase_change", { ...room, phase: "waiting" }));
+      expect(await rendersOver(3000)).toBe(0);
+    } finally {
+      unmount();
+      vi.useRealTimers();
+    }
+  });
+
   // The socket is created after an await inside connectSocket(), so any effect
   // that reads socketRef.current on mount sees null. Handlers registered that
   // way are silently never attached.
