@@ -31,12 +31,34 @@ test("idle companion poses keep their grid and stop for focus and reduced motion
   // Make the idle delay predictable without advancing Socket.IO's heartbeat clock.
   await page.evaluate(() => { Math.random = () => 0; });
   const sprite = page.locator('.z-20 svg[viewBox="0 0 15 12"]');
+  const paintedRow = (rowY: number) =>
+    sprite.evaluate((svg, targetY) => {
+      const cells: Array<{ x: number; fill: string }> = [];
+      const run = /M(-?\d+) (-?\d+)h(\d+)v1h-(\d+)z/y;
+      for (const path of svg.querySelectorAll("path")) {
+        const d = path.getAttribute("d") ?? "";
+        const fill = path.getAttribute("fill") ?? "";
+        run.lastIndex = 0;
+        while (run.lastIndex < d.length) {
+          const m = run.exec(d);
+          if (!m || m[3] !== m[4]) throw new Error(`unexpected path data: ${d}`);
+          const x = Number(m[1]);
+          const y = Number(m[2]);
+          const w = Number(m[3]);
+          if (y === targetY) {
+            for (let i = 0; i < w; i++) cells.push({ x: x + i, fill });
+          }
+        }
+      }
+      return cells.sort((a, b) => a.x - b.x || a.fill.localeCompare(b.fill));
+    }, rowY);
   for (const pet of ["Cat", "Dog", "Dragon", "Rabbit"]) {
     await page.getByRole("button", { name: pet, exact: true }).click();
     await expect(sprite).toBeVisible();
     const rest = await sprite.innerHTML();
-    const feet = () => sprite.locator('rect[y="11"]').evaluateAll((rects) => rects.map((r) => r.outerHTML));
+    const feet = () => paintedRow(11);
     const planted = await feet();
+    expect(planted.length).toBeGreaterThan(0);
     await page.screenshot({ path: test.info().outputPath(`${pet}-rest-phone.png`) });
     await expect.poll(() => sprite.innerHTML(), { intervals: [50] }).not.toBe(rest);
     expect(await feet()).toEqual(planted);
@@ -59,12 +81,12 @@ test("idle companion poses keep their grid and stop for focus and reduced motion
   await page.getByRole("button", { name: "Start solo", exact: true }).click();
   await expect.poll(() => page.title()).toContain(" · Focus · ");
   // Walking may change the feet, but focus must never blink or fidget.
-  const earTips = await sprite.locator('rect[y="0"]').evaluateAll((r) => r.map((x) => x.outerHTML));
+  const earTips = await paintedRow(0);
+  expect(earTips.length).toBeGreaterThan(0);
   for (const ms of [7000, 180, 1200, 320]) {
     await page.waitForTimeout(ms);
-    expect(await sprite.locator('rect[y="0"]').evaluateAll((r) => r.map((x) => x.outerHTML)))
-      .toEqual(earTips);
-    await expect(sprite.locator('rect[y="5"][x="4"]')).toHaveCount(1);
+    expect(await paintedRow(0)).toEqual(earTips);
+    expect((await paintedRow(5)).some((c) => c.x === 4)).toBe(true);
   }
   await page.getByRole("button", { name: "Stop timer", exact: true }).click();
   // Stopping queues an asynchronous interrupted-round save. Wait for that real
