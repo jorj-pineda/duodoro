@@ -1,3 +1,6 @@
+/** Visible Home widgets reread this often; tab return and live events still read at once. */
+export const WIDGET_REFRESH_MS = 120_000;
+
 type Cadence = {
   /** Read interval while the channel is subscribed and quiet. */
   live: number;

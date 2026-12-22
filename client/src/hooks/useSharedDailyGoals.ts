@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { onTabReturn } from "@/lib/tabReturn";
+import { createReconcilePoll, WIDGET_REFRESH_MS } from "@/lib/backgroundRefresh";
 import type { SharedDailyGoal } from "@/lib/types";
 export type { SharedDailyGoal } from "@/lib/types";
 
@@ -51,15 +52,16 @@ export function useSharedDailyGoals(userId: string) {
     window.addEventListener("online", visibleRefresh);
     // Scoped visible-only fallback covers missed deletes and saves from either
     // person's solo rooms without subscribing to their private session history.
-    const timer = setInterval(visibleRefresh, 30_000);
+    const poll = createReconcilePoll({ live: WIDGET_REFRESH_MS, fallback: 30_000 });
+    const stopPoll = poll.start(visibleRefresh);
     const channel = sb.channel(`shared-daily-goals:${userId}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "shared_daily_goals" }, visibleRefresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "friendships" }, visibleRefresh)
-      .subscribe((status) => { if (status === "SUBSCRIBED") visibleRefresh(); });
+      .subscribe(poll.status);
     return () => {
       lifecycle.active.current = false;
       ++lifecycle.generation.current;
-      clearInterval(timer);
+      stopPoll();
       stopReturns();
       window.removeEventListener("online", visibleRefresh);
       void sb.removeChannel(channel);

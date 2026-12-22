@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { onTabReturn } from "@/lib/tabReturn";
+import { WIDGET_REFRESH_MS } from "@/lib/backgroundRefresh";
 import { readFocusDate, type DateResponse, type RescheduleAction, type FocusDate } from "@/lib/focusDates";
 
 type State = { scope: object; dates: FocusDate[] | null; loadError: string | null; actionError: string | null };
@@ -42,7 +43,7 @@ export function useFocusDates(userId: string) {
     let cancelled = false;
     queueMicrotask(() => { if (!cancelled) void refresh(); });
     const visible = () => { if (document.visibilityState === "visible") void refresh(); };
-    const timer = window.setInterval(visible, 30_000);
+    const timer = window.setInterval(visible, WIDGET_REFRESH_MS);
     const stopReturns = onTabReturn(visible); window.addEventListener("online", visible);
     return () => { cancelled = true; clearInterval(timer); stopReturns(); window.removeEventListener("online", visible); };
   }, [refresh]);
