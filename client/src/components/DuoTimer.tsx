@@ -68,8 +68,8 @@ export default function DuoTimer() {
 function DuoTimerContent() {
   const router = useRouter();
   const auth = useAuth();
-  useAccountPreferenceSync(auth.profile?.id);
   const game = useGameSession(auth.profile);
+  useAccountPreferenceSync(auth.profile?.id, { pausePolling: auth.appStep === "game" && game.phase === "focus" });
   const { enabled: quietFocus, setEnabled: setQuietFocus } = useQuietFocus(auth.profile?.id);
   const gameConnectionState = game.connectionState;
   const joinShareInvite = game.joinShareInvite;
