@@ -7,6 +7,7 @@ import { PET_ART } from "@/lib/petMaps";
 import type { PetStage } from "@/lib/petLevel";
 import { petIdleMap } from "@/lib/petIdle";
 import { usePetIdleMoment } from "@/hooks/usePetIdleMoment";
+import { usePageVisible } from "@/hooks/usePageVisible";
 import { wearAccessory, type PetAccessory } from "@/lib/petAccessories";
 import { PET_ACCESSORY_PALETTE } from "@/lib/palette";
 import PixelSprite from "./PixelSprite";
@@ -46,15 +47,16 @@ export default function PetCharacter({
   accessory = null,
 }: PetCharacterProps) {
   const [walkFrame, setWalkFrame] = useState(0);
+  const visible = usePageVisible();
   const moment = usePetIdleMoment(idleMoments && (anim === "idle" || anim === "sit"), `${type}:${stage}:${anim}`);
 
   useEffect(() => {
     // See PixelCharacter: resetting the frame in the effect body was a
     // synchronous setState, so the resting frame is derived instead.
-    if (anim !== "walk") return;
+    if (anim !== "walk" || !visible) return;
     const id = setInterval(() => setWalkFrame((f) => (f + 1) % 2), STEP_MS);
     return () => clearInterval(id);
-  }, [anim]);
+  }, [anim, visible]);
 
   const frame = anim === "walk" ? walkFrame : 0;
   const art = PET_ART[type][stage ?? "grown"];

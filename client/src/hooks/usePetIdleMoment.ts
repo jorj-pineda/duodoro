@@ -1,18 +1,13 @@
 "use client";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMotionPreference } from "./useMotionPreference";
+import { usePageVisible } from "./usePageVisible";
 import { PET_IDLE_ROUTINES, type PetIdleMoment } from "@/lib/petIdle";
 
-const subscribe = (notify: () => void) => {
-  document.addEventListener("visibilitychange", notify);
-  return () => document.removeEventListener("visibilitychange", notify);
-};
-const visible = () => document.visibilityState === "visible";
-const serverVisible = () => false;
 const quietGap = () => 7000 + Math.random() * 5000;
 
 export function usePetIdleMoment(enabled: boolean, identity: string) {
-  const pageVisible = useSyncExternalStore(subscribe, visible, serverVisible);
+  const pageVisible = usePageVisible();
   const reducedMotion = useMotionPreference();
   const active = enabled && pageVisible && reducedMotion !== true;
   // A new phase, companion or visibility lifetime cannot revive an old pose.

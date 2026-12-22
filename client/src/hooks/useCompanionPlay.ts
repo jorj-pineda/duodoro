@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMotionPreference } from "./useMotionPreference";
+import { usePageVisible } from "./usePageVisible";
 import { HOP_CUES, PLAY_MS, hopperAt, nextPlay } from "@/lib/companionPlay";
 
 export type PlaySide = "me" | "partner";
@@ -10,13 +11,6 @@ export interface CompanionPlay {
   initiator: PlaySide;
   hopper: PlaySide | null;
 }
-
-const subscribe = (notify: () => void) => {
-  document.addEventListener("visibilitychange", notify);
-  return () => document.removeEventListener("visibilitychange", notify);
-};
-const visible = () => document.visibilityState === "visible";
-const serverVisible = () => false;
 
 /** A timer this late was throttled or slept through; skip it rather than play catch-up. */
 const LATE_MS = 250;
@@ -29,7 +23,7 @@ const LATE_MS = 250;
  * that was cut off.
  */
 export function useCompanionPlay(meId: string, partnerId: string | null, enabled: boolean, scope: string) {
-  const pageVisible = useSyncExternalStore(subscribe, visible, serverVisible);
+  const pageVisible = usePageVisible();
   const reducedMotion = useMotionPreference();
   const active = enabled && partnerId !== null && pageVisible && reducedMotion !== true;
   const lifetime = useMemo(() => ({ active, meId, partnerId, scope }), [active, meId, partnerId, scope]);

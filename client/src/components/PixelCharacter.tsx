@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useReducedMotion } from "framer-motion";
+import { usePageVisible } from "@/hooks/usePageVisible";
 import type { AvatarConfig } from "@/lib/avatarData";
 import { ART_PX } from "@/lib/scene";
 import {
@@ -79,6 +80,8 @@ function useBlink(enabled: boolean): boolean {
     return () => {
       clearTimeout(hold);
       clearTimeout(next);
+      // A tab hidden mid-blink would otherwise come back with its eyes shut.
+      setBlinking(false);
     };
   }, [enabled]);
 
@@ -99,20 +102,21 @@ export default function PixelCharacter({
 }: PixelCharacterProps) {
   const reducedMotion = useReducedMotion();
   const [walkFrame, setWalkFrame] = useState(0);
+  const visible = usePageVisible();
 
   useEffect(() => {
     // Only run the cycle while walking. The not-walking case used to
     // setWalkFrame(0) synchronously here, which is a cascading render — the
     // resting frame is derived below instead.
-    if (anim !== "walk") return;
+    if (anim !== "walk" || !visible) return;
     const id = setInterval(
       () => setWalkFrame((f) => (f + 1) % WALK_POSES.length),
       WALK_FRAME_MS,
     );
     return () => clearInterval(id);
-  }, [anim]);
+  }, [anim, visible]);
 
-  const blinking = useBlink(!reducedMotion);
+  const blinking = useBlink(!reducedMotion && visible);
 
   const pose: CharacterPose =
     anim === "walk" ? WALK_POSES[walkFrame] : anim === "sit" ? "sit" : "stand";

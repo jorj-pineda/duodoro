@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { animate, m, useMotionValue, useTransform } from "framer-motion";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
+import { usePageVisible } from "@/hooks/usePageVisible";
 import { useSceneBox } from "@/hooks/useCharacterPosition";
 import { CHAR_W } from "@/lib/characterMaps";
 import ScenePixel from "./SceneScale";
@@ -94,11 +95,12 @@ function HeroScene() {
   const [paused, setPaused] = useState(false);
   const reduced = useMotionPreference();
   const rotating = !paused && !reduced;
+  const visible = usePageVisible();
   useEffect(() => {
-    if (!rotating) return;
+    if (!rotating || !visible) return;
     const timer = setInterval(() => setIndex(i => (i + 1) % WORLDS.length), 6000);
     return () => clearInterval(timer);
-  }, [rotating]);
+  }, [rotating, visible]);
   const world = WORLDS[index];
   const scene = useRef<HTMLDivElement>(null);
   const { width, height } = useSceneBox(scene);
