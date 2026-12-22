@@ -50,27 +50,34 @@ function entryFor(userId: string) {
   const visible = () => { if (document.visibilityState === "visible") void sync.reload(); };
   let timer: number | undefined;
   let stopReturns = () => {};
-  let users = 0;
+  let users = 0, pauses = 0;
+  const poll = () => { clearInterval(timer); timer = users && !pauses ? window.setInterval(visible,30_000) : undefined; };
   return { sync, retain() {
     if (++users === 1) {
       events.forEach(event=>window.addEventListener(event,changed)); window.addEventListener("storage",storage);
       stopReturns = onTabReturn(visible); window.addEventListener("online",visible);
-      timer = window.setInterval(visible,30_000); sync.start();
+      poll(); sync.start();
     }
     return () => { if (--users === 0) {
-      sync.stop(); clearInterval(timer);
+      sync.stop(); poll();
       events.forEach(event=>window.removeEventListener(event,changed)); window.removeEventListener("storage",storage);
       stopReturns(); window.removeEventListener("online",visible);
     } };
+  }, pause() {
+    if (++pauses === 1) poll();
+    // Catch up at once when the pause ends rather than a full interval later.
+    return () => { if (--pauses === 0) { poll(); if (users) visible(); } };
   } };
 }
 const entries = new Map<string,ReturnType<typeof entryFor>>();
 const idleSubscribe = () => () => {};
 const empty = () => EMPTY_SYNC;
-export function useAccountPreferenceSync(userId?: string) {
+/** `pausePolling` stops only the background read; edits, tab returns and reconnects still sync. */
+export function useAccountPreferenceSync(userId?: string, { pausePolling = false } = {}) {
   // Creating an inert entry has no network, DOM, timers, or storage reads.
   const entry = typeof window !== "undefined" && userId ? entries.get(userId) ?? (()=>{ const value = entryFor(userId); entries.set(userId,value); return value; })() : null;
   const state = useSyncExternalStore(entry?.sync.subscribe ?? idleSubscribe,entry?.sync.getSnapshot ?? empty,empty);
   useEffect(()=>entry?.retain(),[entry]);
+  useEffect(()=>pausePolling ? entry?.pause() : undefined,[entry,pausePolling]);
   return { ...state,reload:()=>entry?.sync.reload(),resolve:(key: PreferenceKey,choice: "account" | "device")=>entry?.sync.resolve(key,choice) };
 }

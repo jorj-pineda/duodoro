@@ -61,3 +61,28 @@ it('renders a neutral server snapshot without reading storage or contacting Auth
   expect(reads).not.toHaveBeenCalled(); expect(api.session).not.toHaveBeenCalled();
   reads.mockRestore();
 });
+it('pauses only the background read while focusing, and catches up when the pause ends', async () => {
+  const id = 'focus-owner'; api.session.mockResolvedValue(session(id)); api.from.mockReturnValue(query([]));
+  vi.useFakeTimers();
+  const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  const flush = () => act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  try {
+    const hook = renderHook(({ focusing }) => useAccountPreferenceSync(id, { pausePolling: focusing }), { initialProps: { focusing: true } });
+    await flush();
+    const reads = () => api.from.mock.calls.length;
+    const before = reads();
+    await act(async () => { await vi.advanceTimersByTimeAsync(5 * 60_000); });
+    expect(reads()).toBe(before);
+    act(() => window.dispatchEvent(new Event('focus')));
+    await flush();
+    expect(reads()).toBe(before + 1);
+    hook.rerender({ focusing: false });
+    await flush();
+    expect(reads()).toBe(before + 2);
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(reads()).toBe(before + 3);
+    hook.unmount();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(reads()).toBe(before + 3);
+  } finally { visibility.mockRestore(); vi.useRealTimers(); }
+});
