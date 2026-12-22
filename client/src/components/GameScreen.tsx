@@ -29,6 +29,7 @@ import { useAmbientSoundscape, useRoomConditions } from "@/hooks/useAtmosphere";
 import { useGameTitle } from "@/hooks/useGameTitle";
 import { useTabIcon } from "@/hooks/useTabIcon";
 import { useMiniTimer } from "@/hooks/useMiniTimer";
+import { useSessionClock } from "@/hooks/useSessionClock";
 
 const RoundRecap = dynamic(() => import("./RoundRecap"));
 
@@ -72,8 +73,10 @@ export default function GameScreen({
 }: Props) {
   const inRoom = !!profile;
   const initial = displayName.charAt(0).toUpperCase();
-  useGameTitle(inRoom, game);
-  useTabIcon(inRoom, game);
+  const timer = useSessionClock(game.clock);
+  const shown = { phase: game.phase, serverMode: game.serverMode, ...timer };
+  useGameTitle(inRoom, shown);
+  useTabIcon(inRoom, shown);
   const miniTimer = useMiniTimer(inRoom);
   const keepAwake = useKeepAwakePreference(profile?.id);
   const wakeLock = useScreenWakeLock(inRoom && keepAwake.enabled && game.phase === "focus");
@@ -90,8 +93,8 @@ export default function GameScreen({
         <GameWorld
           worldId={game.myWorld}
           phase={game.phase}
-          focusProgress={game.focusProgress}
-          returningProgress={game.returningProgress}
+          focusProgress={timer.focusProgress}
+          returningProgress={timer.returningProgress}
           me={{ id: game.myId, avatar: myAvatar }}
           partner={game.partner}
           myCompanionReaction={game.reactions.find(r => r.playerId === game.myId && r.target === "companion" && r.pet === game.myPet)}
@@ -167,8 +170,7 @@ export default function GameScreen({
           }}
         />
 
-        <MiniTimerPortal target={miniTimer.window} phase={game.phase} serverMode={game.serverMode} timeLeft={game.timeLeft}
-          flowElapsed={game.flowElapsed} phaseProgress={game.phaseProgress} partnerName={game.playerCount === 2 ? game.partnerName : null} />
+        <MiniTimerPortal target={miniTimer.window} {...shown} partnerName={game.playerCount === 2 ? game.partnerName : null} />
         <SessionHUD
           quietFocus={quietFocus}
           quietFocusSetting={profile && <div className="w-full flex flex-col items-center">
@@ -198,9 +200,9 @@ export default function GameScreen({
           sessionStarted={game.sessionStarted}
           playerCount={game.playerCount}
           completedRounds={game.completedRounds}
-          timeLeft={game.timeLeft}
-          flowElapsed={game.flowElapsed}
-          phaseProgress={game.phaseProgress}
+          timeLeft={timer.timeLeft}
+          flowElapsed={timer.flowElapsed}
+          phaseProgress={timer.phaseProgress}
           setupGuidance={profile && <FirstSessionGuidance key={`setup:${profile.id}`} userId={profile.id} room />}
           timerPresets={profile && <SessionPresets key={profile.id} userId={profile.id}
             current={{ mode: game.timerMode, focus: game.focusDuration, break: game.breakDuration }}
@@ -225,7 +227,7 @@ export default function GameScreen({
           onLeave={onLeave}
           breakExtension={profile && <BreakExtension key={`extension:${profile.id}:${game.sessionId}:${game.phaseStartTime}`}
             state={game.breakExtension} userId={profile.id} connected={game.connectionState === "connected" && game.playerCount === 2 && !game.partnerDisconnected && Boolean(game.breakExtension?.eligibleUserIds.includes(game.partnerUserId ?? ""))}
-            hasTime={game.timeLeft > 0} onRequest={game.requestBreakExtension} />}
+            hasTime={timer.timeLeft > 0} onRequest={game.requestBreakExtension} />}
           breakCheckIn={profile && game.phaseStartTime !== null && <BreakCheckIn
             key={`break-check-in:${profile.id}:${game.sessionId}:${game.phaseStartTime}`} userId={profile.id}
             breakId={`${game.sessionId}:${game.phaseStartTime}`} mode={game.serverMode} />}

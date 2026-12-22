@@ -181,7 +181,7 @@ export default function SessionHUD({
             role="timer"
             aria-label={`${phase === "break" ? "Break" : "Focus"} time ${
               phase === "focus" && serverMode === "flow"
-                ? formatTime(Math.round(flowElapsed))
+                ? formatTime(flowElapsed)
                 : formatTime(timeLeft)
             }`}
             className="hud-timer text-6xl sm:text-7xl font-display font-bold tabular-nums tracking-wide flex flex-col items-center"
@@ -193,7 +193,7 @@ export default function SessionHUD({
             )}
             <span className={phase === "break" ? "text-calm" : "text-accent"}>
               {phase === "focus" && serverMode === "flow"
-                ? formatTime(Math.round(flowElapsed))
+                ? formatTime(flowElapsed)
                 : formatTime(timeLeft)}
             </span>
           </div>
