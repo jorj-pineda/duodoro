@@ -80,8 +80,8 @@ accidentally enter a feature PR.
 
 - `app/page.tsx` renders `components/DuoTimer.tsx`, the screen orchestrator.
   `useAuth` controls `appStep` (`loading`, `landing`, `avatar`, `home`, `game`).
-- `hooks/useGameSession.ts` owns room membership, phase/player state, derived timer
-  values and actions. `hooks/useSessionConnection.ts` owns the single transport,
+- `hooks/useGameSession.ts` owns room membership, phase/player state, the phase
+  `clock` and actions. `hooks/useSessionConnection.ts` owns the single transport,
   JWT refresh, connection state, retries, online/visibility recovery and rejoin
   snapshots. Keep these responsibilities separate; use refs for current reconnect
   snapshots rather than stale captured state.
@@ -91,6 +91,8 @@ accidentally enter a feature PR.
   interrupted focus does not increment it, and server restarts do not restore rooms.
 - The client derives countdowns/Flow elapsed time from server timestamps and
   durations. Re-read the clock on ticks; do not decrement a second local timer.
+  `hooks/useSessionClock.ts` ticks just after each second of the phase and is
+  called in `GameScreen`, so a running timer never re-renders `DuoTimer`.
   `timerPrefs.ts` persists local settings, while Go again repeats the room's actual
   server settings, which may have been chosen by the other participant.
 - `HomeDashboard` uses `DailyFocusGoal` and `useDailyFocusGoal`. Targets are saved
