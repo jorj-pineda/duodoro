@@ -67,10 +67,11 @@ a Home → session My Tasks → Home round trip.
 A two-tab Home-goal journey verifies creation, edits, completion, deletion,
 draft preservation, failed-read recovery and a simulated visibility-return event.
 Home uses owner-filtered live events and owner-scoped reads on focus, visibility,
-online and subscription recovery. A visible-only five-second read catches missed
+online and subscription recovery. A visible-only scoped read catches missed
 deletions; refreshes coalesce and late reads cannot undo successful local writes.
-Missed goal deletions reconcile through a scoped read every five seconds while
-Our Goals is open and visible; returning to the tab triggers an immediate read.
+Home goals and an open, visible Our Goals board reconcile missed deletions every
+five seconds while Realtime is disconnected and for two minutes after any live
+change, and every minute otherwise; returning to the tab triggers an immediate read.
 
 The focus journey uses the normal UI's five-minute focus and one-minute break
 without advancing clocks or forging socket events.

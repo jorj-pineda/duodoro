@@ -2,6 +2,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { onTabReturn } from "@/lib/tabReturn";
+import { createReconcilePoll } from "@/lib/backgroundRefresh";
 import { taskFromRow, type Task } from "@/lib/types";
 
 type Tab = "mine" | "shared";
@@ -21,6 +22,7 @@ export function useStickyNotes(
   const [colorIdx, setColorIdx] = useState(0);
   const optionsRef = useRef<HTMLDivElement>(null);
   const sb = getSupabase();
+  const [poll] = useState(() => createReconcilePoll({ live: 60_000, fallback: 5_000, afterChange: 120_000 }));
 
   // A failed read used to fall through to `if (data)` and leave the list empty,
   // making a broken query indistinguishable from an empty board. That is how
@@ -69,6 +71,7 @@ export function useStickyNotes(
 
   useEffect(() => {
     if (!roomCode) return;
+    let current = true;
     // A unique topic keeps a reopened board off the closing board's channel.
     const channel = sb
       .channel(`tasks-shared-${roomCode}:${crypto.randomUUID()}`)
@@ -80,33 +83,41 @@ export function useStickyNotes(
           table: "tasks",
           filter: `room_code=eq.${roomCode}`,
         },
-        fetchShared,
+        () => {
+          poll.changed();
+          void fetchShared();
+        },
       )
-      .subscribe();
+      .subscribe((status) => {
+        if (current) poll.status(status);
+      });
     return () => {
+      current = false;
+      poll.status("CLOSED");
       sb.removeChannel(channel);
     };
-  }, [sb, roomCode, fetchShared]);
+  }, [sb, roomCode, fetchShared, poll]);
 
   useEffect(() => {
     if (!open || tab !== "shared" || !roomCode) return;
     // Filtered Postgres Changes can miss DELETEs when the old row only carries
     // its primary key. Reconcile the visible board through its scoped RLS read,
-    // rather than subscribe to every user's task deletions. Also catch up after
-    // a background tab returns. Never poll closed, hidden or personal boards.
+    // rather than subscribe to every user's task deletions, reading fast after
+    // any change since deletes cluster with edits. Also catch up after a
+    // background tab returns. Never poll closed, hidden or personal boards.
     let inFlight = false;
     const refresh = async () => {
       if (document.visibilityState !== "visible" || inFlight) return;
       inFlight = true;
       try { await fetchShared(); } finally { inFlight = false; }
     };
-    const interval = window.setInterval(refresh, 5000);
+    const stopPoll = poll.start(refresh);
     const stopReturns = onTabReturn(refresh);
     return () => {
-      window.clearInterval(interval);
+      stopPoll();
       stopReturns();
     };
-  }, [open, tab, roomCode, fetchShared]);
+  }, [open, tab, roomCode, fetchShared, poll]);
 
   useEffect(() => {
     if (!showOptions) return;
