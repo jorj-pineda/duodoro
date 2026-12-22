@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderHook, act, waitFor } from "@testing-library/react";
+import { renderHook, render, act, waitFor, screen } from "@testing-library/react";
 
 // ── Fake socket.io ───────────────────────────────────────────────────────────
 // Enough of the surface useGameSession touches: per-event listener lists, a
@@ -85,13 +85,16 @@ vi.mock("@/lib/supabase", () => ({
   }),
 }));
 
-vi.mock("@/lib/sounds", () => ({ playSound: vi.fn() }));
+vi.mock("@/lib/sounds", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/sounds")>()), playSound: vi.fn() }));
 import { playSound } from "@/lib/sounds";
 vi.mock("@/lib/focusNotifications", () => ({ notifyFocusComplete: vi.fn().mockResolvedValue(undefined) }));
 import { notifyFocusComplete } from "@/lib/focusNotifications";
 
 import { useGameSession } from "./useGameSession";
 import { useGameTitle } from "./useGameTitle";
+import { useSessionClock } from "./useSessionClock";
+import GameScreen from "@/components/GameScreen";
+import { DEFAULT_AVATAR } from "@/lib/avatarData";
 import { SITE_TITLE } from "@/lib/site";
 import type { Profile } from "@/lib/types";
 import type { BreakExtensionState } from "@/lib/sessionTypes";
@@ -110,6 +113,12 @@ const profile: Profile = {
   current_world_id: null,
   updated_at: "2026-08-12T00:00:00Z",
 };
+
+// The room as GameScreen sees it: server state plus the live clock reading.
+function useGameWithClock(current: Profile | null) {
+  const game = useGameSession(current);
+  return { ...game, ...useSessionClock(game.clock) };
+}
 
 const setVisibility = (state: "visible" | "hidden") => {
   Object.defineProperty(document, "visibilityState", {
@@ -162,7 +171,7 @@ describe("useGameSession connection lifecycle", () => {
   });
 
   it.each(["pomodoro", "flow"])("updates only the current %s break from confirmed consent and restores it on sync", async mode => {
-    const { result } = renderHook(() => useGameSession(profile));
+    const { result } = renderHook(() => useGameWithClock(profile));
     await waitFor(() => expect(fakeSocket.listenerCount("sync_state")).toBe(1));
     act(() => fakeSocket.connect());
     const start = Date.now() - 10000;
@@ -450,7 +459,7 @@ describe("useGameSession connection lifecycle", () => {
   it("keeps the title aligned with live phases, Go again, reconnect snapshots and tab return", async () => {
     vi.useFakeTimers();
     const { result, unmount } = renderHook(() => {
-      const game = useGameSession(profile);
+      const game = useGameWithClock(profile);
       useGameTitle(true, game);
       return game;
     });
@@ -506,35 +515,64 @@ describe("useGameSession connection lifecycle", () => {
     }
   });
 
-  it("re-renders on the clock only while a phase is running", async () => {
+  it.each([
+    ["pomodoro", "2:39", -1],
+    ["flow", "0:00", 1],
+  ])("keeps the app root still through %s focus while the room shows every second", async (mode, first, step) => {
     vi.useFakeTimers();
-    let renders = 0;
-    const { result, unmount } = renderHook(() => {
-      renders++;
-      return useGameSession(profile);
+    let rootRenders = 0;
+    const noop = () => {};
+    function Root() {
+      rootRenders++;
+      const game = useGameSession(profile);
+      return <GameScreen game={game} profile={profile} myAvatar={DEFAULT_AVATAR} isPremium={false} displayName="Jorge"
+        quietFocus={false} friendsOpen={false} notesOpen={false} statsOpen={false} profileMenuOpen={false}
+        setFriendsOpen={noop} setNotesOpen={noop} setStatsOpen={noop} setProfileMenuOpen={noop} setShortcutsOpen={noop}
+        setPremiumOpen={noop} setAppStep={noop} hasIntentionDraft={false} goalDraft={null} setGoalDraft={noop}
+        setIntentionEditing={noop} shareInviteBusy={false} onShareInvite={noop} onWrapUp={noop} onLeave={noop} onSignOut={async () => {}} />;
+    }
+    const { unmount } = render(<Root />);
+    const shown = () => ({
+      hud: screen.getByRole("timer").getAttribute("aria-label")?.split(" ").at(-1),
+      title: document.title,
+      icon: document.querySelector("link[data-duodoro-timer]")?.getAttribute("href"),
     });
-    const rendersOver = async (ms: number) => {
-      const start = renders;
+    const watch = async (ms: number) => {
+      const seen = [shown()];
       for (let elapsed = 0; elapsed < ms; elapsed += 100) {
         await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+        if (shown().hud !== seen.at(-1)!.hud) seen.push(shown());
       }
-      return renders - start;
+      return seen;
     };
+    const seconds = (time = "") => Number(time.split(":")[0]) * 60 + Number(time.split(":")[1]);
     try {
       await act(async () => {});
       act(() => fakeSocket.connect());
-      expect(await rendersOver(3000)).toBe(0);
-
-      const room = { sessionId: "room-1", mode: "pomodoro", phase: "waiting", phaseStartTime: null, focusDuration: 1500, breakDuration: 300, players: {} };
+      const room = { sessionId: "room-1", mode, phase: "waiting", phaseStartTime: null, focusDuration: 160, breakDuration: 300, players: {} };
       act(() => fakeSocket.fire("sync_state", room));
-      expect(await rendersOver(3000)).toBe(0);
+      let renders = rootRenders;
+      for (let elapsed = 0; elapsed < 3000; elapsed += 100) await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+      expect(rootRenders).toBe(renders);
 
-      act(() => fakeSocket.fire("phase_change", { ...room, phase: "focus", phaseStartTime: Date.now() }));
-      expect(await rendersOver(3000)).toBeGreaterThan(0);
-      expect(result.current.timeLeft).toBe(1497);
+      // This client heard about the round 300 ms after it began.
+      act(() => fakeSocket.fire("phase_change", { ...room, phase: "focus", phaseStartTime: Date.now() - 300 }));
+      renders = rootRenders;
+      const seen = await watch(10_000);
+      expect(rootRenders).toBe(renders);
+      expect(seen[0].hud).toBe(first);
+      expect(seen.slice(1).map((value, i) => seconds(value.hud) - seconds(seen[i].hud))).toEqual(Array(10).fill(step));
+      for (const { hud, title } of seen) expect(title.startsWith(`${hud?.padStart(5, "0")} · `)).toBe(true);
+      // A 160 s round fills one of the icon's 16 steps every 10 s.
+      if (mode === "pomodoro") expect(seen[0].icon).not.toBe(seen.at(-1)!.icon);
 
-      act(() => fakeSocket.fire("phase_change", { ...room, phase: "waiting" }));
-      expect(await rendersOver(3000)).toBe(0);
+      // A throttled background tab catches up as soon as it returns.
+      setVisibility("hidden");
+      act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+      vi.setSystemTime(Date.now() + 90_000);
+      setVisibility("visible");
+      act(() => { document.dispatchEvent(new Event("visibilitychange")); });
+      expect(seconds(shown().hud)).toBe(seconds(seen.at(-1)!.hud) + 90 * step);
     } finally {
       unmount();
       vi.useRealTimers();

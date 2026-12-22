@@ -25,6 +25,7 @@ import type {
   DuodoroSocket,
 } from "@/lib/socketContract";
 import { useSessionConnection } from "@/hooks/useSessionConnection";
+import type { PhaseClock } from "@/hooks/useSessionClock";
 import { playSound } from "@/lib/sounds";
 import { notifyFocusComplete } from "@/lib/focusNotifications";
 import { worldAt } from "@/lib/rotation";
@@ -71,7 +72,6 @@ function clearResumeSession() {
   } catch {}
 }
 const SHARE_JOIN_PENDING = "__share_invite__";
-const TIMED_PHASES: ReadonlySet<GamePhase> = new Set(["focus", "celebration", "break", "returning"]);
 
 export type { InviteData };
 
@@ -167,26 +167,6 @@ export function useGameSession(profile: Profile | null) {
   const breakStartRef = useRef<number | null>(null);
   const [players, setPlayers] = useState<Record<string, PlayerData>>({});
   const [sessionStarted, setSessionStarted] = useState(false);
-
-  // ── Timer tick ──────────────────────────────────────────────────────────
-  // Only a running phase reads the clock, so idle screens never re-render on
-  // a timer. Phase events and tab return refresh `now` themselves.
-  const [now, setNow] = useState(() => Date.now());
-  const clockRunning = Boolean(sessionId) && TIMED_PHASES.has(phase);
-  useEffect(() => {
-    const refreshClock = () => setNow(Date.now());
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") refreshClock();
-    };
-    const id = clockRunning ? setInterval(refreshClock, 500) : undefined;
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("focus", refreshClock);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      window.removeEventListener("focus", refreshClock);
-    };
-  }, [clockRunning]);
 
   // ── UI state ────────────────────────────────────────────────────────────
   const [pendingInvite, setPendingInvite] = useState<InviteData | null>(null);
@@ -346,14 +326,12 @@ export function useGameSession(profile: Profile | null) {
       const state = readBreakExtension(data.state);
       if (!state) return;
       setBreakExtension(state);
-      setNow(Date.now());
     });
 
     socket.on("sync_state", (data: SyncPayload) => {
       setReactions([]);
       setCompanionFocusSeconds(data.companionFocusSeconds ?? null);
       setCompanionGrewTo(null);
-      setNow(Date.now());
       // A sync for the attempted room confirms the switch. A sync for the
       // previous room can race with the join response and must not erase the
       // rollback target.
@@ -395,7 +373,6 @@ export function useGameSession(profile: Profile | null) {
     });
 
     socket.on("phase_change", (data: PhaseChangePayload) => {
-      setNow(Date.now());
       if (observedPhaseRef.current === "focus" && data.phase === "celebration") {
         const userId = profileRef.current?.id;
         const sessionId = sessionIdRef.current;
@@ -557,35 +534,14 @@ export function useGameSession(profile: Profile | null) {
   }, [phase]);
 
   // ── Derived values ──────────────────────────────────────────────────────
-  const currentPhaseDuration =
-    phase === "focus" ? serverFocusDuration : serverBreakDuration + (phase === "break" ? breakExtension?.extraSeconds ?? 0 : 0);
-
-  const timeLeft = phaseStartTime
-    ? Math.max(0, currentPhaseDuration - (now - phaseStartTime) / 1000)
-    : currentPhaseDuration;
-
-  const flowElapsed = phaseStartTime
-    ? Math.max(0, (now - phaseStartTime) / 1000)
-    : 0;
-
-  const focusProgress =
-    phase === "focus" && phaseStartTime
-      ? serverMode === "flow"
-        ? Math.min(1, flowElapsed / (120 * 60))
-        : Math.min(1, (now - phaseStartTime) / (serverFocusDuration * 1000))
-      : 0;
-
-  const returningProgress =
-    phase === "returning" && phaseStartTime
-      ? Math.min(1, (now - phaseStartTime) / 3500)
-      : 0;
-
-  // 0–1 through the current focus/break phase (meaningless for flow focus,
-  // where the "duration" is just the server's safety cap — HUD hides it)
-  const phaseProgress =
-    (phase === "focus" || phase === "break") && phaseStartTime
-      ? Math.min(1, (now - phaseStartTime) / (currentPhaseDuration * 1000))
-      : 0;
+  // The live reading of this clock ticks in useSessionClock, inside the room
+  // screen, so a running phase never re-renders the app root.
+  const clock: PhaseClock = {
+    phase,
+    serverMode,
+    phaseStartTime,
+    duration: phase === "focus" ? serverFocusDuration : serverBreakDuration + (phase === "break" ? breakExtension?.extraSeconds ?? 0 : 0),
+  };
 
   const partnerEntry = Object.entries(players).find(([id]) => id !== myId);
   const partner = partnerEntry
@@ -962,11 +918,7 @@ export function useGameSession(profile: Profile | null) {
     connectionState,
     reconnect,
     // Derived
-    timeLeft,
-    flowElapsed,
-    focusProgress,
-    returningProgress,
-    phaseProgress,
+    clock,
     partner,
     partnerName,
     partnerUserId,
