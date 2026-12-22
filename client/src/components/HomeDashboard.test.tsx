@@ -180,7 +180,7 @@ describe("HomeDashboard world rotation", () => {
     const current = WORLDS.find((w) => w.id === worldAt(Date.now()))!;
     expect(screen.getByText("Everyone's world")).toBeInTheDocument();
     expect(screen.getByText(current.label)).toBeInTheDocument();
-    expect(screen.getByText("22:30")).toBeInTheDocument();
+    expect(screen.getByText("22m")).toBeInTheDocument();
   });
 
   it("starts a session without being told where", () => {

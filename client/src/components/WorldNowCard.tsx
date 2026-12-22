@@ -1,9 +1,8 @@
 "use client";
 import { getWorld } from "@/lib/avatarData";
-import { formatTime } from "@/lib/format";
 import WorldPortrait from "./WorldPortrait";
 import type { AvatarConfig } from "@/lib/avatarData";
-import { useRotatingWorld } from "@/hooks/useRotatingWorld";
+import { formatRotationCountdown, useRotatingWorld } from "@/hooks/useRotatingWorld";
 
 /**
  * The world everyone is in, and how long it has left.
@@ -40,7 +39,7 @@ export default function WorldNowCard({ avatar }: { avatar?: AvatarConfig | null 
               <>
                 Changes in{" "}
                 <span className="font-mono tabular-nums text-ink">
-                  {formatTime(rotation.msLeft / 1000)}
+                  {formatRotationCountdown(rotation.msLeft)}
                 </span>
               </>
             ) : (
