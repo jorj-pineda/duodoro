@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { onTabReturn } from "@/lib/tabReturn";
+import { WIDGET_REFRESH_MS } from "@/lib/backgroundRefresh";
 import { useLocalDay } from "@/hooks/useDailyFocusGoal";
 import type { DuoStreak, SharedFocus } from "@/lib/sharedMilestones";
 
@@ -47,7 +48,7 @@ export function useSharedMilestones(userId: string, connected: boolean) {
   useEffect(() => {
     const refresh = () => { if (document.visibilityState === "visible") void load(); };
     const stopReturns = onTabReturn(refresh);
-    const interval = setInterval(refresh, 30_000);
+    const interval = setInterval(refresh, WIDGET_REFRESH_MS);
     return () => { clearInterval(interval); stopReturns(); };
   }, [load]);
   return { ...(state.owner === userId ? state : { rows: [], loaded: false, error: null }), retry: load };

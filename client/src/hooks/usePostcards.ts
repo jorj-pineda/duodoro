@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { onTabReturn } from "@/lib/tabReturn";
+import { WIDGET_REFRESH_MS } from "@/lib/backgroundRefresh";
 import { readPostcard, type Postcard, type PostcardDraft } from "@/lib/postcards";
 
 type State = {
@@ -67,7 +68,7 @@ export function usePostcards(userId: string) {
     let cancelled = false;
     queueMicrotask(() => { if (!cancelled) void refresh(); });
     const visible = () => { if (document.visibilityState === "visible") void refresh(); };
-    const timer = window.setInterval(visible, 60_000);
+    const timer = window.setInterval(visible, WIDGET_REFRESH_MS);
     const stopReturns = onTabReturn(visible);
     window.addEventListener("online", visible);
     return () => {

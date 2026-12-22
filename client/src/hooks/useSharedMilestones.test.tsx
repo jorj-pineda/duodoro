@@ -55,11 +55,11 @@ it('polls only while visible and removes the fallback on unmount', async () => {
   try {
     // The interval was installed before fake timers, so remount under fake time.
     unmount(); const next = renderHook(() => useSharedMilestones('poll', true));
-    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
     const afterInitial = rpc.mock.calls.length; expect(afterInitial).toBe(count + 1);
-    visible.mockReturnValue('visible'); await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    visible.mockReturnValue('visible'); await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
     expect(rpc.mock.calls.length).toBe(afterInitial + 1);
-    next.unmount(); await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    next.unmount(); await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
     expect(rpc.mock.calls.length).toBe(afterInitial + 1);
   } finally { visible.mockRestore(); vi.useRealTimers(); }
 });
