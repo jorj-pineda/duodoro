@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { onTabReturn } from "@/lib/tabReturn";
+import { createReconcilePoll } from "@/lib/backgroundRefresh";
 import { taskFromRow, type Task } from "@/lib/types";
 
 export function useTasks(ownerId: string) {
@@ -61,8 +62,13 @@ export function useTasks(ownerId: string) {
         inFlight = false;
       }
     };
+    // Filtered DELETE events may contain only the primary key. Reconcile with
+    // an owner-scoped read while Home is visible, and catch up after tab return.
+    // Deletes cluster with other edits, so read fast after any change.
+    const poll = createReconcilePoll({ live: 60_000, fallback: 5_000, afterChange: 120_000 });
     const invalidate = () => {
       writeRevision.current += 1;
+      poll.changed();
       void refresh();
     };
     const channel = sb
@@ -71,19 +77,15 @@ export function useTasks(ownerId: string) {
         event: "*", schema: "public", table: "tasks",
         filter: `owner_id=eq.${ownerId}`,
       }, invalidate)
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") void refresh();
-      });
-    // Filtered DELETE events may contain only the primary key. Reconcile with
-    // an owner-scoped read while Home is visible, and catch up after tab return.
-    const interval = window.setInterval(refresh, 5000);
+      .subscribe(poll.status);
+    const stopPoll = poll.start(refresh);
     const stopReturns = onTabReturn(refresh);
     window.addEventListener("online", refresh);
     // The initial read updates React state only after its network await.
     void refresh();
     return () => {
       disposed = true;
-      window.clearInterval(interval);
+      stopPoll();
       stopReturns();
       window.removeEventListener("online", refresh);
       void sb.removeChannel(channel);

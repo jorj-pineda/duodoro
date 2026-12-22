@@ -106,14 +106,18 @@ function createFakeSupabase() {
       ops.push({ kind: "rpc", rpc: fn, args });
       return Promise.resolve(results.rpc);
     },
-    channel: () => ({
-      on: () => ({ subscribe: () => ({}) }),
-      subscribe: () => ({}),
-    }),
+    channel: () => {
+      const channel = {
+        on: (_event: string, _filter: unknown, callback: () => void) => { realtime.change = callback; return channel; },
+        subscribe: (callback: (status: string) => void) => { realtime.status = callback; return channel; },
+      };
+      return channel;
+    },
     removeChannel: () => {},
   };
+  const realtime: { change: () => void; status: (status: string) => void } = { change: () => {}, status: () => {} };
 
-  return { sb, ops, results };
+  return { sb, ops, results, realtime };
 }
 
 let fake: ReturnType<typeof createFakeSupabase>;
@@ -158,6 +162,39 @@ describe("useStickyNotes shared-goal writes", () => {
     fake.results.selectShared = { data: [], error: null };
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(hook.result.current.activeTasks).toEqual([]);
+    hook.unmount();
+  });
+
+  it("reconciles the subscribed board every minute, and every five seconds after a change or while Realtime is down", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const hook = renderHook(() => useStickyNotes(true, ME, ROOM));
+    await act(async () => {});
+    await act(async () => hook.result.current.setTab("shared"));
+    const reads = () => fake.ops.filter((op) => op.kind === "selectShared").length;
+    await act(async () => { fake.realtime.status("SUBSCRIBED"); });
+    let before = reads();
+    await act(async () => { await vi.advanceTimersByTimeAsync(59_000); });
+    expect(reads()).toBe(before);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(reads()).toBe(before + 1);
+
+    // A partner's edit makes a missed delete likely: read every five seconds for two minutes.
+    await act(async () => { fake.realtime.change(); });
+    before = reads();
+    fake.results.selectShared = { data: [], error: null };
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    expect(hook.result.current.activeTasks).toEqual([]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(115_000); });
+    expect(reads()).toBe(before + 24);
+    before = reads();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(reads()).toBe(before + 1);
+
+    await act(async () => { fake.realtime.status("TIMED_OUT"); });
+    before = reads();
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+    expect(reads()).toBe(before + 2);
     hook.unmount();
   });
 

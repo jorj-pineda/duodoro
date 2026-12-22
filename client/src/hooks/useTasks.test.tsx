@@ -60,6 +60,7 @@ function createFakeSupabase() {
     channel,
     change: () => change(),
     subscribed: () => subscribed("SUBSCRIBED"),
+    status: (status: string) => subscribed(status),
     sb: {
       channel: vi.fn(() => channel),
       removeChannel: vi.fn(),
@@ -222,6 +223,41 @@ describe("Home goal synchronization", () => {
     expect(hook.result.current.tasks).toEqual([]);
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(fake.reads).toHaveLength(before + 2);
+  });
+
+  it("reconciles every minute while subscribed, and every five seconds after a change or while Realtime is down", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
+    const hook = renderHook(() => useTasks(OWNER));
+    await act(async () => { fake.subscribed(); });
+    const reads = () => fake.reads.length;
+    let before = reads();
+    await act(async () => { await vi.advanceTimersByTimeAsync(59_000); });
+    expect(reads()).toBe(before);
+    // A goal deleted elsewhere sends no filtered event; the minute read removes it.
+    fake.results.select = { data: [task("pending", false)], error: null };
+    await act(async () => { await vi.advanceTimersByTimeAsync(1_000); });
+    expect(hook.result.current.tasks.map((row) => row.id)).toEqual(["pending"]);
+
+    // Deletes cluster with edits, so a change brings back five-second reads for two minutes.
+    await act(async () => { fake.change(); });
+    before = reads();
+    await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
+    expect(reads()).toBe(before + 24);
+    before = reads();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(reads()).toBe(before + 1);
+
+    await act(async () => { fake.status("CHANNEL_ERROR"); });
+    before = reads();
+    await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+    expect(reads()).toBe(before + 1);
+    // Rejoining reads once to cover events sent while the channel was down.
+    await act(async () => { fake.subscribed(); });
+    expect(reads()).toBe(before + 2);
+    await act(async () => { await vi.advanceTimersByTimeAsync(59_000); });
+    expect(reads()).toBe(before + 2);
+    hook.unmount();
   });
 
   it("coalesces events received during a read into one follow-up read", async () => {
