@@ -15,8 +15,82 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Skip jobs a pull request cannot affect (inspired by pingdotgg/t3code).
+  # Pushes to main always run every job; diff detection fails open.
+  changes:
+    name: Detect affected jobs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      database: ${{ steps.filter.outputs.database }}
+      server: ${{ steps.filter.outputs.server }}
+      client: ${{ steps.filter.outputs.client }}
+      browser_smoke: ${{ steps.filter.outputs.browser_smoke }}
+      authenticated_duo: ${{ steps.filter.outputs.authenticated_duo }}
+    steps:
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+      - name: Classify changed paths
+        id: filter
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "database=true" >> "$GITHUB_OUTPUT"
+            echo "server=true" >> "$GITHUB_OUTPUT"
+            echo "client=true" >> "$GITHUB_OUTPUT"
+            echo "browser_smoke=true" >> "$GITHUB_OUTPUT"
+            echo "authenticated_duo=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          BASE_SHA="${{ github.event.pull_request.base.sha }}"
+          if ! FILES=$(git diff --name-only "$BASE_SHA...HEAD" 2>/dev/null); then
+            echo "Diff failed; failing open to run all jobs."
+            echo "database=true" >> "$GITHUB_OUTPUT"
+            echo "server=true" >> "$GITHUB_OUTPUT"
+            echo "client=true" >> "$GITHUB_OUTPUT"
+            echo "browser_smoke=true" >> "$GITHUB_OUTPUT"
+            echo "authenticated_duo=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          match() { printf '%s\n' "$FILES" | grep -qE "$1"; }
+
+          if match '^(\.github/workflows/ci\.yml|supabase/|client/src/lib/database\.types\.ts)'; then
+            echo "database=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "database=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if match '^(\.github/workflows/ci\.yml|server/|shared/)'; then
+            echo "server=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "server=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if match '^(\.github/workflows/ci\.yml|client/|shared/)'; then
+            echo "client=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "client=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if match '^(\.github/workflows/ci\.yml|client/|server/|shared/)'; then
+            echo "browser_smoke=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "browser_smoke=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          if match '^(\.github/workflows/ci\.yml|client/|server/|shared/|supabase/)'; then
+            echo "authenticated_duo=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "authenticated_duo=false" >> "$GITHUB_OUTPUT"
+          fi
+
   database:
     name: Database migrations
+    needs: changes
+    if: needs.changes.outputs.database == 'true'
     runs-on: ubuntu-latest
     # GitHub-hosted runners share ECR's anonymous pull quota. Supabase publishes
     # the same pinned images on GHCR; use that registry for this job.
@@ -70,6 +144,8 @@ jobs:
 
   server:
     name: Server tests
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -87,6 +163,8 @@ jobs:
 
   client:
     name: Client tests & build
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -122,6 +200,8 @@ jobs:
 
   browser-smoke:
     name: Browser release smoke
+    needs: changes
+    if: needs.changes.outputs.browser_smoke == 'true'
     # Keep browser dependencies on a stable image; ubuntu-latest moved to
     # 26.04, whose package-server resolution repeatedly failed in these jobs.
     runs-on: ubuntu-24.04
@@ -170,6 +250,8 @@ jobs:
 
   authenticated-duo-shard:
     name: Authenticated duo (${{ matrix.label }})
+    needs: changes
+    if: needs.changes.outputs.authenticated_duo == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -266,8 +348,8 @@ jobs:
 
   authenticated-duo:
     name: Authenticated duo journey
-    needs: authenticated-duo-shard
-    if: always()
+    needs: [changes, authenticated-duo-shard]
+    if: always() && needs.changes.outputs.authenticated_duo == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Verify all authenticated duo shards passed
@@ -276,3 +358,24 @@ jobs:
             echo "One or more authenticated duo shards failed (${{ needs.authenticated-duo-shard.result }})."
             exit 1
           fi
+
+  ci-status:
+    name: CI
+    needs: [changes, database, server, client, browser-smoke, authenticated-duo]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all required jobs passed or were skipped
+        run: |
+          for result in \
+            "${{ needs.changes.result }}" \
+            "${{ needs.database.result }}" \
+            "${{ needs.server.result }}" \
+            "${{ needs.client.result }}" \
+            "${{ needs.browser-smoke.result }}" \
+            "${{ needs.authenticated-duo.result }}"; do
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              echo "CI failed: job result was $result"
+              exit 1
+            fi
+          done
