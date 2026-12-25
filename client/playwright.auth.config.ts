@@ -6,6 +6,7 @@ const local = localEnvironment();
 export default defineConfig({
   testDir: "./e2e-auth",
   testMatch: "**/*.spec.ts",
+  testIgnore: process.env.E2E_AUTH_EXCLUDE ? [process.env.E2E_AUTH_EXCLUDE] : undefined,
   fullyParallel: false,
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
