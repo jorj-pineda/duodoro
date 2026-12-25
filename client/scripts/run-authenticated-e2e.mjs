@@ -54,7 +54,9 @@ async function run(command, args, cwd = clientDirectory) {
   }
 }
 
-await run("npm", ["run", "test:integration"], fileURLToPath(new URL("../../server/", import.meta.url)));
+if (process.env.SKIP_SERVER_INTEGRATION !== "1") {
+  await run("npm", ["run", "test:integration"], fileURLToPath(new URL("../../server/", import.meta.url)));
+}
 // NEXT_PUBLIC_* are baked into the production build. Always rebuild for this
 // local stack rather than accidentally testing a previous deployment build.
 await run("npm", ["run", "build"]);
