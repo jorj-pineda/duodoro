@@ -162,7 +162,7 @@ jobs:
         working-directory: server
 
   client:
-    name: Client tests & build
+    name: Client checks & build
     needs: changes
     if: needs.changes.outputs.client == 'true'
     runs-on: ubuntu-latest
@@ -177,16 +177,18 @@ jobs:
         working-directory: client
       - run: npm audit --include=dev --audit-level=high
         working-directory: client
-
       - run: npx tsc --noEmit
         working-directory: client
-
       - run: npm run lint
         working-directory: client
-
-      - run: npm run test:run
-        working-directory: client
-
+      - name: Restore Next.js build cache
+        id: next-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: client/.next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('client/package-lock.json') }}-${{ hashFiles('client/src/**', 'client/next.config.*') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('client/package-lock.json') }}-
       # NEXT_PUBLIC_* are inlined at build time, and the prerender pass
       # constructs the Supabase client — so the build needs syntactically valid
       # values. These dummies never reach a deployed artifact: Vercel builds
@@ -197,6 +199,29 @@ jobs:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-dummy-anon-key
           NEXT_PUBLIC_SOCKET_URL: http://localhost:3001
+      - name: Save Next.js build cache
+        if: github.event_name == 'push' && steps.next-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: client/.next/cache
+          key: ${{ steps.next-cache.outputs.cache-primary-key }}
+
+  client-tests:
+    name: Client unit tests
+    needs: changes
+    if: needs.changes.outputs.client == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci
+        working-directory: client
+      - run: npm run test:run
+        working-directory: client
 
   browser-smoke:
     name: Browser release smoke
@@ -219,10 +244,30 @@ jobs:
         working-directory: server
       - run: npm ci
         working-directory: client
-      # The pinned hosted image already supplies Chromium runtime libraries.
-      # Avoid apt for extra fonts; browser launch still checks required libraries.
-      - run: npx playwright install chromium
+      - name: Restore Playwright Chromium cache
+        id: playwright-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('client/package-lock.json') }}
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install chromium
         working-directory: client
+      - name: Save Playwright Chromium cache
+        if: github.event_name == 'push' && steps.playwright-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.playwright-cache.outputs.cache-primary-key }}
+
+      - name: Restore Next.js build cache
+        uses: actions/cache/restore@v4
+        with:
+          path: client/.next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('client/package-lock.json') }}-${{ hashFiles('client/src/**', 'client/next.config.*') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('client/package-lock.json') }}-
 
       - run: npm run build
         working-directory: client
@@ -361,7 +406,7 @@ jobs:
 
   ci-status:
     name: CI
-    needs: [changes, database, server, client, browser-smoke, authenticated-duo]
+    needs: [changes, database, server, client, client-tests, browser-smoke, authenticated-duo]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -372,6 +417,7 @@ jobs:
             "${{ needs.database.result }}" \
             "${{ needs.server.result }}" \
             "${{ needs.client.result }}" \
+            "${{ needs.client-tests.result }}" \
             "${{ needs.browser-smoke.result }}" \
             "${{ needs.authenticated-duo.result }}"; do
             if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
