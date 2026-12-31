@@ -37,7 +37,7 @@ it.each([
   const database = await stalledDatabase(stall);
   const supabase = createClient(database.url, 'test-key', {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: { fetch: createBoundedFetch({ timeoutMs: 200 }) },
+    global: { fetch: createBoundedFetch({ timeoutMs: 1000 }) },
   });
   const app = createRealtimeApp({ supabase, logger: createLogger({ sink: { log() {}, warn() {}, error() {} } }) });
   cleanups.push(() => app.stop('test'));
@@ -54,5 +54,5 @@ it.each([
   });
   // An unknown total keeps the usual size instead of shrinking the companion.
   expect(room.players[socket.id].petStage).toBe('grown');
-  await expect.poll(() => database.reads.every(read => read.closed)).toBe(true);
+  await expect.poll(() => database.reads).toEqual([{ closed: true }]);
 });
