@@ -780,22 +780,6 @@ describe("useGameSession connection lifecycle", () => {
       expect(fakeSocket.emittedNames()).not.toContain("send_invite");
     });
 
-    it("ignores a room confirmed after the user stopped waiting for it", async () => {
-      const { result } = await connected();
-      act(() => result.current.createSession(DEFAULT_AVATAR));
-      act(() => result.current.leaveSession());
-      const sync = { mode: "pomodoro", phase: "waiting", completedRounds: 0, phaseStartTime: null, focusDuration: 1500, breakDuration: 300, players: {} };
-      act(() => fakeSocket.fire("session_created", { sessionId: "late-room" }));
-      act(() => fakeSocket.fire("sync_state", { ...sync, sessionId: "late-room" }));
-      expect(result.current.sessionId).toBe("");
-      expect(localStorage.getItem("duodoro:session")).toBeNull();
-
-      act(() => result.current.createSession(DEFAULT_AVATAR));
-      act(() => fakeSocket.fire("session_created", { sessionId: "next-room" }));
-      act(() => fakeSocket.fire("sync_state", { ...sync, sessionId: "next-room" }));
-      expect(result.current.sessionId).toBe("next-room");
-    });
-
     it("does not send an invite whose room was refused to a later room", async () => {
       vi.spyOn(console, "error").mockImplementation(() => {});
       const { result } = await connected();

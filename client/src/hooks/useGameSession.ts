@@ -161,10 +161,6 @@ export function useGameSession(profile: Profile | null) {
   const pendingJoinSessionIdRef = useRef<string>("");
   // The pending join returns to a room the server already had this user in.
   const pendingJoinIsReturnRef = useRef(false);
-  // Leaving cancels a room the server has not confirmed yet, but its reply may
-  // already be on the way. That room is gone, so it must not be shown.
-  const newRoomRef = useRef<"pending" | "abandoned" | null>(null);
-  const abandonedRoomIdRef = useRef<string | null>(null);
   const lastAvatarRef = useRef<AvatarConfig | null>(null);
   const lastDisplayNameRef = useRef<string>("Player");
   useEffect(() => {
@@ -226,12 +222,6 @@ export function useGameSession(profile: Profile | null) {
     socket.on(
       "session_created",
       ({ sessionId: sid }) => {
-        const abandoned = newRoomRef.current === "abandoned";
-        newRoomRef.current = null;
-        if (abandoned) {
-          abandonedRoomIdRef.current = sid;
-          return;
-        }
         setSessionId(sid);
         const target = pendingOutboundInvite.current;
         if (target) {
@@ -337,7 +327,6 @@ export function useGameSession(profile: Profile | null) {
     });
 
     socket.on("sync_state", (data: SyncPayload) => {
-      if (data.sessionId === abandonedRoomIdRef.current) return;
       setReactions([]);
       setCompanionFocusSeconds(data.companionFocusSeconds ?? null);
       setCompanionGrewTo(null);
@@ -589,7 +578,6 @@ export function useGameSession(profile: Profile | null) {
       const socket = socketRef.current;
       if (!socket) return;
       roomMovesRef.current++;
-      newRoomRef.current = "pending";
       // Only this room may send the invite, never a later one.
       pendingOutboundInvite.current = inviteUserId;
       if (sessionId) {
@@ -710,7 +698,6 @@ export function useGameSession(profile: Profile | null) {
     const socket = socketRef.current;
     if (!socket) return;
     roomMovesRef.current++;
-    if (newRoomRef.current === "pending") newRoomRef.current = "abandoned";
     socket.emit("leave_session", { sessionId });
     setSessionStarted(false);
     observedPhaseRef.current = "waiting";
