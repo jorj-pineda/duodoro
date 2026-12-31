@@ -290,6 +290,30 @@ describe("two-person seat reservations", () => {
     expect(reservePlayerSlot(s, "u3").ok).toBe(true);
   });
 
+  it("counts a player once while their abandoned join is still ending", () => {
+    const s = createSessionState("forest", "host");
+    addPlayer(s, "host", { avatar: {}, displayName: "A", userId: "u1" });
+    reservePlayerSlot(s, "u2");
+    addPlayer(s, "partner", { avatar: {}, displayName: "B", userId: "u2" });
+    removePlayer(s, "host");
+
+    expect(hasOpenPlayerSlot(s)).toBe(true);
+    expect(reservePlayerSlot(s, "u3").ok).toBe(true);
+    expect(reservePlayerSlot(s, "u4").ok).toBe(false);
+  });
+
+  it("holds a reconnecting player's seat when their old connection goes away", () => {
+    const s = createSessionState("forest", "host");
+    addPlayer(s, "host", { avatar: {}, displayName: "A", userId: "u1" });
+    addPlayer(s, "old-tab", { avatar: {}, displayName: "B", userId: "u2" });
+    reservePlayerSlot(s, "u2");
+    removePlayer(s, "old-tab");
+
+    expect(reservePlayerSlot(s, "u3").ok).toBe(false);
+    releasePlayerSlot(s, "u2");
+    expect(reservePlayerSlot(s, "u3").ok).toBe(true);
+  });
+
   it("does not expose reservations in the sync payload", () => {
     const s = createSessionState("forest", "host");
     reservePlayerSlot(s, "u2");

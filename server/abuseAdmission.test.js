@@ -253,6 +253,27 @@ it.each(['the connection drops', 'the user leaves'])('lets a user join again whe
   const synced = once(again, 'sync_state'); again.emit('request_sync');
   expect(Object.keys((await synced).players)).toEqual([host.id, again.id]);
 });
+it('keeps a third person out while a player reconnects and their old tab leaves', async () => {
+  const db = database(); let finish;
+  const { url } = await boot({ supabase: db });
+  const host = await client(url, 'host'), oldTab = await client(url, 'guest');
+  const newTab = await client(url, 'guest'), third = await client(url, 'third');
+  const opened = once(host, 'session_created'); host.emit('create_session', { avatar, displayName: 'Host' });
+  const { sessionId } = await opened;
+  let stall = false;
+  db.rpc.mockImplementation((name, { target }) => name === 'total_focus_seconds' && target === 'guest' && stall
+    ? new Promise(resolve => { finish = () => resolve({ data: 0, error: null }); })
+    : Promise.resolve({ data: name === 'list_accepted_friend_ids' ? ['host'] : 0, error: null }));
+  const payload = { sessionId, avatar, displayName: 'Guest' };
+  const joined = once(oldTab, 'sync_state'); oldTab.emit('join_session', payload); await joined;
+  stall = true; newTab.emit('join_session', payload); await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+  const left = once(host, 'player_left'); oldTab.emit('leave_session'); await left;
+  const answer = Promise.race([once(third, 'session_error'), once(third, 'sync_state')]).catch(() => null);
+  third.emit('join_session', { ...payload, displayName: 'Third' });
+  expect(await answer).toMatchObject({ message: 'Session is full' });
+  const rejoined = once(newTab, 'sync_state'); finish();
+  expect(Object.keys((await rejoined).players)).toEqual([host.id, newTab.id]);
+});
 it('does not report a refused join that the user already left', async () => {
   const db = database(); let refuseJoin;
   const { url } = await boot({ supabase: db });
