@@ -2,7 +2,7 @@ const { createClient } = require('@supabase/supabase-js');
 const { createRealtimeApp } = require('./app');
 const { createLogger } = require('./observability');
 const { connectFocusQueue } = require('./focusQueue');
-const { createAuthFetch } = require('./authFetch');
+const { createBoundedFetch } = require('./boundedFetch');
 require('dotenv').config({ quiet: true });
 
 function parseAllowedOrigins(value = 'http://localhost:3000') {
@@ -17,7 +17,7 @@ function createSupabaseClient() {
   return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     global: {
-      fetch: createAuthFetch(),
+      fetch: createBoundedFetch(),
       headers: { Authorization: `Bearer ${process.env.SUPABASE_SERVICE_KEY}` },
     },
   });
