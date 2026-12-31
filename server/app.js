@@ -283,11 +283,12 @@ function onPayload(socket, event, handler, options = {}) {
       else if (errorEvent) socket.emit(errorEvent, errorPayload('Server is busy. Try again shortly.'));
       return;
     }
+    const pending = membership ? { event, target } : null;
     if (membership) {
-      socket.membershipPending = { event, target };
+      socket.membershipPending = pending;
       socket.membershipRevision = (socket.membershipRevision || 0) + 1;
     }
-    const release = () => { permit?.release(); if (membership) socket.membershipPending = null; };
+    const release = () => { permit?.release(); if (pending && socket.membershipPending === pending) socket.membershipPending = null; };
     try {
       const result = handler(payload, ...args);
       if (result && typeof result.then === 'function') return result.finally(release);
@@ -834,6 +835,9 @@ io.on('connection', (socket) => {
   socket.on('leave_session', () => {
     if (stopping) return;
     socket.membershipRevision = (socket.membershipRevision || 0) + 1;
+    // The new revision abandons any create or join still in flight, so the next
+    // one is a fresh request rather than a repeat of it.
+    socket.membershipPending = null;
     const sessionId = socketToSession[socket.id];
     if (sessionId) leaveSession(socket, sessionId);
   });
