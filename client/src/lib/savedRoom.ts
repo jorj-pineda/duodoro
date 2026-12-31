@@ -6,8 +6,10 @@ import { isSessionId } from "./storedData";
 // kept as a same-tab mirror.
 const SAVED_ROOM_KEY = "duodoro:session";
 // The account that was in the room. Another tab can sign out and in as someone
-// else without being able to clear this tab's sessionStorage.
+// else without being able to clear this tab's sessionStorage. It names the room
+// too, so a room written without its owner is never credited to the wrong one.
 const SAVED_ROOM_OWNER_KEY = "duodoro:session-owner";
+const ownerRecord = (sessionId: string, accountId: string) => `${accountId}:${sessionId}`;
 
 export function readSavedRoom(accountId: string) {
   try {
@@ -21,7 +23,9 @@ export function readSavedRoom(accountId: string) {
         clearSavedRoom();
         return null;
       }
-      if (sessionId && storage.getItem(SAVED_ROOM_OWNER_KEY) === accountId) return sessionId;
+      if (sessionId && storage.getItem(SAVED_ROOM_OWNER_KEY) === ownerRecord(sessionId, accountId)) {
+        return sessionId;
+      }
     }
   } catch {}
   return null;
@@ -31,7 +35,7 @@ export function writeSavedRoom(sessionId: string, accountId: string) {
   try {
     for (const storage of [localStorage, sessionStorage]) {
       storage.setItem(SAVED_ROOM_KEY, sessionId);
-      storage.setItem(SAVED_ROOM_OWNER_KEY, accountId);
+      storage.setItem(SAVED_ROOM_OWNER_KEY, ownerRecord(sessionId, accountId));
     }
   } catch {}
 }
