@@ -341,6 +341,11 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **21. No invite to a closed or full room** — `send_invite` in
+      `server/socialHandlers.js` treated a closed room as no room and sent the
+      invite anyway; it now refuses. It also checks for a free seat again after the
+      friendship check. See `abuseAdmission.test.js` and
+      `accountSocialHandlers.test.js`.
 - [x] **20. No invite for a room the sender left** — The friendship check takes a
       moment, and leaving during it still sent the invite. `send_invite` in
       `server/socialHandlers.js` now checks again that the sender is in the room.
