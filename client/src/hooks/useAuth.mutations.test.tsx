@@ -178,3 +178,54 @@ describe("useAuth updateProfile", () => {
     expect(result.current.displayName).toBe("You");
   });
 });
+
+describe("useAuth onboarding save", () => {
+  it("keeps every step of one save made from the same render", async () => {
+    const { result } = await signedIn({ avatar_config: null, username: "generated", discriminator: "0001" });
+    fake.selectResults.update = { data: [{ id: "user-1" }], error: null };
+
+    // Onboarding holds these across its awaits, so none of them sees a re-render.
+    const { updateProfile, saveAvatar } = result.current;
+    await act(async () => {
+      updateProfile({ username: "chosen", discriminator: "4242" });
+      await saveAvatar(AVATAR);
+      updateProfile({ display_name: "Chosen Name" });
+    });
+
+    const saved = { username: "chosen", discriminator: "4242", display_name: "Chosen Name", avatar_config: AVATAR };
+    expect(result.current.profile).toMatchObject(saved);
+    expect(JSON.parse(localStorage.getItem("duodoro_profile")!)).toMatchObject(saved);
+  });
+
+  it("reports a save that finishes after sign-out as not saved", async () => {
+    const { result } = await signedIn({ avatar_config: null });
+    fake.selectResults.update = { data: [{ id: "user-1" }], error: null };
+    const { updateProfile, saveAvatar } = result.current;
+
+    let saved: boolean | undefined;
+    await act(async () => {
+      const saving = saveAvatar(AVATAR);
+      fake.authHandlers.forEach((h) => h("SIGNED_OUT", null));
+      saved = await saving;
+    });
+
+    // Onboarding opens Home on success, and Home needs a profile.
+    expect(saved).toBe(false);
+    expect(updateProfile({ display_name: "Late" })).toBe(false);
+    expect(result.current.profile).toBeNull();
+    expect(localStorage.getItem("duodoro_profile")).toBeNull();
+  });
+
+  it("keeps a change made while presence is being read", async () => {
+    const { result } = await signedIn();
+    fake.selectResults.presence = { data: { current_session_id: "room-1", current_world_id: null, current_room: null, updated_at: null }, error: null };
+
+    await act(async () => {
+      const reading = result.current.refreshProfilePresence();
+      result.current.updateProfile({ username: "chosen" });
+      await reading;
+    });
+
+    expect(result.current.profile).toMatchObject({ username: "chosen", current_session_id: "room-1" });
+  });
+});

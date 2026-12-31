@@ -119,9 +119,21 @@ export function useAuth() {
   // listing `profile` as a dependency — a dependency on it would change the
   // callback's identity on every presence update and re-fire its callers.
   const profileRef = useRef<Profile | null>(null);
-  useEffect(() => {
-    profileRef.current = profile;
-  }, [profile]);
+  const storeProfile = useCallback((next: Profile | null) => {
+    profileRef.current = next;
+    setProfile(next);
+    if (next) cacheProfile(next);
+  }, []);
+  // Merges into the latest profile, never the one a caller rendered with: a save
+  // awaits between its steps, and each step must keep what the others wrote.
+  // Does nothing once another account is signed in.
+  const mergeProfile = useCallback((userId: string, updates: Partial<Profile>): Profile | null => {
+    const latest = profileRef.current;
+    if (latest?.id !== userId) return null;
+    const merged = { ...latest, ...updates };
+    storeProfile(merged);
+    return merged;
+  }, [storeProfile]);
 
   useEffect(() => {
     let mounted = true;
@@ -176,8 +188,7 @@ export function useAuth() {
       if (window.location.search.includes("code=")) {
         window.history.replaceState({}, "", window.location.pathname);
       }
-      setProfile(prof);
-      cacheProfile(prof);
+      storeProfile(prof);
       if (prof.avatar_config) {
         setMyAvatar(prof.avatar_config);
         setAppStep("home");
@@ -198,8 +209,7 @@ export function useAuth() {
           const { data, error } = await bounded(sb.from("profiles").select("*").eq("id", session.user.id).single());
           if (!error && data && current(generation)) {
             const fresh = profileFromRow(data);
-            setProfile(fresh);
-            cacheProfile(fresh);
+            storeProfile(fresh);
             if (fresh.avatar_config) setMyAvatar(fresh.avatar_config);
           }
         } catch {
@@ -208,7 +218,7 @@ export function useAuth() {
         return;
       }
 
-      setProfile(null);
+      storeProfile(null);
       setAppStep("loading");
       try {
         let { data, error } = await bounded(sb.from("profiles").select("*").eq("id", session.user.id).maybeSingle());
@@ -279,7 +289,7 @@ export function useAuth() {
           clearSavedRoom();
           ++sessionGeneration;
           handledUser = null;
-          setProfile(null);
+          storeProfile(null);
           clearCachedProfile();
           setAppStep("landing");
         }
@@ -291,7 +301,7 @@ export function useAuth() {
       for (const timer of timers) clearTimeout(timer);
       subscription.unsubscribe();
     };
-  }, [bootstrapAttempt, sb]);
+  }, [bootstrapAttempt, sb, storeProfile]);
 
   /**
    * Persists the avatar. Returns false if the write didn't land.
@@ -313,33 +323,24 @@ export function useAuth() {
       console.error("Failed to save avatar:", error);
       return false;
     }
+    // The account signed out or changed while the write was in flight.
+    if (!mergeProfile(profile.id, { avatar_config: config })) return false;
     setMyAvatar(config);
-    const updated = { ...profile, avatar_config: config };
-    setProfile(updated);
-    cacheProfile(updated);
     return true;
   };
 
-  const updateProfile = (updates: Partial<Profile>) => {
-    if (!profile) return;
-    const updated = { ...profile, ...updates };
-    setProfile(updated);
-    cacheProfile(updated);
-  };
+  /** Returns false when this account is no longer the one signed in. */
+  const updateProfile = (updates: Partial<Profile>): boolean =>
+    profile !== null && mergeProfile(profile.id, updates) !== null;
 
   /**
    * Re-read the presence columns from `profiles` and fold them into state.
    *
-   * Returns the merged profile, or null when there is nothing to refresh or the
-   * read failed. The return value has to be built *outside* the state updater:
-   * an updater can run later than the `await` that follows it (and can run
-   * twice under StrictMode), so assigning to a closure variable inside it made
-   * this function return null even on success. Nothing used the value yet, but
-   * the type promised one, and a future caller would have silently got nothing.
+   * Returns the merged profile, or null when there is nothing to refresh, the
+   * read failed, or the account changed meanwhile.
    */
   const refreshProfilePresence = useCallback(async (): Promise<Profile | null> => {
-    const current = profileRef.current;
-    const userId = current?.id;
+    const userId = profileRef.current?.id;
     if (!userId) return null;
     const { data, error } = await sb
       .from("profiles")
@@ -347,21 +348,13 @@ export function useAuth() {
       .eq("id", userId)
       .single();
     if (error || !data) return null;
-    const merged: Profile = {
-      ...current,
+    return mergeProfile(userId, {
       current_session_id: data.current_session_id,
       current_world_id: data.current_world_id,
       current_room: data.current_room,
-      updated_at: data.updated_at ?? current.updated_at,
-    };
-    // Guard the stale-account case in the updater, but do the caching and the
-    // return once, outside it.
-    setProfile((latest) =>
-      !latest || latest.id !== userId ? latest : merged,
-    );
-    cacheProfile(merged);
-    return merged;
-  }, [sb]);
+      ...(data.updated_at ? { updated_at: data.updated_at } : {}),
+    });
+  }, [sb, mergeProfile]);
 
   const isPremium = profile?.is_premium ?? false;
   const displayName = profile?.display_name ?? profile?.username ?? "You";
@@ -371,7 +364,6 @@ export function useAuth() {
     retryAuth,
     setAppStep,
     profile,
-    setProfile,
     myAvatar,
     setMyAvatar,
     saveAvatar,

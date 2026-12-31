@@ -13,7 +13,7 @@ Two users share one room through an invite link, see the same timer, and both ge
 
 - Host: Home, `Focus`, `Copy invite link`.
 - Partner: open the link, signed in or signed out.
-- A friend can also be invited directly. That path needs an accepted friendship and is not mapped.
+- A friend can also be invited directly. See [friends](./friends.md).
 
 ## Driving it with verify.mjs
 

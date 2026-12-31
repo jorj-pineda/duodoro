@@ -73,7 +73,7 @@ export default function FriendsOnlineSection({
           return (
             <div
               key={f.id}
-              className="flex items-center gap-2.5 py-2 px-2.5 rounded-xl hover:bg-raise transition-colors group"
+              className="flex items-center gap-2.5 py-2 px-2.5 rounded-xl"
             >
               <div
                 className={`w-2 h-2 rounded-full flex-shrink-0 ${inSession ? "bg-go animate-pulse" : "bg-gold"}`}
@@ -94,14 +94,14 @@ export default function FriendsOnlineSection({
               {inSession && f.current_session_id ? (
                 <button
                   onClick={() => onJoinSession(f.current_session_id!)}
-                  className="text-[10px] bg-go/15 hover:bg-go/30 text-go font-bold px-2.5 py-1 rounded-lg transition-colors"
+                  className="min-h-11 text-xs bg-go/15 hover:bg-go/30 text-go font-bold px-3 rounded-lg transition-colors"
                 >
                   Join
                 </button>
               ) : (
                 <button
                   onClick={() => onInvite(f.id)}
-                  className="text-[10px] bg-raise hover:bg-line text-muted font-bold px-2.5 py-1 rounded-lg transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                  className="min-h-11 text-xs bg-raise hover:bg-line text-muted font-bold px-3 rounded-lg transition-colors"
                 >
                   Invite
                 </button>

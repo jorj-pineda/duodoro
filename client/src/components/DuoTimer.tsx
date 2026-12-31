@@ -15,6 +15,7 @@ import { useQuietFocus } from "@/hooks/useQuietFocus";
 import { useAccountPreferenceSync } from "@/hooks/useAccountPreferenceSync";
 import { useAuth } from "@/hooks/useAuth";
 import { useGameSession } from "@/hooks/useGameSession";
+import { formatTag } from "@/lib/format";
 import { clearSavedRoom } from "@/lib/savedRoom";
 import {
   clearPendingShareInvite,
@@ -463,6 +464,7 @@ function DuoTimerContent() {
         <AvatarCreator
           initialConfig={myAvatar}
           initialDisplayName={profile?.display_name ?? ""}
+          claimedTag={profile?.username_changed ? formatTag(profile.username, profile.discriminator) : undefined}
           onBack={isEditing ? () => setAppStep("home") : undefined}
           onSave={async (config, name, username) => {
             // Claim username (first setup only)
@@ -476,6 +478,7 @@ function DuoTimerContent() {
                 auth.updateProfile({
                   username: tag.username,
                   discriminator: tag.discriminator,
+                  username_changed: true,
                 });
               } catch (err) {
                 showError(
@@ -505,11 +508,12 @@ function DuoTimerContent() {
                 showError("Couldn't save your display name. Please try again.");
                 return;
               }
-              auth.updateProfile({
+              const current = auth.updateProfile({
                 display_name: data[0].display_name,
                 display_name_changed_at: data[0].display_name_changed_at,
                 avatar_config: config,
               });
+              if (!current) return;
             }
             setAppStep("home");
           }}
