@@ -17,9 +17,16 @@ function createFakeSocket() {
       m.set(ev, (m.get(ev) ?? []).filter((f) => f !== fn));
     };
 
+  // Like Socket.IO, hold what is emitted while offline or after a missed
+  // heartbeat, and send it just before the next "connect" event.
+  const outgoing: ((ev: string) => void)[] = [];
+  let buffered: string[] = [];
+  const send = (ev: string) => outgoing.forEach((fn) => fn(ev));
+
   const socket = {
     id: "sock-1",
     connected: false,
+    heartbeatExpired: false,
     auth: {} as Record<string, unknown>,
     emitted: [] as {
       ev: string;
@@ -33,6 +40,11 @@ function createFakeSocket() {
     once: add(handlers),
     emit(ev: string, payload?: unknown, callback?: (...args: unknown[]) => void) {
       socket.emitted.push({ ev, payload, callback });
+      if (socket.connected && !socket.heartbeatExpired) send(ev);
+      else buffered.push(ev);
+    },
+    onAnyOutgoing(fn: (ev: string) => void) {
+      outgoing.push(fn);
     },
     disconnect() {
       socket.connected = false;
@@ -41,6 +53,10 @@ function createFakeSocket() {
     connect() {
       socket.connectCalls++;
       socket.connected = true;
+      socket.heartbeatExpired = false;
+      const flush = buffered;
+      buffered = [];
+      flush.forEach(send);
       socket.fire("connect");
     },
     io: {
@@ -1038,6 +1054,20 @@ describe("useGameSession connection lifecycle", () => {
       act(() => fakeSocket.disconnect());
       act(() => result.current.createSession(DEFAULT_AVATAR));
       act(() => fakeSocket.connect());
+      expect(creates()).toHaveLength(1);
+      // Delivered now, so a second drop can lose it.
+      drop();
+      expect(creates()).toHaveLength(2);
+    });
+
+    // A waking tab still looks connected, but Socket.IO already holds the request.
+    it("does not repeat a request held back by a missed heartbeat", async () => {
+      const { result } = renderHook(() => useGameSession(profile));
+      await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+      act(() => fakeSocket.connect());
+      fakeSocket.heartbeatExpired = true;
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      drop();
       expect(creates()).toHaveLength(1);
     });
   });
