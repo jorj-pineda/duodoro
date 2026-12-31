@@ -1142,6 +1142,33 @@ describe("useGameSession connection lifecycle", () => {
       expect(result.current.resumeSessionId).toBe("room-1");
       expect(fakeSocket.emittedNames()).not.toContain("request_sync");
     });
+
+    it("ignores a second create while the first is in flight and still restores the old room on refusal", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const result = await inRoom();
+
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      expect(fakeSocket.emitted.filter(({ ev }) => ev === "create_session")).toHaveLength(1);
+
+      act(() => fakeSocket.fire("session_error", { message: "Too many requests, slow down", refused: "create_session" }));
+
+      expect(result.current.sessionId).toBe("room-1");
+      expect(fakeSocket.emittedNames()).toContain("request_sync");
+    });
+
+    it("does not clear an already-open room if a late create refusal arrives", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const result = await inRoom();
+
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      act(() => fakeSocket.fire("session_created", { sessionId: "room-2" }));
+      expect(result.current.sessionId).toBe("room-2");
+
+      act(() => fakeSocket.fire("session_error", { message: "Too many requests, slow down", refused: "create_session" }));
+
+      expect(result.current.sessionId).toBe("room-2");
+    });
   });
 
   describe("when the connection drops while an invite link is opening", () => {
