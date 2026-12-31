@@ -227,6 +227,32 @@ it('does not send an invite for a room that has closed', async () => {
   expect(invites).toEqual([]);
   expect(metrics.snapshot().counters.session_invites_sent_total).toBeUndefined();
 });
+it.each(['the connection drops', 'the user leaves'])('lets a user join again when %s before the first join finishes', async reason => {
+  const db = database(); let finish;
+  const { app, url } = await boot({ supabase: db });
+  const host = await client(url, 'host'), guest = await client(url, 'guest');
+  const opened = once(host, 'session_created'); host.emit('create_session', { avatar, displayName: 'Host' });
+  const { sessionId } = await opened;
+  db.rpc.mockImplementation((name, { target }) => name === 'total_focus_seconds' && target === 'guest' && !finish
+    ? new Promise(resolve => { finish = () => resolve({ data: 0, error: null }); })
+    : Promise.resolve({ data: name === 'list_accepted_friend_ids' ? ['host'] : 0, error: null }));
+  const payload = { sessionId, avatar, displayName: 'Guest' };
+  guest.emit('join_session', payload); await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+  let again = guest;
+  if (reason === 'the connection drops') {
+    guest.close(); await vi.waitFor(() => expect(app.io.sockets.sockets.size).toBe(1));
+    again = await client(url, 'guest');
+  } else guest.emit('leave_session');
+  const errors = []; again.on('session_error', error => errors.push(error));
+  const joined = once(again, 'sync_state').catch(() => null); again.emit('join_session', payload);
+  const room = await joined;
+  expect(errors).toEqual([]);
+  expect(Object.keys(room.players)).toEqual([host.id, again.id]);
+  // The abandoned join finishes last and must not disturb the seat.
+  finish(); await new Promise(resolve => again.emit('get_online_friends', { friendIds: [] }, resolve));
+  const synced = once(again, 'sync_state'); again.emit('request_sync');
+  expect(Object.keys((await synced).players)).toEqual([host.id, again.id]);
+});
 it('does not report a refused join that the user already left', async () => {
   const db = database(); let refuseJoin;
   const { url } = await boot({ supabase: db });

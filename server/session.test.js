@@ -275,13 +275,19 @@ describe("two-person seat reservations", () => {
     expect(reservePlayerSlot(s, "u3").ok).toBe(true);
   });
 
-  it("does not let duplicate in-flight joins reserve twice", () => {
+  it("shares one seat between a user's own overlapping joins until the last one ends", () => {
     const s = createSessionState("forest", "host");
     addPlayer(s, "host", { avatar: {}, displayName: "A", userId: "u1" });
 
     expect(reservePlayerSlot(s, "u2").ok).toBe(true);
-    expect(reservePlayerSlot(s, "u2")).toEqual({ ok: false, reserved: false });
+    expect(reservePlayerSlot(s, "u2")).toEqual({ ok: true, reserved: true });
     expect(s.pendingJoinUserIds.size).toBe(1);
+
+    // An abandoned join ending must not give away the seat its retry holds.
+    releasePlayerSlot(s, "u2");
+    expect(reservePlayerSlot(s, "u3").ok).toBe(false);
+    releasePlayerSlot(s, "u2");
+    expect(reservePlayerSlot(s, "u3").ok).toBe(true);
   });
 
   it("does not expose reservations in the sync payload", () => {
