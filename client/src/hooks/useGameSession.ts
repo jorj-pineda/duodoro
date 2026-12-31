@@ -167,21 +167,26 @@ export function useGameSession(profile: Profile | null) {
   // Read once the account is known. That is only on the client, after hydration
   // effects, so reading storage here is hydration-safe.
   const [resumeSessionId, setResumeSessionId] = useState<string | null>(() =>
-    profile ? readSavedRoom() : null,
+    profile ? readSavedRoom(profile.id) : null,
   );
   // A room belongs to the account that joined it. Another tab can sign out or
   // switch accounts without reloading this one.
   const [roomAccount, setRoomAccount] = useState(profile?.id);
   if (roomAccount !== profile?.id) {
     setRoomAccount(profile?.id);
-    setResumeSessionId(profile ? readSavedRoom() : null);
+    setResumeSessionId(profile ? readSavedRoom(profile.id) : null);
     setSessionId("");
     setSessionStarted(false);
     setPlayers({});
   }
   useEffect(() => {
-    if (sessionId) writeSavedRoom(sessionId);
-  }, [sessionId]);
+    previousSessionIdRef.current = "";
+    pendingJoinSessionIdRef.current = "";
+    pendingOutboundInvite.current = null;
+  }, [profile?.id]);
+  useEffect(() => {
+    if (sessionId && profile?.id) writeSavedRoom(sessionId, profile.id);
+  }, [sessionId, profile?.id]);
   const consumeResumeSession = useCallback(
     () => setResumeSessionId(null),
     [],
@@ -244,7 +249,6 @@ export function useGameSession(profile: Profile | null) {
         pendingJoinSessionIdRef.current = "";
         if (previousSessionId) {
           setSessionId(previousSessionId);
-          writeSavedRoom(previousSessionId);
           socket.emit("request_sync");
           return;
         }
