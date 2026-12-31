@@ -43,6 +43,9 @@ test("a new user's copied tag finds them, and a friend can be invited without ho
   await bPanel.getByRole("button", { name: "+ Add", exact: true }).click();
   await expect(bPanel.getByText("Sent ✓")).toBeVisible();
 
+  // Reopening reads the request, without depending on a live update.
+  await a.page.keyboard.press("Escape");
+  await a.page.getByRole("button", { name: "Open friends", exact: true }).click();
   await aPanel.getByRole("tab", { name: /requests/i }).click();
   await aPanel.getByRole("button", { name: "Accept", exact: true }).click();
   await aPanel.getByRole("tab", { name: "friends", exact: true }).click();

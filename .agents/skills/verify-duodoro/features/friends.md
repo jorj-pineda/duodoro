@@ -23,7 +23,7 @@ Preconditions:
 - **Copy the tag.** Run `v act a click button "Open friends"`, `v act a click button "/^@verify_alpha#/"` and `v act a clipboard`. The copied tag matches `v sql "select username, discriminator from public.profiles where username = 'verify_alpha'"`.
 - **Search for nobody.** Run `v act b click button "Open friends"`, `v act b click tab find`, `v act b fill textbox "Search for friends" nobody_here`, `v act b click button Go` and `v act b text "/^No one found for/"`. The panel says nobody was found.
 - **Find and ask.** Run `v act b fill textbox "Search for friends" "@$(v act a clipboard | tail -1)"`, `v act b click button Go`, `v act b click button "+ Add"`, `v act b text "Sent ✓"` and `v act b press Escape`. The request is sent.
-- **Accept.** Run `v act a click tab "/requests/"`, `v act a click button Accept`, `v act a click tab friends`, `v act a see button Invite` and `v act a shot friends-accepted`. The friend's row has a visible `Invite`.
+- **Accept.** Run `v act a press Escape`, `v act a click button "Open friends"`, `v act a click tab "/requests/"`, `v act a click button Accept`, `v act a click tab friends`, `v act a see button Invite` and `v act a shot friends-accepted`. The friend's row has a visible `Invite`.
 - **Confirm.** Run `v sql "select status from public.friendships"`. The one row is `accepted`.
 - **Invite.** Run `v act a click button Invite`, `v act b see dialog "/invited you to focus/"`, `v act b shot friends-invited`, `v act b click button Accept` and `v act b see button "Start session"`. Both are in one room.
 - **Leave.** Run `v act a press Escape`, `v act b click button "← Leave room"`, `v act a click button "← Leave room"`, `v act b see button Focus` and `v act a see button Focus`. Both are on Home.
