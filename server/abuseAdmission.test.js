@@ -463,7 +463,7 @@ describe('an interrupted join through an invite link', () => {
     const { url, host, guest, held, open, start } = await linkedRoom(true);
     start(); await vi.waitFor(() => expect(held.finish).toBeTypeOf('function'));
     const other = await client(url, 'other');
-    expect(await open(other)).toBe('Session is full');
+    expect(await open(other)).toBe('Invite link is invalid or expired');
     guest.emit('leave_session'); await new Promise(resolve => guest.emit('get_online_friends', { friendIds: [] }, resolve));
     held.finish(); await new Promise(resolve => guest.emit('get_online_friends', { friendIds: [] }, resolve));
     expect(await open(other)).toEqual([host.id, other.id]);
