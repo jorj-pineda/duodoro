@@ -14,6 +14,7 @@ const {
   removePlayer,
   isInvited,
   findPlayerByUserId,
+  settleShareInvite,
   markPlayerDisconnected,
   sessionParticipantIds,
   findUserSessions,
@@ -685,6 +686,7 @@ function removeUserFromLiveSessions(userId) {
     }
 
     session.pendingJoinUserIds.delete(userId);
+    settleShareInvite(session, userId);
     if (socketIds.includes(session.hostId)) {
       session.hostId = Object.keys(session.players)[0] || null;
     }

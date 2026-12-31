@@ -3,6 +3,8 @@ const {
   createShareInvite,
   findSessionByShareInvite,
   consumeShareInvite,
+  findSessionByOwnShareInvite,
+  settleShareInvite,
   addPlayer,
   removePlayer,
   findPlayerByUserId,
@@ -185,7 +187,8 @@ function registerRoomMembershipHandlers({
     let session;
     let sessionId;
     if (joiningByLink) {
-      session = findSessionByShareInvite(sessions, shareToken);
+      session = findSessionByShareInvite(sessions, shareToken)
+        ?? findSessionByOwnShareInvite(sessions, shareToken, userId);
       sessionId = session?.id;
     } else {
       sessionId = parsedSessionId;
@@ -229,12 +232,17 @@ function registerRoomMembershipHandlers({
     }
 
     // Claim a bearer invite in the same synchronous section as its seat.
-    if (joiningByLink && slot.newcomer && !consumeShareInvite(session, shareToken)) {
-      releasePlayerSlot(session, userId);
+    if (joiningByLink && slot.newcomer && !consumeShareInvite(session, shareToken, userId)) {
+      releasePlayerSlot(session, userId, slot);
       refuse('join_session', 'Invite link is invalid or expired');
       reportJoinRejection('share_invite_consumed', sessionId, userId);
       return;
     }
+
+    // Read this now: a player's old connection can leave during the focus read.
+    const seatLink = slot.newcomer
+      ? (joiningByLink ? shareToken : null)
+      : session.players[findPlayerByUserId(session, userId)].enteredByLink;
 
     try {
       const focusSeconds = await totalFocusSeconds(userId);
@@ -282,6 +290,7 @@ function registerRoomMembershipHandlers({
         petStage,
         focusSeconds: focusSeconds ?? previousPlayer?.focusSeconds ?? null,
         petAccessory,
+        enteredByLink: seatLink ?? previousPlayer?.enteredByLink,
       });
 
       if (userId) setPresence(userId, sessionId, session.world);
@@ -303,7 +312,7 @@ function registerRoomMembershipHandlers({
       });
       socket.emit('sync_state', buildSyncPayload(session, socket.id));
     } finally {
-      releasePlayerSlot(session, userId);
+      if (releasePlayerSlot(session, userId, slot)) settleShareInvite(session, userId);
     }
   });
 }

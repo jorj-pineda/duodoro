@@ -317,7 +317,7 @@ describe('social handlers', () => {
 
   it.each([
     ['taken', (room) => { room.players['guest-socket'] = { userId: 'guest-user' }; }],
-    ['held for someone joining', (room) => { room.pendingJoinUserIds.set('guest-user', 1); }],
+    ['held for someone joining', (room) => { room.pendingJoinUserIds.set('guest-user', new Set([{}])); }],
   ])('does not invite anyone when the last seat is %s mid-check', async (_, fill) => {
     const { room, finish, deliveries, socket } = inviteDuringCheck((resolve) => resolve(true));
     fill(room);

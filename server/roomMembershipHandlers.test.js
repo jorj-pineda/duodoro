@@ -219,7 +219,7 @@ describe('room admission ordering', () => {
     });
     await Promise.resolve();
 
-    expect(session.pendingJoinUserIds).toEqual(new Map([[harness.socket.userId, 1]]));
+    expect([...session.pendingJoinUserIds.keys()]).toEqual([harness.socket.userId]);
     expect(session.players).not.toHaveProperty(harness.socket.id);
 
     focus.resolve(0);

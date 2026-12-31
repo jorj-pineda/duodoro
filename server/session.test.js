@@ -6,6 +6,8 @@ import {
   hasValidShareInvite,
   findSessionByShareInvite,
   consumeShareInvite,
+  settleShareInvite,
+  findSessionByOwnShareInvite,
   beginFocusRound,
   completeFocusRound,
   updateRoundRecap,
@@ -218,9 +220,61 @@ describe("share invite tokens", () => {
     const s = createSessionState("forest", "host");
     const invite = createShareInvite(s, 1_000, "one-use-token");
 
+    expect(consumeShareInvite(s, invite.token, "u2", 1_001)).toBe(true);
+    expect(consumeShareInvite(s, invite.token, "u3", 1_002)).toBe(false);
+    expect(buildSyncPayload(s)).not.toHaveProperty("claimedShareInvite");
     expect(buildSyncPayload(s)).not.toHaveProperty("shareInvite");
-    expect(consumeShareInvite(s, invite.token, 1_001)).toBe(true);
-    expect(consumeShareInvite(s, invite.token, 1_002)).toBe(false);
+  });
+
+  it("stays used once its user has been in the room, even if a later join is interrupted", () => {
+    const s = createSessionState("forest", "host");
+    const invite = createShareInvite(s, 1_000, "one-use-token");
+    let slot;
+    const join = () => { slot = reservePlayerSlot(s, "u2"); };
+    const end = () => { releasePlayerSlot(s, "u2", slot); settleShareInvite(s, "u2"); };
+
+    join();
+    consumeShareInvite(s, invite.token, "u2", 1_001);
+    addPlayer(s, "partner", { avatar: {}, displayName: "B", userId: "u2" });
+    end();
+    removePlayer(s, "partner");
+    join();
+    expect(consumeShareInvite(s, invite.token, "u2", 1_002)).toBe(false);
+    end();
+    expect(hasValidShareInvite(s, invite.token, 1_003)).toBe(false);
+  });
+
+  it("does not admit a retry after the link expires, but still finds a seated user", () => {
+    const s = createSessionState("forest", "host");
+    const sessions = { [s.id]: s };
+    const { token, expiresAt } = createShareInvite(s, 1_000, "one-use-token");
+    reservePlayerSlot(s, "u2");
+    consumeShareInvite(s, token, "u2", 1_001);
+
+    expect(findSessionByOwnShareInvite(sessions, token, "u2", expiresAt - 1)).toBe(s);
+    expect(findSessionByOwnShareInvite(sessions, token, "u2", expiresAt)).toBe(null);
+    expect(consumeShareInvite(s, token, "u2", expiresAt)).toBe(false);
+    addPlayer(s, "partner", { avatar: {}, displayName: "B", userId: "u2", enteredByLink: token });
+    expect(findSessionByOwnShareInvite(sessions, token, "u2", expiresAt)).toBe(s);
+    expect(JSON.stringify(buildSyncPayload(s, "partner"))).not.toContain(token);
+    expect(findSessionByOwnShareInvite(sessions, token, "u3", 1_002)).toBe(null);
+  });
+
+  it("goes back only when the user's last join ends, and still expires on time", () => {
+    const s = createSessionState("forest", "host");
+    const invite = createShareInvite(s, 1_000, "one-use-token");
+    const slots = [];
+    const end = () => { releasePlayerSlot(s, "u2", slots.pop()); settleShareInvite(s, "u2"); };
+
+    for (let i = 0; i < 2; ++i) {
+      slots.push(reservePlayerSlot(s, "u2"));
+      expect(consumeShareInvite(s, invite.token, "u2", 1_001)).toBe(true);
+    }
+    end();
+    expect(hasValidShareInvite(s, invite.token, 1_002)).toBe(false);
+    end();
+    expect(hasValidShareInvite(s, invite.token, 1_002)).toBe(true);
+    expect(hasValidShareInvite(s, invite.token, invite.expiresAt)).toBe(false);
   });
 });
 
@@ -268,9 +322,10 @@ describe("two-person seat reservations", () => {
   it("releases a failed join so another user can take the seat", () => {
     const s = createSessionState("forest", "host");
     addPlayer(s, "host", { avatar: {}, displayName: "A", userId: "u1" });
-    expect(reservePlayerSlot(s, "u2").ok).toBe(true);
+    const slot = reservePlayerSlot(s, "u2");
+    expect(slot.ok).toBe(true);
 
-    expect(releasePlayerSlot(s, "u2")).toBe(true);
+    expect(releasePlayerSlot(s, "u2", slot)).toBe(true);
     expect(hasOpenPlayerSlot(s)).toBe(true);
     expect(reservePlayerSlot(s, "u3").ok).toBe(true);
   });
@@ -279,14 +334,15 @@ describe("two-person seat reservations", () => {
     const s = createSessionState("forest", "host");
     addPlayer(s, "host", { avatar: {}, displayName: "A", userId: "u1" });
 
-    expect(reservePlayerSlot(s, "u2").ok).toBe(true);
-    expect(reservePlayerSlot(s, "u2")).toEqual({ ok: true, newcomer: true });
+    const abandoned = reservePlayerSlot(s, "u2");
+    const retry = reservePlayerSlot(s, "u2");
+    expect([abandoned, retry]).toEqual([{ ok: true, newcomer: true }, { ok: true, newcomer: true }]);
     expect(s.pendingJoinUserIds.size).toBe(1);
 
     // An abandoned join ending must not give away the seat its retry holds.
-    releasePlayerSlot(s, "u2");
+    releasePlayerSlot(s, "u2", abandoned);
     expect(reservePlayerSlot(s, "u3").ok).toBe(false);
-    releasePlayerSlot(s, "u2");
+    releasePlayerSlot(s, "u2", retry);
     expect(reservePlayerSlot(s, "u3").ok).toBe(true);
   });
 
@@ -306,11 +362,24 @@ describe("two-person seat reservations", () => {
     const s = createSessionState("forest", "host");
     addPlayer(s, "host", { avatar: {}, displayName: "A", userId: "u1" });
     addPlayer(s, "old-tab", { avatar: {}, displayName: "B", userId: "u2" });
-    reservePlayerSlot(s, "u2");
+    const slot = reservePlayerSlot(s, "u2");
     removePlayer(s, "old-tab");
 
     expect(reservePlayerSlot(s, "u3").ok).toBe(false);
-    releasePlayerSlot(s, "u2");
+    releasePlayerSlot(s, "u2", slot);
+    expect(reservePlayerSlot(s, "u3").ok).toBe(true);
+  });
+
+  it("does not let a cancelled join release a newer join's seat", () => {
+    const s = createSessionState("forest", "host");
+    addPlayer(s, "host", { avatar: {}, displayName: "A", userId: "u1" });
+    const cancelled = reservePlayerSlot(s, "u2");
+    s.pendingJoinUserIds.delete("u2"); // what deleting the account does
+    const newer = reservePlayerSlot(s, "u2");
+
+    expect(releasePlayerSlot(s, "u2", cancelled)).toBe(false);
+    expect(reservePlayerSlot(s, "u3").ok).toBe(false);
+    expect(releasePlayerSlot(s, "u2", newer)).toBe(true);
     expect(reservePlayerSlot(s, "u3").ok).toBe(true);
   });
 
