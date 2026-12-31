@@ -656,7 +656,7 @@ describe("useGameSession connection lifecycle", () => {
 
     expect(result.current.sessionId).toBe("");
     expect(result.current.sessionStarted).toBe(false);
-    expect(result.current.sessionError).toContain("Room ended");
+    expect(result.current.sessionError?.message).toContain("Room ended");
     expect(localStorage.getItem("duodoro:session")).toBeNull();
   });
 
@@ -860,8 +860,89 @@ describe("useGameSession connection lifecycle", () => {
     act(() => fakeSocket.fire("session_error", { message: "Session is full" }));
 
     await waitFor(() => expect(result.current.sessionId).toBe(""));
-    expect(result.current.sessionError).toBe("Session is full");
+    expect(result.current.sessionError?.message).toBe("Session is full");
     expect(result.current.playerCount).toBe(0);
+  });
+
+  it("lets go of a room it could not join because the server is busy", async () => {
+    const message = "Server is busy. Try again shortly.";
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = renderHook(() => useGameSession(profile));
+    await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+    act(() => fakeSocket.connect());
+    act(() => result.current.joinSession("friend-room", DEFAULT_AVATAR));
+
+    act(() => fakeSocket.fire("session_error", { message, refused: "join_session" }));
+
+    expect(result.current.sessionId).toBe("");
+    expect(result.current.sessionError?.message).toBe(message);
+    // It was never this user's room, so there is nothing to return to.
+    expect(result.current.resumeSessionId).toBeNull();
+    expect(localStorage.getItem("duodoro:session")).toBeNull();
+  });
+
+  it("keeps a pending join, and the way back, when another request is refused", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = renderHook(() => useGameSession(profile));
+    await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+    act(() => fakeSocket.connect());
+    const sync = (sessionId: string) => act(() => fakeSocket.fire("sync_state", { sessionId, mode: "flow", phase: "waiting", phaseStartTime: null, focusDuration: 7200, breakDuration: 60, players: {} }));
+    sync("room-a");
+    act(() => result.current.joinSession("room-b", DEFAULT_AVATAR));
+
+    // Joining also sends set_pet, which an overloaded server can refuse alone.
+    act(() => fakeSocket.fire("session_error", { message: "Server is busy. Try again shortly." }));
+    expect(result.current.sessionId).toBe("room-b");
+
+    act(() => fakeSocket.fire("session_error", { message: "Server is busy. Try again shortly.", refused: "join_session" }));
+    expect(result.current.sessionId).toBe("room-a");
+  });
+
+  it("still reports a refused join when the same error for another request was being handled", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = renderHook(() => useGameSession(profile));
+    await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+    act(() => fakeSocket.connect());
+    act(() => result.current.joinSession("room", DEFAULT_AVATAR));
+    const message = "Server is busy. Try again shortly.";
+    act(() => fakeSocket.fire("session_error", { message }));
+    const first = result.current.sessionError!;
+
+    act(() => fakeSocket.fire("session_error", { message, refused: "join_session" }));
+    act(() => result.current.clearSessionError(first));
+
+    expect(result.current.sessionId).toBe("");
+    expect(result.current.sessionError?.message).toBe(message);
+  });
+
+  it("keeps nothing to return to when a refusal arrives after the user left", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = renderHook(() => useGameSession(profile));
+    await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+    act(() => fakeSocket.connect());
+    act(() => result.current.joinSession("room", DEFAULT_AVATAR));
+    act(() => {
+      result.current.leaveSession();
+      fakeSocket.fire("session_error", { message: "Server is busy. Try again shortly.", refused: "join_session" });
+    });
+
+    expect(result.current.resumeSessionId).toBeNull();
+  });
+
+  it("offers the room again when a busy server refuses the rejoin after a reconnect", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = renderHook(() => useGameSession(profile));
+    await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+    act(() => fakeSocket.connect());
+    act(() => result.current.joinSession("room", DEFAULT_AVATAR));
+    act(() => fakeSocket.fire("sync_state", { sessionId: "room", mode: "flow", phase: "waiting", phaseStartTime: null, focusDuration: 7200, breakDuration: 60, players: {} }));
+    act(() => fakeSocket.disconnect());
+    act(() => fakeSocket.connect());
+
+    act(() => fakeSocket.fire("session_error", { message: "Server is busy. Try again shortly.", refused: "join_session" }));
+
+    expect(result.current.sessionId).toBe("");
+    expect(result.current.resumeSessionId).toBe("room");
   });
 
   it("restores the current room when switching to a full one is rejected", async () => {

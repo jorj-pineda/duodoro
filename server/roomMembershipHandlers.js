@@ -43,6 +43,7 @@ function registerRoomMembershipHandlers({
   const stageForTotal = (seconds) => (
     seconds === null ? 'grown' : petStageAt(seconds)
   );
+  const refuse = (refused, message) => socket.emit('session_error', { message, refused });
   const reportJoinRejection = (reason, sessionId = null, userId = null) => {
     metrics.increment('session_join_rejections_total');
     logger.warn('session_join_rejected', {
@@ -58,12 +59,12 @@ function registerRoomMembershipHandlers({
   onPayload(socket, 'create_session', async (payload) => {
     const revision = socket.membershipRevision;
     if (!createSessionRateLimit(socket.id)) {
-      socket.emit('session_error', { message: 'Too many requests, slow down' });
+      refuse('create_session', 'Too many requests, slow down');
       return;
     }
     const parsed = parseCreateSession(payload);
     if (!parsed.ok) {
-      socket.emit('session_error', { message: 'Invalid avatar' });
+      refuse('create_session', 'Invalid avatar');
       return;
     }
     const { avatar, displayName, pet, petName, petAccessory } = parsed.value;
@@ -150,7 +151,7 @@ function registerRoomMembershipHandlers({
     const userId = socket.userId || null;
     const requestedSessionId = payload.sessionId;
     if (!joinSessionRateLimit(socket.id)) {
-      socket.emit('session_error', { message: 'Too many requests, slow down' });
+      refuse('join_session', 'Too many requests, slow down');
       reportJoinRejection('rate_limited', requestedSessionId, userId);
       return;
     }
@@ -158,11 +159,9 @@ function registerRoomMembershipHandlers({
     if (!parsed.ok) {
       const invalidShareToken = parsed.reason === 'share_token';
       const invalidSessionId = parsed.reason === 'session_id';
-      socket.emit('session_error', {
-        message: invalidShareToken
-          ? 'Invite link is invalid or expired'
-          : invalidSessionId ? 'Invalid session ID' : 'Invalid avatar',
-      });
+      refuse('join_session', invalidShareToken
+        ? 'Invite link is invalid or expired'
+        : invalidSessionId ? 'Invalid session ID' : 'Invalid avatar');
       reportJoinRejection(
         invalidShareToken
           ? 'invalid_share_token'
@@ -193,9 +192,7 @@ function registerRoomMembershipHandlers({
       session = getSession(sessionId);
     }
     if (!session) {
-      socket.emit('session_error', {
-        message: joiningByLink ? 'Invite link is invalid or expired' : 'Session not found',
-      });
+      refuse('join_session', joiningByLink ? 'Invite link is invalid or expired' : 'Session not found');
       reportJoinRejection(
         joiningByLink ? 'share_invite_not_found' : 'session_not_found',
         sessionId,
@@ -206,7 +203,7 @@ function registerRoomMembershipHandlers({
 
     // A refused join must not eject the caller from the room they already hold.
     if (!joiningByLink && !(await canJoinSession(session, userId))) {
-      socket.emit('session_error', { message: 'This session is private' });
+      refuse('join_session', 'This session is private');
       reportJoinRejection('private', sessionId, userId);
       return;
     }
@@ -216,7 +213,7 @@ function registerRoomMembershipHandlers({
     // new-seat count so reconnecting to a full room remains valid.
     const slot = reservePlayerSlot(session, userId);
     if (!slot.ok) {
-      socket.emit('session_error', { message: 'Session is full' });
+      refuse('join_session', 'Session is full');
       reportJoinRejection('full', sessionId, userId);
       return;
     }
@@ -224,7 +221,7 @@ function registerRoomMembershipHandlers({
     // Claim a bearer invite in the same synchronous section as its seat.
     if (joiningByLink && slot.reserved && !consumeShareInvite(session, shareToken)) {
       releasePlayerSlot(session, userId);
-      socket.emit('session_error', { message: 'Invite link is invalid or expired' });
+      refuse('join_session', 'Invite link is invalid or expired');
       reportJoinRejection('share_invite_consumed', sessionId, userId);
       return;
     }
@@ -238,7 +235,7 @@ function registerRoomMembershipHandlers({
 
       // The room may have closed while the database request was in flight.
       if (getSession(sessionId) !== session) {
-        socket.emit('session_error', { message: 'Session not found' });
+        refuse('join_session', 'Session not found');
         reportJoinRejection('session_closed_during_join', sessionId, userId);
         return;
       }

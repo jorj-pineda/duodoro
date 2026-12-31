@@ -172,7 +172,8 @@ export function useGameSession(profile: Profile | null) {
   const [pendingInvite, setPendingInvite] = useState<InviteData | null>(null);
   // Surfaced as a toast by DuoTimer — these used to be console-only, which left
   // a refused join sitting on an empty game screen with no explanation.
-  const [sessionError, setSessionError] = useState<string | null>(null);
+  // An object, so that two errors with the same text stay two errors.
+  const [sessionError, setSessionError] = useState<{ message: string } | null>(null);
   const [focusSaveStatus, setFocusSaveStatus] = useState<FocusSaveState>("clear");
   const [inviteSentName, setInviteSentName] = useState<string | null>(null);
 
@@ -189,6 +190,8 @@ export function useGameSession(profile: Profile | null) {
   // the client from its live session.
   const previousSessionIdRef = useRef<string>("");
   const pendingJoinSessionIdRef = useRef<string>("");
+  // The pending join returns to a room the server already had this user in.
+  const pendingJoinIsReturnRef = useRef(false);
   const lastAvatarRef = useRef<AvatarConfig | null>(null);
   const lastDisplayNameRef = useRef<string>("Player");
   useEffect(() => {
@@ -248,19 +251,22 @@ export function useGameSession(profile: Profile | null) {
       },
     );
 
-    socket.on("session_error", ({ message }) => {
+    socket.on("session_error", ({ message, refused }) => {
       console.error("Session error:", message);
-      setSessionError(message);
-      // These reject a join attempt. Restore the room the socket was already
-      // in, or clear the optimistic id when there was no previous room, so
-      // the UI never sits in a session the server refused.
-      if (
+      setSessionError({ message });
+      // When a join is refused, restore the room the socket was already in, or
+      // clear the optimistic id when there was no previous room, so the UI never
+      // sits in a session the server refused. Other errors change nothing.
+      const roomIsOver =
         message === "Session not found" ||
         message === "Room ended during a server restart. Check History for your focus time." ||
         message === "This session is private" ||
         message === "Session is full" ||
-        message === "Invite link is invalid or expired"
-      ) {
+        message === "Invite link is invalid or expired";
+      if (roomIsOver || refused === "join_session") {
+        // Nothing pending means the connection hook was rejoining this room.
+        const target = pendingJoinSessionIdRef.current || sessionIdRef.current;
+        const returning = !pendingJoinSessionIdRef.current || pendingJoinIsReturnRef.current;
         const previousSessionId = previousSessionIdRef.current;
         previousSessionIdRef.current = "";
         pendingJoinSessionIdRef.current = "";
@@ -270,10 +276,17 @@ export function useGameSession(profile: Profile | null) {
           socket.emit("request_sync");
           return;
         }
-        // Stale resume attempt or expired invite — the server has already
-        // confirmed there is no room to restore, so clear the optimistic id.
-        clearResumeSession();
-        setResumeSessionId(null);
+        if (roomIsOver) {
+          clearResumeSession();
+          setResumeSessionId(null);
+        } else if (returning && target) {
+          // The server was only too busy. The user's round may still be running
+          // there, so keep the room for "Return to session".
+          setResumeSessionId(target);
+        } else if (target !== SHARE_JOIN_PENDING) {
+          // Storage already names the room we tried, which was never ours.
+          clearResumeSession();
+        }
         setSessionId("");
         setSessionStarted(false);
         setPlayers({});
@@ -493,7 +506,7 @@ export function useGameSession(profile: Profile | null) {
     socket.on("invite_error", ({ message }) => {
       setInviteSentName(null);
       console.warn("Invite error:", message);
-      setSessionError(message);
+      setSessionError({ message });
     });
 
   }, [inviterName]);
@@ -618,6 +631,7 @@ export function useGameSession(profile: Profile | null) {
       if (!socket) return;
       previousSessionIdRef.current = sessionIdRef.current;
       pendingJoinSessionIdRef.current = sid;
+      pendingJoinIsReturnRef.current = sid === resumeSessionId || sid === profile?.current_session_id;
       setSessionId(sid);
       const displayName = profile?.display_name ?? profile?.username ?? "Player";
       lastAvatarRef.current = avatar;
@@ -631,7 +645,7 @@ export function useGameSession(profile: Profile | null) {
         petAccessory: readPetAccessoryPreference(profileRef.current?.id),
       });
     },
-    [profile, socketRef],
+    [profile, resumeSessionId, socketRef],
   );
 
   const joinShareInvite = useCallback(
@@ -640,6 +654,7 @@ export function useGameSession(profile: Profile | null) {
       if (!socket) return;
       previousSessionIdRef.current = sessionIdRef.current;
       pendingJoinSessionIdRef.current = SHARE_JOIN_PENDING;
+      pendingJoinIsReturnRef.current = false;
       const displayName = profile?.display_name ?? profile?.username ?? "Player";
       lastAvatarRef.current = avatar;
       lastDisplayNameRef.current = displayName;
@@ -660,13 +675,13 @@ export function useGameSession(profile: Profile | null) {
       new Promise<string | null>((resolve) => {
         const socket = socketRef.current;
         if (!socket || !sessionId) {
-          setSessionError("Create a session before sharing an invite");
+          setSessionError({ message: "Create a session before sharing an invite" });
           resolve(null);
           return;
         }
 
         const timeout = window.setTimeout(() => {
-          setSessionError("Invite link request timed out");
+          setSessionError({ message: "Invite link request timed out" });
           resolve(null);
         }, 5_000);
         socket.emit(
@@ -678,7 +693,7 @@ export function useGameSession(profile: Profile | null) {
               resolve(response.token);
               return;
             }
-            setSessionError(response?.message || "Couldn't create invite link");
+            setSessionError({ message: response?.message || "Couldn't create invite link" });
             resolve(null);
           },
         );
@@ -704,6 +719,7 @@ export function useGameSession(profile: Profile | null) {
     setPhase("waiting");
     setPlayers({});
     setSessionId("");
+    sessionIdRef.current = "";
     previousSessionIdRef.current = "";
     pendingJoinSessionIdRef.current = "";
     lastAvatarRef.current = null;
@@ -946,7 +962,8 @@ export function useGameSession(profile: Profile | null) {
     dismissInvite,
     sessionError,
     focusSaveStatus,
-    clearSessionError: useCallback(() => setSessionError(null), []),
+    // Clears only the error it was given. A newer one still has to be handled.
+    clearSessionError: useCallback((handled: { message: string }) => setSessionError((current) => (current === handled ? null : current)), []),
     inviteSentName,
   };
 }

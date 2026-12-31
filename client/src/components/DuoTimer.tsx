@@ -81,7 +81,7 @@ function DuoTimerContent() {
   const [goalDraft, setGoalDraft] = useState<{ owner: string; text: string; revision?: string } | null>(null);
   const [draftAccount, setDraftAccount] = useState(auth.profile?.id);
   const [visitedRooms, setVisitedRooms] = useState<string[]>([]);
-  if (draftAccount !== auth.profile?.id) { setDraftAccount(auth.profile?.id); setGoalDraft(null); setVisitedRooms([]); }
+  if (draftAccount !== auth.profile?.id) { setDraftAccount(auth.profile?.id); setGoalDraft(null); setVisitedRooms([]); if (draftAccount) game.consumeResumeSession(); }
   const [wrapScope, setWrapScope] = useState<{ owner: string; room: string } | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -223,9 +223,10 @@ function DuoTimerContent() {
   // A refused or stale join used to be console-only, stranding the user on an
   // empty game screen reading "Setting up…". Show it and send them home.
   useEffect(() => {
-    if (!game.sessionError) return;
+    const error = game.sessionError;
+    if (!error) return;
     const expiredShareLink =
-      game.sessionError === "Invite link is invalid or expired";
+      error.message === "Invite link is invalid or expired";
     const fallbackSid = expiredShareLink ? resumableRoomId : null;
     if (shareJoinAttemptRef.current) {
       shareJoinAttemptRef.current = null;
@@ -235,17 +236,17 @@ function DuoTimerContent() {
     // This effect deliberately promotes an external socket event from the
     // session hook into parent-owned toast/navigation state.
     if (fallbackSid) {
-      game.clearSessionError();
+      game.clearSessionError(error);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- socket error to join
       handleJoinSession(fallbackSid);
       return;
     }
     showError(
-      game.sessionError === "Session not found"
+      error.message === "Session not found"
         ? "This room has ended. Start a new session; check History for saved focus."
-        : game.sessionError,
+        : error.message,
     );
-    game.clearSessionError();
+    game.clearSessionError(error);
     if (!game.sessionId) setAppStep((step) => (step === "game" ? "home" : step));
     // showError/setAppStep are stable; re-running on sessionId would re-fire
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -293,11 +294,12 @@ function DuoTimerContent() {
     // whenever connectSocket() was still awaiting getSession(). A closed tab
     // also wipes sessionStorage, so fall back to localStorage and the profile
     // presence column the server still holds during grace.
-    if (game.sessionId || !resumableRoomId) return;
+    // Try each room once. After a refusal, going back is the user's choice.
+    if (game.sessionId || !resumableRoomId || visitedRooms.includes(resumableRoomId)) return;
     resumingRef.current = true;
     game.joinSession(resumableRoomId, myAvatar);
     if (game.resumeSessionId) game.consumeResumeSession();
-  }, [appStep, game, myAvatar, pendingShareInvite, resumableRoomId]);
+  }, [appStep, game, myAvatar, pendingShareInvite, resumableRoomId, visitedRooms]);
   useEffect(() => {
     if (resumingRef.current && game.sessionId && appStep === "home") {
       resumingRef.current = false;
