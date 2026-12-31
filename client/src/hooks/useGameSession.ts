@@ -31,46 +31,8 @@ import { notifyFocusComplete } from "@/lib/focusNotifications";
 import { worldAt } from "@/lib/rotation";
 import { readTimerPrefs, writeTimerPrefs } from "@/lib/timerPrefs";
 import { readBreakExtension } from "@/lib/breakExtension";
-import { isSessionId } from "@/lib/storedData";
+import { clearSavedRoom, readSavedRoom, writeSavedRoom } from "@/lib/savedRoom";
 
-// sessionStorage key mirroring the active session id, so a full page reload
-// can silently rejoin within the server's reconnect grace window. localStorage
-// is the source of truth so a closed tab can still resume; sessionStorage is
-// kept as a same-tab mirror.
-const RESUME_KEY = "duodoro:session";
-
-function readResumeSession() {
-  if (typeof window === "undefined") return null;
-  try {
-    const stored =
-      localStorage.getItem(RESUME_KEY) ?? sessionStorage.getItem(RESUME_KEY);
-    // A stored value that is not a session id cannot name a live session, so
-    // resuming it only produces a doomed join and a "Session not found" toast
-    // for something that was never a session. Drop it instead, and clear it so
-    // the next read is cheap.
-    if (!isSessionId(stored)) {
-      if (stored !== null) clearResumeSession();
-      return null;
-    }
-    return stored;
-  } catch {
-    return null;
-  }
-}
-
-function writeResumeSession(sessionId: string) {
-  try {
-    localStorage.setItem(RESUME_KEY, sessionId);
-    sessionStorage.setItem(RESUME_KEY, sessionId);
-  } catch {}
-}
-
-function clearResumeSession() {
-  try {
-    localStorage.removeItem(RESUME_KEY);
-    sessionStorage.removeItem(RESUME_KEY);
-  } catch {}
-}
 const SHARE_JOIN_PENDING = "__share_invite__";
 
 export type { InviteData };
@@ -202,14 +164,29 @@ export function useGameSession(profile: Profile | null) {
   // A reload or closed tab wipes React state but the server holds the player's
   // spot during its reconnect grace window; the stored id lets DuoTimer rejoin
   // silently. localStorage survives a closed tab; sessionStorage is a mirror.
-  // Lazy init: only rendered on the client after hydration effects, and no
-  // DOM output depends on it, so reading storage here is hydration-safe.
+  // Read once the account is known. That is only on the client, after hydration
+  // effects, so reading storage here is hydration-safe.
   const [resumeSessionId, setResumeSessionId] = useState<string | null>(() =>
-    readResumeSession(),
+    profile ? readSavedRoom(profile.id) : null,
   );
+  // A room belongs to the account that joined it. Another tab can sign out or
+  // switch accounts without reloading this one.
+  const [roomAccount, setRoomAccount] = useState(profile?.id);
+  if (roomAccount !== profile?.id) {
+    setRoomAccount(profile?.id);
+    setResumeSessionId(profile ? readSavedRoom(profile.id) : null);
+    setSessionId("");
+    setSessionStarted(false);
+    setPlayers({});
+  }
   useEffect(() => {
-    if (sessionId) writeResumeSession(sessionId);
-  }, [sessionId]);
+    previousSessionIdRef.current = "";
+    pendingJoinSessionIdRef.current = "";
+    pendingOutboundInvite.current = null;
+  }, [profile?.id]);
+  useEffect(() => {
+    if (sessionId && profile?.id) writeSavedRoom(sessionId, profile.id);
+  }, [sessionId, profile?.id]);
   const consumeResumeSession = useCallback(
     () => setResumeSessionId(null),
     [],
@@ -272,20 +249,21 @@ export function useGameSession(profile: Profile | null) {
         pendingJoinSessionIdRef.current = "";
         if (previousSessionId) {
           setSessionId(previousSessionId);
-          writeResumeSession(previousSessionId);
           socket.emit("request_sync");
           return;
         }
-        if (roomIsOver) {
-          clearResumeSession();
+        if (target === SHARE_JOIN_PENDING) {
+          // The link named some other room, so a saved room is still the user's.
+        } else if (roomIsOver) {
+          clearSavedRoom();
           setResumeSessionId(null);
         } else if (returning && target) {
           // The server was only too busy. The user's round may still be running
           // there, so keep the room for "Return to session".
           setResumeSessionId(target);
-        } else if (target !== SHARE_JOIN_PENDING) {
+        } else {
           // Storage already names the room we tried, which was never ours.
-          clearResumeSession();
+          clearSavedRoom();
         }
         setSessionId("");
         setSessionStarted(false);
@@ -723,7 +701,7 @@ export function useGameSession(profile: Profile | null) {
     previousSessionIdRef.current = "";
     pendingJoinSessionIdRef.current = "";
     lastAvatarRef.current = null;
-    clearResumeSession();
+    clearSavedRoom();
     setResumeSessionId(null);
   }, [sessionId, socketRef]);
 

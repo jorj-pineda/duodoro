@@ -15,6 +15,7 @@ import { useQuietFocus } from "@/hooks/useQuietFocus";
 import { useAccountPreferenceSync } from "@/hooks/useAccountPreferenceSync";
 import { useAuth } from "@/hooks/useAuth";
 import { useGameSession } from "@/hooks/useGameSession";
+import { clearSavedRoom } from "@/lib/savedRoom";
 import {
   clearPendingShareInvite,
   readPendingShareInvite,
@@ -81,7 +82,7 @@ function DuoTimerContent() {
   const [goalDraft, setGoalDraft] = useState<{ owner: string; text: string; revision?: string } | null>(null);
   const [draftAccount, setDraftAccount] = useState(auth.profile?.id);
   const [visitedRooms, setVisitedRooms] = useState<string[]>([]);
-  if (draftAccount !== auth.profile?.id) { setDraftAccount(auth.profile?.id); setGoalDraft(null); setVisitedRooms([]); if (draftAccount) game.consumeResumeSession(); }
+  if (draftAccount !== auth.profile?.id) { setDraftAccount(auth.profile?.id); setGoalDraft(null); setVisitedRooms([]); }
   const [wrapScope, setWrapScope] = useState<{ owner: string; room: string } | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -539,8 +540,7 @@ function DuoTimerContent() {
           onSignOut={handleSignOut}
           onAccountDeleted={async () => {
             localStorage.removeItem("duodoro_profile");
-            localStorage.removeItem("duodoro:session");
-            sessionStorage.removeItem("duodoro:session");
+            clearSavedRoom();
             await sb.auth.signOut({ scope: "local" });
             router.replace("/");
           }}
