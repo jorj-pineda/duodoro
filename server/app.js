@@ -126,6 +126,11 @@ const io = new Server(server, {
 });
 
 io.engine.on('connection', connection => admission.get(connection.request)?.bind(connection));
+// A page opens its transports one after another. Its sign-ins can arrive, or
+// finish, in any order, and one transport can carry two of them.
+const transportOrder = new WeakMap();
+let transportsOpened = 0;
+io.engine.on('connection', connection => transportOrder.set(connection, ++transportsOpened));
 io.engine.on('connection_error', ({ req }) => admission.get(req)?.release());
 function connectionLimitError(result) {
   const error = new Error('Too many connections. Wait a moment and retry.');
@@ -941,9 +946,8 @@ io.on('connection', (socket) => {
   if (typeof page !== 'string') return;
   for (const id of presence.socketsFor(socket.userId)) {
     const other = io.sockets.sockets.get(id);
-    if (id === socket.id || other?.handshake.auth.page !== page) continue;
-    // Sign-in checks can finish out of order.
-    const older = other.handshake.issued > socket.handshake.issued ? socket : other;
+    if (other?.handshake.auth.page !== page || other.conn === socket.conn) continue;
+    const older = transportOrder.get(other.conn) > transportOrder.get(socket.conn) ? socket : other;
     older.disconnect(true);
   }
 });

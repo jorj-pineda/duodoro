@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { io as connect } from 'socket.io-client';
+import { io as connect, Manager } from 'socket.io-client';
 import { createRealtimeApp } from './app';
 import { createLogger, createMetrics } from './observability';
 const apps = new Set(), clients = new Set();
@@ -458,12 +458,35 @@ it("closes a page's older connection even when that one finishes signing in last
   const { url } = await boot({ supabase: db });
   const signingIn = client(url, 'owner', {}, false, 'page-1');
   await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
-  await new Promise(resolve => setTimeout(resolve, 10));
   const newer = await client(url, 'owner', {}, false, 'page-1');
   finish(); const older = await signingIn;
   await vi.waitFor(() => expect(older.connected).toBe(false));
   await new Promise(resolve => newer.emit('get_online_friends', { friendIds: [] }, resolve));
   expect(newer.connected).toBe(true);
+});
+it("closes a page's older connection even when its sign-in request arrives last", async () => {
+  const { url } = await boot({ supabase: database() });
+  const transport = new Manager(url, { autoConnect: false, reconnection: false, transports: ['websocket'] });
+  await new Promise((resolve, reject) => transport.open(error => error ? reject(error) : resolve()));
+  const newer = await client(url, 'owner', {}, false, 'page-1');
+  const older = transport.socket('/', { auth: newer.auth }); clients.add(older);
+  const closed = once(older, 'disconnect'); older.connect(); await closed;
+  await new Promise(resolve => newer.emit('get_online_friends', { friendIds: [] }, resolve));
+  expect(newer.connected).toBe(true);
+});
+// The app can ask to connect again while its first sign-in is being checked.
+it('keeps a connection that signs in twice', async () => {
+  const db = database(), verify = db.auth.getUser.getMockImplementation(), held = [];
+  db.auth.getUser.mockImplementation(token => new Promise(resolve => held.push(() => resolve(verify(token)))));
+  const { url, app } = await boot({ supabase: db });
+  const signingIn = client(url, 'owner', {}, false, 'page-1');
+  await vi.waitFor(() => expect(held).toHaveLength(1));
+  const [socket] = [...clients]; socket.connect();
+  await vi.waitFor(() => expect(held).toHaveLength(2));
+  for (const finish of held) finish();
+  await signingIn; await vi.waitFor(() => expect(app.io.sockets.sockets.size).toBe(2));
+  await new Promise(resolve => socket.emit('get_online_friends', { friendIds: [] }, resolve));
+  expect(socket.connected).toBe(true);
 });
 describe('an interrupted join through an invite link', () => {
   // Opens a room and holds the guest's first focus read, or lets it through.
