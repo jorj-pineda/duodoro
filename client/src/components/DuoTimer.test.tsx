@@ -77,6 +77,7 @@ vi.mock("./GameScreen", () => ({
   ),
 }));
 
+import { writeSavedRoom } from "@/lib/savedRoom";
 import DuoTimer from "./DuoTimer";
 
 const click = async (name: string) => {
@@ -125,7 +126,7 @@ describe("DuoTimer room navigation", () => {
 
   it("resumes the held room once after a reload", async () => {
     server.presence = ROOM;
-    localStorage.setItem("duodoro:session", ROOM);
+    writeSavedRoom(ROOM, "user-1");
     await openConnectedHome();
     expect(await screen.findByRole("button", { name: "Return to dashboard" })).toBeInTheDocument();
     expect(server.joins).toEqual([ROOM]);
@@ -174,7 +175,7 @@ describe("DuoTimer room navigation", () => {
 
   it("offers the held room again, without retrying by itself, when the server is too busy to resume it", async () => {
     server.presence = ROOM;
-    localStorage.setItem("duodoro:session", ROOM);
+    writeSavedRoom(ROOM, "user-1");
     await openConnectedHome();
     await screen.findByRole("button", { name: "Return to dashboard" });
     await act(async () => fire("session_error", { message: "Server is busy. Try again shortly.", refused: "join_session" }));
@@ -188,12 +189,10 @@ describe("DuoTimer room navigation", () => {
 
   it("does not carry a room the server was too busy to resume over to the next account", async () => {
     server.presence = ROOM;
-    localStorage.setItem("duodoro:session", ROOM);
+    writeSavedRoom(ROOM, "user-1");
     await openConnectedHome();
     await screen.findByRole("button", { name: "Return to dashboard" });
     await act(async () => fire("session_error", { message: "Server is busy. Try again shortly.", refused: "join_session" }));
-    localStorage.clear();
-    sessionStorage.clear();
     server.presence = null;
     await act(async () => server.switchAccount("user-2"));
     act(() => fire("connect"));
@@ -206,9 +205,8 @@ describe("DuoTimer room navigation", () => {
     await click("Focus");
     await screen.findByRole("button", { name: "Return to dashboard" });
     await click("Return to dashboard");
-    // Another tab signs out and in again, which clears the saved room.
+    // Another tab signs out and in again. It cannot clear this tab's copy.
     localStorage.clear();
-    sessionStorage.clear();
     server.presence = null;
     await act(async () => server.switchAccount("user-2"));
     act(() => fire("connect"));
@@ -218,7 +216,7 @@ describe("DuoTimer room navigation", () => {
 
   it.each(["Invite link is invalid or expired", "Session is full"])("returns to the user's own room when an invite link fails: %s", async (message) => {
     // The profile does not know the room, so only the saved copy can help.
-    localStorage.setItem("duodoro:session", ROOM);
+    writeSavedRoom(ROOM, "user-1");
     sessionStorage.setItem("duodoro:pending-share-invite", "A".repeat(43));
     await openConnectedHome();
     await waitFor(() => expect(server.joins).toEqual([undefined]));

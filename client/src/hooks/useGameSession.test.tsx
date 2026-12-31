@@ -55,6 +55,9 @@ function createFakeSocket() {
     fire(ev: string, ...args: unknown[]) {
       (handlers.get(ev) ?? []).forEach((f) => f(...args));
     },
+    listeners(ev: string) {
+      return handlers.get(ev) ?? [];
+    },
     listenerCount(ev: string) {
       return (handlers.get(ev) ?? []).length;
     },
@@ -90,6 +93,7 @@ import { playSound } from "@/lib/sounds";
 vi.mock("@/lib/focusNotifications", () => ({ notifyFocusComplete: vi.fn().mockResolvedValue(undefined) }));
 import { notifyFocusComplete } from "@/lib/focusNotifications";
 
+import { writeSavedRoom } from "@/lib/savedRoom";
 import { useGameSession } from "./useGameSession";
 import { useGameTitle } from "./useGameTitle";
 import { useSessionClock } from "./useSessionClock";
@@ -583,7 +587,8 @@ describe("useGameSession connection lifecycle", () => {
   // that reads socketRef.current on mount sees null. Handlers registered that
   // way are silently never attached.
   it("reads a closed-tab resume id from localStorage", () => {
-    localStorage.setItem("duodoro:session", "3f2504e0-4f89-41d3-9a0c-0305e82c3301");
+    writeSavedRoom("3f2504e0-4f89-41d3-9a0c-0305e82c3301", profile.id);
+    sessionStorage.clear();
     const { result } = renderHook(() => useGameSession(profile));
     expect(result.current.resumeSessionId).toBe(
       "3f2504e0-4f89-41d3-9a0c-0305e82c3301",
@@ -603,7 +608,8 @@ describe("useGameSession connection lifecycle", () => {
   });
 
   it("keeps a valid sessionStorage id when localStorage has none", () => {
-    sessionStorage.setItem("duodoro:session", "3f2504e0-4f89-41d3-9a0c-0305e82c3301");
+    writeSavedRoom("3f2504e0-4f89-41d3-9a0c-0305e82c3301", profile.id);
+    localStorage.clear();
     const { result } = renderHook(() => useGameSession(profile));
     expect(result.current.resumeSessionId).toBe(
       "3f2504e0-4f89-41d3-9a0c-0305e82c3301",
@@ -658,6 +664,48 @@ describe("useGameSession connection lifecycle", () => {
     expect(result.current.sessionStarted).toBe(false);
     expect(result.current.sessionError?.message).toContain("Room ended");
     expect(localStorage.getItem("duodoro:session")).toBeNull();
+  });
+
+  describe("when the account changes", () => {
+    const nextProfile: Profile = { ...profile, id: "user-2", username: "alex", display_name: "Alex" };
+    const renderAccount = async () => {
+      const view = renderHook(({ current }) => useGameSession(current), {
+        initialProps: { current: profile as Profile | null },
+      });
+      await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+      act(() => fakeSocket.connect());
+      return view;
+    };
+
+    it("does not save a room that is confirmed after signing out", async () => {
+      const { rerender } = await renderAccount();
+      const [confirmRoom] = fakeSocket.listeners("session_created");
+      rerender({ current: null });
+      act(() => confirmRoom({ sessionId: "late-room" }));
+      expect(localStorage.getItem("duodoro:session")).toBeNull();
+      expect(sessionStorage.getItem("duodoro:session")).toBeNull();
+    });
+
+    it("does not put the next account back in a room the last one was switching from", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const { result, rerender } = await renderAccount();
+      act(() => fakeSocket.fire("session_created", { sessionId: "first-room" }));
+      act(() => result.current.joinSession("second-room", DEFAULT_AVATAR));
+
+      rerender({ current: nextProfile });
+      act(() => fakeSocket.fire("session_created", { sessionId: "next-room" }));
+      act(() => fakeSocket.fire("session_error", { message: "Session not found" }));
+      expect(result.current.sessionId).toBe("");
+    });
+
+    it("does not send an invite the last account was waiting to send", async () => {
+      const { result, rerender } = await renderAccount();
+      act(() => result.current.sendInvite("friend-1", DEFAULT_AVATAR));
+
+      rerender({ current: nextProfile });
+      act(() => fakeSocket.fire("session_created", { sessionId: "next-room" }));
+      expect(fakeSocket.emittedNames()).not.toContain("send_invite");
+    });
   });
 
   it("shows delayed focus history until the server confirms replay", async () => {
