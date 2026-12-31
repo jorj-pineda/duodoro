@@ -345,7 +345,8 @@ for exercising the deployed client → server → database flow.
       while it reads the database. If the connection dropped or the user left
       first, that held seat made their next join say "Session is full". A user's
       own overlapping joins now share one seat (`reservePlayerSlot` in
-      `server/session.js`). See `abuseAdmission.test.js` and `session.test.js`.
+      `server/session.js`). A reconnecting player's seat is held too, so a third
+      person can't take it while their old connection leaves. See `abuseAdmission.test.js` and `session.test.js`.
 - [x] **21. No invite to a closed or full room** — `send_invite` in
       `server/socialHandlers.js` treated a closed room as no room and sent the
       invite anyway; it now refuses. It also checks for a free seat again after the
