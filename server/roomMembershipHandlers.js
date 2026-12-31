@@ -240,7 +240,7 @@ function registerRoomMembershipHandlers({
     }
 
     // Read this now: a player's old connection can leave during the focus read.
-    const enteredByLink = slot.newcomer
+    const seatLink = slot.newcomer
       ? (joiningByLink ? shareToken : null)
       : session.players[findPlayerByUserId(session, userId)].enteredByLink;
 
@@ -290,7 +290,7 @@ function registerRoomMembershipHandlers({
         petStage,
         focusSeconds: focusSeconds ?? previousPlayer?.focusSeconds ?? null,
         petAccessory,
-        enteredByLink,
+        enteredByLink: seatLink ?? previousPlayer?.enteredByLink,
       });
 
       if (userId) setPresence(userId, sessionId, session.world);
