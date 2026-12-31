@@ -171,4 +171,31 @@ describe("DuoTimer room navigation", () => {
     expect(await screen.findByRole("button", { name: "Return to dashboard" })).toBeInTheDocument();
     expect(server.joins).toEqual([ROOM]);
   });
+
+  it("offers the held room again, without retrying by itself, when the server is too busy to resume it", async () => {
+    server.presence = ROOM;
+    localStorage.setItem("duodoro:session", ROOM);
+    await openConnectedHome();
+    await screen.findByRole("button", { name: "Return to dashboard" });
+    await act(async () => fire("session_error", { message: "Server is busy. Try again shortly.", refused: "join_session" }));
+    expect(screen.getByRole("button", { name: "Return to session" })).toBeInTheDocument();
+    expect(server.joins).toEqual([ROOM]);
+
+    await click("Return to session");
+    expect(screen.getByRole("button", { name: "Return to dashboard" })).toBeInTheDocument();
+    expect(server.joins).toEqual([ROOM, ROOM]);
+  });
+
+  it("does not carry a room the server was too busy to resume over to the next account", async () => {
+    server.presence = ROOM;
+    localStorage.setItem("duodoro:session", ROOM);
+    await openConnectedHome();
+    await screen.findByRole("button", { name: "Return to dashboard" });
+    await act(async () => fire("session_error", { message: "Server is busy. Try again shortly.", refused: "join_session" }));
+    server.presence = null;
+    await act(async () => server.switchAccount("user-2"));
+    act(() => fire("connect"));
+    expect(await screen.findByRole("button", { name: "Focus" })).toBeInTheDocument();
+    expect(server.joins).toEqual([ROOM]);
+  });
 });

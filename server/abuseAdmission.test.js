@@ -83,6 +83,24 @@ it('meters every event including payload-free messages across reconnects and dis
   const again = await client(url, 'flood-owner'); const secondClose = once(again, 'disconnect'); again.emit('register_user'); await secondClose;
   const innocent = await client(url, 'other-owner'); innocent.emit('request_sync'); expect(innocent.connected).toBe(true);
 });
+it.each(['join_session', 'create_session'])('always tells an overloaded client that its %s was refused', async event => {
+  const { url } = await boot({ supabase: database(), abuseOptions: { limits: { eventsGlobal: [1, 60_000] } } });
+  const socket = await client(url, 'owner'); const errors = []; socket.on('session_error', error => errors.push(error));
+  // The first event spends the budget, and the second uses up the notice.
+  socket.emit('register_user'); socket.emit('request_sync'); socket.emit('request_sync');
+  await vi.waitFor(() => expect(errors).toHaveLength(1));
+  socket.emit(event, { sessionId: '11111111-1111-4111-8111-111111111111', avatar, displayName: 'Owner' });
+  await vi.waitFor(() => expect(errors).toEqual([
+    { message: 'Server is busy. Try again shortly.' }, { message: 'Server is busy. Try again shortly.', refused: event },
+  ]));
+});
+it('names the join it refuses when an account runs out of its own event budget', async () => {
+  const { url } = await boot({ supabase: database(), abuseOptions: { limits: { events: [2, 60_000] } } });
+  const socket = await client(url, 'owner'); const refused = once(socket, 'session_error');
+  socket.emit('register_user'); socket.emit('request_sync');
+  socket.emit('join_session', { sessionId: '11111111-1111-4111-8111-111111111111', avatar, displayName: 'Owner' });
+  expect(await refused).toMatchObject({ refused: 'join_session' });
+});
 it('throttles HTTP with retry guidance, leaves probes reachable, and emits aggregate metrics without IP/token payloads', async () => {
   const { url, logs, metrics } = await boot({ abuseOptions: { limits: { httpIp: [1, 60_000] } } });
   expect((await fetch(url)).status).toBe(200);
