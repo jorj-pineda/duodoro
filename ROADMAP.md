@@ -341,6 +341,16 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **16. Adding a friend works for a new user** — Four breaks found by driving
+      the friends flow with two new accounts. The tag a new user saw and copied was
+      the generated one, because each step of the onboarding save merged into the
+      profile from the last render; `useAuth.ts` now merges into the latest profile.
+      Retrying a failed first save claimed the username a second time and was
+      refused; the form now shows the claimed tag. A search that found nobody showed
+      a blank panel; it now says so, and accepts `@name#0000`. Invite only appeared
+      on hover, so phones never showed it; it is always visible and 44px tall. See
+      `useFriendSearch.ts`, `FriendsPanel.tsx`, `FriendsOnlineSection.tsx` and
+      `friend-adding.spec.ts`.
 - [x] **12b. Companion growth progress and larger levels** — Session controls
       and round recaps show private saved-focus progress, time to the next
       level, and a dismissible milestone after a confirmed completed save.

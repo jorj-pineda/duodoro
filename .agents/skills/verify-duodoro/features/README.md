@@ -30,8 +30,9 @@ Each file has an H1 and one paragraph, then four H2 sections in this order: `Sub
 - [Personal goals](./personal-goals.md): add, edit, complete and delete from Home, and the same list in a room.
 - [Focus session](./focus-session.md): solo Pomodoro and Flow, start, stop and leave.
 - [Duo room](./duo-room.md): invite link, two synchronized participants and a completed round.
+- [Friends](./friends.md): own tag, search, requests and direct room invites.
 - [Stats and history](./stats-history.md): totals and session history after a completed round.
 
 ## Not mapped yet
 
-Friends and direct invites, postcards, shared goals and dates, weekly plan, intentions and reflections, companions, account settings. `client/e2e-auth/*.spec.ts` drives these and shows their accessible names.
+Postcards, shared goals and dates, weekly plan, intentions and reflections, companions, account settings. `client/e2e-auth/*.spec.ts` drives these and shows their accessible names.
