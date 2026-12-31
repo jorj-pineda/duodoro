@@ -57,7 +57,14 @@ function registerSocialHandlers({
       socket.emit('invite_error', { message: 'Session is full' });
       return;
     }
-    if (!(await areFriends(socket.userId, targetUserId))) {
+    let friends;
+    try {
+      friends = await areFriends(socket.userId, targetUserId);
+    } catch {
+      socket.emit('invite_error', { message: 'Server is busy. Try again shortly.' });
+      return;
+    }
+    if (!friends) {
       socket.emit('invite_error', { message: 'You can only invite friends' });
       return;
     }

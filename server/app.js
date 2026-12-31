@@ -365,11 +365,12 @@ async function getFriendIds(userId) {
 
 // Dev mode (no Supabase) has no friendship data at all; treat everyone as
 // friends there so local development isn't blocked by an unanswerable check.
+// Throws when friendship cannot be checked, so the caller can say so.
 async function areFriends(userId, otherUserId) {
   if (!supabase) return true;
   if (!userId || !otherUserId) return false;
   if (userId === otherUserId) return true;
-  const friendIds = await getFriendIds(userId);
+  const friendIds = await readFriendIds(userId);
   return friendIds.includes(otherUserId.toLowerCase());
 }
 
