@@ -341,6 +341,12 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **23. Deleting an account cancels its unfinished joins** — A join that
+      finished just after its account was deleted could still enter the room, and
+      make it three people if someone had taken the freed seat. A create could
+      open a room the same way. `removeUserFromLiveSessions` in `server/app.js`
+      now abandons both, and ignores new requests while the account's
+      connections close. See `abuseAdmission.test.js`.
 - [x] **22. An interrupted join no longer blocks the retry** — A join holds a seat
       while it reads the database. If the connection dropped or the user left
       first, that held seat made their next join say "Session is full". A user's
