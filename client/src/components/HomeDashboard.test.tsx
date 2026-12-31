@@ -93,6 +93,7 @@ function homeProps(
     activeSessionId: overrides.activeSessionId,
     socketRef: overrides.socketRef ?? { current: null },
     onFocus,
+    onNewSession: overrides.onNewSession ?? vi.fn(),
     onOpenPremium,
     onRejoinSession: overrides.onRejoinSession ?? vi.fn(),
     onJoinSession: overrides.onJoinSession ?? vi.fn(),

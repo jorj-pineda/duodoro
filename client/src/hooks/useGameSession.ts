@@ -607,6 +607,7 @@ export function useGameSession(profile: Profile | null) {
   // ── Session actions ─────────────────────────────────────────────────────
   // Counts the user's own room changes, so slow work can tell it was overtaken.
   const roomMovesRef = useRef(0);
+  // Leave the current room first: this only opens one.
   const createSession = useCallback(
     (avatar: AvatarConfig, inviteUserId: string | null = null) => {
       const socket = socketRef.current;
@@ -614,22 +615,6 @@ export function useGameSession(profile: Profile | null) {
       roomMovesRef.current++;
       // Only this room may send the invite, never a later one.
       pendingOutboundInvite.current = inviteUserId;
-      if (sessionId) {
-        socket.emit("leave_session", { sessionId });
-        setSessionStarted(false);
-        observedPhaseRef.current = "waiting";
-        setCompletedRounds(0);
-        setRoundRecap(null);
-        setIntentions({ current: {}, next: {} });
-        setReactions([]);
-        setCompanionFocusSeconds(null);
-        setCompanionGrewTo(null);
-        setBreakExtension(null);
-        breakStartRef.current = null;
-        setPhase("waiting");
-        setPlayers({});
-        setSessionId("");
-      }
       // Optimistic, so the scene doesn't flash forest while sync_state is in
       // flight. The server assigns the real one from the same clock and it
       // arrives moments later; the only way the two disagree is a create that
@@ -648,7 +633,7 @@ export function useGameSession(profile: Profile | null) {
       pendingRoomRequestRef.current = { event: "create_session", payload, delivery: "queued" };
       socket.emit("create_session", payload);
     },
-    [profile, sessionId, socketRef],
+    [profile, socketRef],
   );
 
   const joinSession = useCallback(

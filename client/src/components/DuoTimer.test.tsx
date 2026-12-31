@@ -81,9 +81,9 @@ vi.mock("./FriendsPanel", () => ({
     ["friend-1", "friend-2"].map((id) => <button key={id} onClick={() => props.onInviteFriend(id)}>{`Invite ${id}`}</button>),
 }));
 vi.mock("./HomeDashboard", () => ({
-  default: (props: { activeSessionId?: string; onRejoinSession: () => void; onFocus: () => void; onInvite: (id: string) => void }) =>
+  default: (props: { activeSessionId?: string; onRejoinSession: () => void; onNewSession: () => void; onFocus: () => void; onInvite: (id: string) => void }) =>
     props.activeSessionId
-      ? <><button onClick={props.onRejoinSession}>Return to session</button><button onClick={props.onFocus}>New session</button></>
+      ? <><button onClick={props.onRejoinSession}>Return to session</button><button onClick={props.onNewSession}>New session</button></>
       : <><button onClick={props.onFocus}>Focus</button><button onClick={() => props.onInvite("friend-1")}>Invite</button></>,
 }));
 vi.mock("./GameScreen", () => ({
@@ -278,8 +278,7 @@ describe("DuoTimer room navigation", () => {
     await click("New session");
     expect(await screen.findByRole("button", { name: "Leave room" })).toBeInTheDocument();
     expect(server.joins).toEqual([]);
-    expect(server.moves[0]).toBe("leave_session");
-    expect(server.moves.at(-1)).toBe("create_session");
+    expect(server.moves).toEqual(["leave_session", "create_session"]);
   });
 
   it("opens a new room instead of the held one, and does not go back to it later", async () => {

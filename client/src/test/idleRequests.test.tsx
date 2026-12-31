@@ -47,7 +47,7 @@ const profile: Profile = {
 };
 const noop = () => {};
 const home = <HomeDashboard profile={profile} socketRef={{ current: null }} connectionState="connected"
-  onFocus={noop} onOpenPremium={noop} onRejoinSession={noop} onJoinSession={noop} onInvite={noop}
+  onFocus={noop} onNewSession={noop} onOpenPremium={noop} onRejoinSession={noop} onJoinSession={noop} onInvite={noop}
   onEditAvatar={noop} onChangeUsername={noop} onChangeDisplayName={noop} onSignOut={noop}
   onAccountDeleted={noop} onOpenFriends={noop} onOpenStats={noop} />;
 
