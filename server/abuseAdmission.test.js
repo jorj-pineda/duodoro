@@ -429,7 +429,7 @@ it('ignores a new room request from a deleted account before its sockets close',
 describe('an interrupted join through an invite link', () => {
   // Opens a room and holds the guest's first focus read, or lets it through.
   async function linkedRoom(holdRead) {
-    const db = database(); const held = {};
+    const db = database(); const held = {}, friends = [];
     const { app, url } = await boot({ supabase: db });
     const host = await client(url, 'host'), guest = await client(url, 'guest');
     const opened = once(host, 'session_created'); host.emit('create_session', { avatar, displayName: 'Host' });
@@ -437,7 +437,7 @@ describe('an interrupted join through an invite link', () => {
     const { token } = await new Promise(resolve => host.emit('create_share_invite', { sessionId }, resolve));
     db.rpc.mockImplementation((name, { target }) => name === 'total_focus_seconds' && target === 'guest' && holdRead && !held.finish
       ? new Promise(resolve => { held.finish = () => resolve({ data: 0, error: null }); })
-      : Promise.resolve({ data: name === 'list_accepted_friend_ids' ? [] : 0, error: null }));
+      : Promise.resolve({ data: name === 'list_accepted_friend_ids' ? friends : 0, error: null }));
     const open = async (socket) => {
       const answer = Promise.race([once(socket, 'session_error'), once(socket, 'sync_state')]);
       socket.emit('join_session', { shareToken: token, avatar, displayName: 'Guest' });
@@ -446,7 +446,7 @@ describe('an interrupted join through an invite link', () => {
     };
     const start = () => guest.emit('join_session', { shareToken: token, avatar, displayName: 'Guest' });
     const gone = () => vi.waitFor(() => expect(app.io.sockets.sockets.size).toBe(1));
-    return { url, host, guest, held, open, start, gone };
+    return { url, host, guest, held, open, start, gone, friends, room: sessionId };
   }
 
   it.each(['before', 'after'])('lets the same user open the link again %s the abandoned join ends', async when => {
@@ -477,6 +477,27 @@ describe('an interrupted join through an invite link', () => {
     expect(await open(other)).toBe('Invite link is invalid or expired');
     const again = await client(url, 'guest');
     expect(await open(again)).toEqual([host.id, again.id]);
+  });
+
+  it('does not revive a used link when its user leaves and comes back another way', async () => {
+    const { url, host, guest, open, room, friends } = await linkedRoom(false);
+    expect(await open(guest)).toEqual([host.id, guest.id]);
+    const left = once(host, 'player_left'); guest.emit('leave_session'); await left;
+    friends.push('host');
+    const back = once(guest, 'sync_state'); guest.emit('join_session', { sessionId: room, avatar, displayName: 'Guest' }); await back;
+    const otherTab = await client(url, 'guest');
+    expect(await open(otherTab)).toBe('Invite link is invalid or expired');
+  });
+
+  it("keeps a seated user's link working for them after a newer link is used", async () => {
+    const { url, host, guest, open, room } = await linkedRoom(false);
+    await open(guest);
+    const left = once(guest, 'player_left'); host.emit('leave_session'); await left;
+    const { token } = await new Promise(resolve => guest.emit('create_share_invite', { sessionId: room }, resolve));
+    const third = await client(url, 'third');
+    const joined = once(third, 'sync_state'); third.emit('join_session', { shareToken: token, avatar, displayName: 'Third' }); await joined;
+    const otherTab = await client(url, 'guest');
+    expect((await open(otherTab)).sort()).toEqual([otherTab.id, third.id].sort());
   });
 
   it('does not let a used link back in after the user leaves', async () => {
