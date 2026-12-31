@@ -426,6 +426,32 @@ it('ignores a new room request from a deleted account before its sockets close',
   expect(Object.keys((await answer).players ?? {})).toEqual([host.id, third.id]);
 });
 
+it('turns away a tab that was still signing in when its account was deleted', async () => {
+  const db = database(); const verify = db.auth.getUser.getMockImplementation(); const held = [];
+  const { app, url } = await boot({ supabase: db });
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { sub: 'guest', session_id: 'session', exp: now + 3600, amr: [{ method: 'oauth', timestamp: now }] };
+  const guest = await client(url, 'guest', { auth: { token: `test.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.stub` } });
+  // Both checks succeed at Auth before the deletion, but answer after it.
+  let hold = true;
+  db.auth.getUser.mockImplementation(async token => {
+    const answer = await verify(token);
+    if (hold) await new Promise(resolve => held.push(resolve));
+    return answer;
+  });
+  const signingIn = client(url, 'guest', {}, true).catch(error => error), other = client(url, 'other');
+  await vi.waitFor(() => expect(held).toHaveLength(2));
+  hold = false;
+  db.auth.admin = { deleteUser: async () => ({ error: null }) };
+  const closed = once(guest, 'disconnect');
+  expect(await guest.timeout(2000).emitWithAck('delete_account', { confirmation: 'DELETE' })).toEqual({ ok: true });
+  await closed;
+  held.forEach(answer => answer());
+  expect((await other).connected).toBe(true);
+  expect((await signingIn).message).toBe('Invalid or expired token');
+  expect([...app.io.sockets.sockets.values()].map(socket => socket.userId)).toEqual(['other']);
+});
+
 it('limits repeated deletion requests across tabs and acknowledges the refusal', async () => {
   const { url } = await boot({ supabase: database() });
   const first = await client(url, 'same-owner');
