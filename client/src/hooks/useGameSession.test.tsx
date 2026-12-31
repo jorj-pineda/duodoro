@@ -131,6 +131,19 @@ const setVisibility = (state: "visible" | "hidden") => {
   });
 };
 
+/** Sends an invite and answers the server's online check with `online`. */
+async function invite(result: { current: ReturnType<typeof useGameSession> }, online: string[]) {
+  let outcome: string | undefined;
+  await act(async () => {
+    const sending = result.current.sendInvite("friend-1", DEFAULT_AVATAR);
+    const asked = fakeSocket.emitted.at(-1);
+    expect(asked).toMatchObject({ ev: "get_online_friends", payload: { friendIds: ["friend-1"] } });
+    asked!.callback!(online);
+    outcome = await sending;
+  });
+  return outcome;
+}
+
 describe("useGameSession connection lifecycle", () => {
   beforeEach(() => {
     vi.mocked(playSound).mockClear();
@@ -700,11 +713,64 @@ describe("useGameSession connection lifecycle", () => {
 
     it("does not send an invite the last account was waiting to send", async () => {
       const { result, rerender } = await renderAccount();
-      act(() => result.current.sendInvite("friend-1", DEFAULT_AVATAR));
+      await invite(result, ["friend-1"]);
 
       rerender({ current: nextProfile });
       act(() => fakeSocket.fire("session_created", { sessionId: "next-room" }));
       expect(fakeSocket.emittedNames()).not.toContain("send_invite");
+    });
+  });
+
+  describe("inviting a friend", () => {
+    async function connected() {
+      const view = renderHook(() => useGameSession(profile));
+      await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+      act(() => fakeSocket.connect());
+      return view;
+    }
+
+    it("opens no room for a friend who is offline", async () => {
+      const { result } = await connected();
+      expect(await invite(result, [])).toBe("offline");
+      expect(fakeSocket.emittedNames()).not.toContain("create_session");
+      expect(fakeSocket.emittedNames()).not.toContain("send_invite");
+      expect(result.current.inviteSentName).toBeNull();
+    });
+
+    it("opens a room for a friend who is online, then invites them to it", async () => {
+      const { result } = await connected();
+      expect(await invite(result, ["friend-1"])).toBe("sent");
+      act(() => fakeSocket.fire("session_created", { sessionId: "room-1" }));
+      expect(fakeSocket.emitted.find(({ ev }) => ev === "send_invite")).toMatchObject({
+        payload: { targetUserId: "friend-1", sessionId: "room-1" },
+      });
+    });
+
+    it("invites once when the button is tapped twice", async () => {
+      const { result } = await connected();
+      const first = result.current.sendInvite("friend-1", DEFAULT_AVATAR);
+      expect(await result.current.sendInvite("friend-1", DEFAULT_AVATAR)).toBe("ignored");
+      act(() => fakeSocket.emitted.at(-1)!.callback!(["friend-1"]));
+      await act(async () => { await first; });
+      expect(fakeSocket.emittedNames().filter((name) => name === "create_session")).toHaveLength(1);
+    });
+
+    it("says so when the server cannot be asked", async () => {
+      const { result } = await connected();
+      act(() => fakeSocket.disconnect());
+      expect(await result.current.sendInvite("friend-1", DEFAULT_AVATAR)).toBe("unavailable");
+    });
+
+    it("drops an invite whose account changed before the answer", async () => {
+      const { result, rerender } = renderHook(({ current }) => useGameSession(current), { initialProps: { current: profile } });
+      await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+      act(() => fakeSocket.connect());
+      const sending = result.current.sendInvite("friend-1", DEFAULT_AVATAR);
+      const { callback } = fakeSocket.emitted.at(-1)!;
+      rerender({ current: { ...profile, id: "someone-else" } });
+      callback!(["friend-1"]);
+      expect(await sending).toBe("ignored");
+      expect(fakeSocket.emittedNames()).not.toContain("create_session");
     });
   });
 
