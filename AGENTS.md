@@ -25,6 +25,7 @@ package; the root `package.json` and lockfile are legacy, not a workspace manage
 | `server/` | CommonJS Node.js, Express, Socket.IO and Redis focus recovery |
 | `shared/socketContract.d.ts`, `shared/socketContract.js` | Canonical event types and runtime event-name lists for both packages |
 | `supabase/migrations/`, `supabase/tests/` | Timestamped SQL source of truth and pgTAP schema contract |
+| `.agents/skills/verify-duodoro/` | Skill that launches the app locally, drives it as one or two users and captures evidence; read its `SKILL.md` before proving user-facing behavior |
 | `docs/` | Database/deployment verification, observability and release checklists; some local documents are gitignored |
 | `.github/workflows/ci.yml` | Database, server, client and browser smoke jobs |
 | `docker-compose.yml`, package Dockerfiles | Local/self-hosted setup; current production uses Vercel and Render |
