@@ -42,7 +42,7 @@ function createSessionState(world, hostSocketId) {
     // server-only: the room UUID is not permission to join, and sync payloads
     // must never leak a token to every participant automatically.
     shareInvite: null,
-    // The last link someone took: { token, expiresAt, userId, entered }.
+    // The link of a join in flight: { token, expiresAt, userId }.
     claimedShareInvite: null,
   };
 }
@@ -76,38 +76,34 @@ function findSessionByShareInvite(sessions, token, now = Date.now()) {
 // Take the link for one user. Their own overlapping joins share the claim.
 function consumeShareInvite(session, token, userId, now = Date.now()) {
   const claim = session.claimedShareInvite;
-  if (claim && !claim.entered && claim.token === token && claim.userId === userId) {
-    return claim.expiresAt > now;
-  }
+  if (claim?.token === token && claim.userId === userId) return claim.expiresAt > now;
   if (!hasValidShareInvite(session, token, now)) return false;
-  session.claimedShareInvite = { ...session.shareInvite, userId, entered: false };
+  session.claimedShareInvite = { ...session.shareInvite, userId };
   session.shareInvite = null;
   return true;
 }
 
-// A claimed link still finds the room for the user who claimed it, for as long
-// as they hold a seat. Their connection may have dropped before they heard back.
-// Until they are in the room, it still expires like any other link.
-function findSessionByClaimedShareInvite(sessions, token, userId, now = Date.now()) {
+// A taken link still finds the room for the user who took it: while they are
+// joining, until it expires, and then for as long as they keep the seat it got
+// them. Their connection may have dropped before they heard back.
+function findSessionByOwnShareInvite(sessions, token, userId, now = Date.now()) {
   if (typeof token !== "string" || !token || !userId) return null;
-  return Object.values(sessions).find((session) =>
-    session.claimedShareInvite?.token === token &&
-    session.claimedShareInvite.userId === userId &&
-    (findPlayerByUserId(session, userId) ||
-      (session.pendingJoinUserIds.has(userId) && session.claimedShareInvite.expiresAt > now))) ?? null;
+  return Object.values(sessions).find((session) => {
+    const claim = session.claimedShareInvite;
+    return (claim?.token === token && claim.userId === userId && claim.expiresAt > now) ||
+      session.players[findPlayerByUserId(session, userId)]?.enteredByLink === token;
+  }) ?? null;
 }
 
-// Call when a join ends. The link is spent for good once its user has been in
-// the room; if their last join in flight ends without that, it works again.
+// Call when a join ends. The link is spent once its user is in the room. If
+// their last join in flight ends without that, it works again.
 function settleShareInvite(session, userId) {
   const claim = session.claimedShareInvite;
-  if (!claim || claim.entered || claim.userId !== userId) return;
-  if (findPlayerByUserId(session, userId)) {
-    claim.entered = true;
-  } else if (!session.pendingJoinUserIds.has(userId)) {
-    session.shareInvite ??= { token: claim.token, expiresAt: claim.expiresAt };
-    session.claimedShareInvite = null;
-  }
+  if (claim?.userId !== userId) return;
+  const entered = Boolean(findPlayerByUserId(session, userId));
+  if (!entered && session.pendingJoinUserIds.has(userId)) return;
+  session.claimedShareInvite = null;
+  if (!entered) session.shareInvite ??= { token: claim.token, expiresAt: claim.expiresAt };
 }
 
 function beginFocusRound(
@@ -167,7 +163,7 @@ function isInvited(session, userId) {
   return Boolean(userId) && session.invitedUserIds.has(userId);
 }
 
-function addPlayer(session, socketId, { avatar, displayName, userId, pet, petName, petStage, focusSeconds, petAccessory = null }) {
+function addPlayer(session, socketId, { avatar, displayName, userId, pet, petName, petStage, focusSeconds, petAccessory = null, enteredByLink = null }) {
   const safePet = pet || null;
   const player = session.players[socketId] = {
     avatar,
@@ -186,6 +182,8 @@ function addPlayer(session, socketId, { avatar, displayName, userId, pet, petNam
     // The owner's choice stays private; partners only see what it has earned.
     petAccessoryChoice: petAccessory,
     petAccessory: null,
+    // Server-only: the invite link that got them this seat, if any.
+    enteredByLink,
     disconnected: false,
   };
   refreshPetAccessory(player);
@@ -218,9 +216,9 @@ function occupiedSeats(session) {
  * Hold one of the room's two seats while a user's join is in flight.
  *
  * Every successful call must be released once, with the slot it returned,
- * whether the join succeeds or fails. A user's own overlapping joins share one seat until the last of them
- * ends, so an interrupted join neither blocks its retry nor gives the retry's
- * seat away. A player reconnecting holds the seat they have, even if their old
+ * whether the join succeeds or fails. A user's own overlapping joins share one
+ * seat until the last of them ends, so an interrupted join neither blocks its
+ * retry nor gives the retry's seat away. A player reconnecting holds the seat they have, even if their old
  * connection leaves first. `newcomer` is false for them, because they need no
  * invite.
  */
@@ -326,7 +324,7 @@ function findUserSessions(sessions, userId) {
 }
 
 function publicPlayer(player) {
-  const { focusSeconds: _focusSeconds, petAccessoryChoice: _petAccessoryChoice, ...rest } = player;
+  const { focusSeconds: _focusSeconds, petAccessoryChoice: _petAccessoryChoice, enteredByLink: _enteredByLink, ...rest } = player;
   return rest;
 }
 
@@ -361,7 +359,7 @@ module.exports = {
   hasValidShareInvite,
   findSessionByShareInvite,
   consumeShareInvite,
-  findSessionByClaimedShareInvite,
+  findSessionByOwnShareInvite,
   settleShareInvite,
   beginFocusRound,
   completeFocusRound,

@@ -3,7 +3,7 @@ const {
   createShareInvite,
   findSessionByShareInvite,
   consumeShareInvite,
-  findSessionByClaimedShareInvite,
+  findSessionByOwnShareInvite,
   settleShareInvite,
   addPlayer,
   removePlayer,
@@ -188,7 +188,7 @@ function registerRoomMembershipHandlers({
     let sessionId;
     if (joiningByLink) {
       session = findSessionByShareInvite(sessions, shareToken)
-        ?? findSessionByClaimedShareInvite(sessions, shareToken, userId);
+        ?? findSessionByOwnShareInvite(sessions, shareToken, userId);
       sessionId = session?.id;
     } else {
       sessionId = parsedSessionId;
@@ -285,6 +285,7 @@ function registerRoomMembershipHandlers({
         petStage,
         focusSeconds: focusSeconds ?? previousPlayer?.focusSeconds ?? null,
         petAccessory,
+        enteredByLink: joiningByLink && slot.newcomer ? shareToken : previousPlayer?.enteredByLink,
       });
 
       if (userId) setPresence(userId, sessionId, session.world);

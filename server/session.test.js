@@ -7,7 +7,7 @@ import {
   findSessionByShareInvite,
   consumeShareInvite,
   settleShareInvite,
-  findSessionByClaimedShareInvite,
+  findSessionByOwnShareInvite,
   beginFocusRound,
   completeFocusRound,
   updateRoundRecap,
@@ -251,12 +251,13 @@ describe("share invite tokens", () => {
     reservePlayerSlot(s, "u2");
     consumeShareInvite(s, token, "u2", 1_001);
 
-    expect(findSessionByClaimedShareInvite(sessions, token, "u2", expiresAt - 1)).toBe(s);
-    expect(findSessionByClaimedShareInvite(sessions, token, "u2", expiresAt)).toBe(null);
+    expect(findSessionByOwnShareInvite(sessions, token, "u2", expiresAt - 1)).toBe(s);
+    expect(findSessionByOwnShareInvite(sessions, token, "u2", expiresAt)).toBe(null);
     expect(consumeShareInvite(s, token, "u2", expiresAt)).toBe(false);
-    addPlayer(s, "partner", { avatar: {}, displayName: "B", userId: "u2" });
-    expect(findSessionByClaimedShareInvite(sessions, token, "u2", expiresAt)).toBe(s);
-    expect(findSessionByClaimedShareInvite(sessions, token, "u3", 1_002)).toBe(null);
+    addPlayer(s, "partner", { avatar: {}, displayName: "B", userId: "u2", enteredByLink: token });
+    expect(findSessionByOwnShareInvite(sessions, token, "u2", expiresAt)).toBe(s);
+    expect(JSON.stringify(buildSyncPayload(s, "partner"))).not.toContain(token);
+    expect(findSessionByOwnShareInvite(sessions, token, "u3", 1_002)).toBe(null);
   });
 
   it("goes back only when the user's last join ends, and still expires on time", () => {
