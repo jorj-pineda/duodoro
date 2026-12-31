@@ -80,7 +80,8 @@ function DuoTimerContent() {
   const [intentionEditing, setIntentionEditing] = useState(false);
   const [goalDraft, setGoalDraft] = useState<{ owner: string; text: string; revision?: string } | null>(null);
   const [draftAccount, setDraftAccount] = useState(auth.profile?.id);
-  if (draftAccount !== auth.profile?.id) { setDraftAccount(auth.profile?.id); setGoalDraft(null); }
+  const [visitedRooms, setVisitedRooms] = useState<string[]>([]);
+  if (draftAccount !== auth.profile?.id) { setDraftAccount(auth.profile?.id); setGoalDraft(null); setVisitedRooms([]); }
   const [wrapScope, setWrapScope] = useState<{ owner: string; room: string } | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -98,7 +99,6 @@ function DuoTimerContent() {
   );
   const shareJoinAttemptRef = useRef<string | null>(null);
   const resumingRef = useRef(false);
-  const attemptedPresenceResumeRef = useRef<string | null>(null);
 
   const showError = (message: string) => {
     setErrorToast(message);
@@ -116,6 +116,14 @@ function DuoTimerContent() {
 
   const { appStep, setAppStep, profile, myAvatar, isPremium, displayName, sb, refreshProfilePresence } =
     auth;
+
+  // The profile can name a room for a while after it is over for this page, and
+  // Home only reads it on arrival. So it can point to a room this page has not
+  // been in, but never back to one it left or was refused.
+  if (game.sessionId && !visitedRooms.includes(game.sessionId)) setVisitedRooms((rooms) => [...rooms, game.sessionId]);
+  const profileRoomId = profile?.current_session_id ?? null;
+  const resumableRoomId =
+    game.resumeSessionId || (profileRoomId && !visitedRooms.includes(profileRoomId) ? profileRoomId : null);
 
   const shortcutScreen = !!profile && (appStep === "home" || appStep === "game");
   const hasIntentionDraft = intentionEditing || Boolean(profile && goalDraft?.owner === profile.id);
@@ -153,10 +161,8 @@ function DuoTimerContent() {
       setAppStep("game");
       return;
     }
-    const resumeId =
-      game.resumeSessionId || profile?.current_session_id || null;
-    if (resumeId) {
-      handleJoinSession(resumeId);
+    if (resumableRoomId) {
+      handleJoinSession(resumableRoomId);
       return;
     }
     handleCreateSession();
@@ -177,11 +183,8 @@ function DuoTimerContent() {
   };
 
   const handleRejoinSession = () => {
-    const sid =
-      game.sessionId || game.resumeSessionId || profile?.current_session_id;
-    if (!sid) return;
-    if (!game.sessionId) handleJoinSession(sid);
-    else setAppStep("game");
+    if (game.sessionId) setAppStep("game");
+    else if (resumableRoomId) handleJoinSession(resumableRoomId);
   };
 
   const handleLeaveSession = () => {
@@ -221,15 +224,9 @@ function DuoTimerContent() {
   // empty game screen reading "Setting up…". Show it and send them home.
   useEffect(() => {
     if (!game.sessionError) return;
-    if (attemptedPresenceResumeRef.current) {
-      attemptedPresenceResumeRef.current = null;
-    }
     const expiredShareLink =
       game.sessionError === "Invite link is invalid or expired";
-    const fallbackSid =
-      expiredShareLink
-        ? game.resumeSessionId || profile?.current_session_id || null
-        : null;
+    const fallbackSid = expiredShareLink ? resumableRoomId : null;
     if (shareJoinAttemptRef.current) {
       shareJoinAttemptRef.current = null;
       clearPendingShareInvite();
@@ -291,30 +288,16 @@ function DuoTimerContent() {
   useEffect(() => {
     if (appStep !== "home" || pendingShareInvite) return;
     if (game.connectionState !== "connected") return;
-    if (game.sessionId) {
-      // Already in a room, so there is nothing to resume. The profile can still
-      // name this room just after the user leaves it, so don't resume it then.
-      attemptedPresenceResumeRef.current = game.sessionId;
-      return;
-    }
-    const storedId = game.resumeSessionId;
-    const presenceId = profile?.current_session_id ?? null;
-    const sid = storedId || presenceId;
-    if (!sid) return;
     // Share-invite redeem already waits for a live socket. Resume used to
     // emit immediately, consume the stored id, and miss the 60s grace window
     // whenever connectSocket() was still awaiting getSession(). A closed tab
     // also wipes sessionStorage, so fall back to localStorage and the profile
-    // presence column the server still holds during grace. Retry if a stale
-    // cached profile pointed at a different session than the live row.
-    if (!storedId) {
-      if (attemptedPresenceResumeRef.current === sid) return;
-      attemptedPresenceResumeRef.current = sid;
-    }
+    // presence column the server still holds during grace.
+    if (game.sessionId || !resumableRoomId) return;
     resumingRef.current = true;
-    game.joinSession(sid, myAvatar);
-    if (storedId) game.consumeResumeSession();
-  }, [appStep, game, myAvatar, pendingShareInvite, profile?.current_session_id]);
+    game.joinSession(resumableRoomId, myAvatar);
+    if (game.resumeSessionId) game.consumeResumeSession();
+  }, [appStep, game, myAvatar, pendingShareInvite, resumableRoomId]);
   useEffect(() => {
     if (resumingRef.current && game.sessionId && appStep === "home") {
       resumingRef.current = false;
@@ -538,10 +521,7 @@ function DuoTimerContent() {
           key={profile?.id}
           profile={profile!}
           activeSessionId={
-            game.sessionId ||
-            game.resumeSessionId ||
-            profile?.current_session_id ||
-            undefined
+            game.sessionId || resumableRoomId || undefined
           }
           socketRef={game.socketRef}
           connectionState={game.connectionState}

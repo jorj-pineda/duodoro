@@ -9,6 +9,8 @@ const { ROOM, server } = vi.hoisted(() => ({
   ROOM: "11111111-1111-4111-8111-111111111111",
   server: {
     presence: null as string | null,
+    presenceClearsLate: false,
+    switchAccount: (() => {}) as (id: string) => void,
     joins: [] as string[],
     handlers: new Map<string, ((...args: unknown[]) => void)[]>(),
   },
@@ -34,7 +36,7 @@ vi.mock("socket.io-client", () => ({
         server.presence = ROOM;
         server.handlers.get("session_created")?.forEach((handler) => handler({ sessionId: ROOM }));
       }
-      if (event === "leave_session") server.presence = null;
+      if (event === "leave_session" && !server.presenceClearsLate) server.presence = null;
     },
   }),
 }));
@@ -51,6 +53,7 @@ vi.mock("@/hooks/useAuth", async () => {
     useAuth: () => {
       const [appStep, setAppStep] = useState<AppStep>("home");
       const [profile, setProfile] = useState({ id: "user-1", username: "jorge", current_session_id: null } as Profile);
+      server.switchAccount = (id) => setProfile((current) => ({ ...current, id, current_session_id: null }));
       const refreshProfilePresence = useCallback(async () => {
         const current_session_id = server.presence;
         setProfile((current) => ({ ...current, current_session_id }));
@@ -91,6 +94,7 @@ async function openConnectedHome() {
 describe("DuoTimer room navigation", () => {
   beforeEach(() => {
     server.presence = null;
+    server.presenceClearsLate = false;
     server.joins = [];
     server.handlers.clear();
     localStorage.clear();
@@ -123,6 +127,47 @@ describe("DuoTimer room navigation", () => {
     server.presence = ROOM;
     localStorage.setItem("duodoro:session", ROOM);
     await openConnectedHome();
+    expect(await screen.findByRole("button", { name: "Return to dashboard" })).toBeInTheDocument();
+    expect(server.joins).toEqual([ROOM]);
+  });
+
+  it("stays out of a room the user left while the profile still names it", async () => {
+    server.presenceClearsLate = true;
+    await openConnectedHome();
+    await click("Focus");
+    await click("Leave room");
+    await click("Focus");
+    expect(await screen.findByRole("button", { name: "Return to dashboard" })).toBeInTheDocument();
+    expect(server.joins).toEqual([]);
+  });
+
+  it("stays on Home when a server restart ends the room", async () => {
+    await openConnectedHome();
+    await click("Focus");
+    await click("Return to dashboard");
+    await screen.findByRole("button", { name: "Return to session" });
+    await act(async () => fire("session_error", { message: "Room ended during a server restart. Check History for your focus time." }));
+    expect(screen.getByRole("button", { name: "Focus" })).toBeInTheDocument();
+    expect(server.joins).toEqual([]);
+  });
+
+  it("tries a room known only from the profile once, and gives up when it is refused", async () => {
+    server.presence = ROOM;
+    await openConnectedHome();
+    expect(await screen.findByRole("button", { name: "Return to dashboard" })).toBeInTheDocument();
+    await act(async () => fire("session_error", { message: "Session not found" }));
+    expect(await screen.findByRole("button", { name: "Focus" })).toBeInTheDocument();
+    expect(server.joins).toEqual([ROOM]);
+  });
+
+  it("resumes a room for the next account even if the last one left it", async () => {
+    await openConnectedHome();
+    await click("Focus");
+    await click("Leave room");
+    await screen.findByRole("button", { name: "Focus" });
+    server.presence = ROOM;
+    await act(async () => server.switchAccount("user-2"));
+    act(() => fire("connect"));
     expect(await screen.findByRole("button", { name: "Return to dashboard" })).toBeInTheDocument();
     expect(server.joins).toEqual([ROOM]);
   });
