@@ -206,6 +206,10 @@ function DuoTimerContent() {
   };
 
   const handleSendInvite = async (targetUserId: string) => {
+    if (game.sessionId && game.playerCount >= 2) {
+      showError("Your room is full.");
+      return;
+    }
     const outcome = await game.sendInvite(targetUserId, myAvatar);
     if (outcome === "sent" && !game.sessionId) setAppStep("game");
     if (outcome === "unavailable") showError("Couldn't send the invite. Check your connection and try again.");

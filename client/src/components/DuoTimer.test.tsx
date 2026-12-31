@@ -200,6 +200,20 @@ describe("DuoTimer room navigation", () => {
     expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
   });
 
+  it("offers no link from a room that is already full", async () => {
+    server.friendOnline = false;
+    await openConnectedHome();
+    await click("Focus");
+    act(() => fire("sync_state", {
+      sessionId: ROOM, mode: "pomodoro", phase: "waiting", completedRounds: 0, phaseStartTime: null,
+      focusDuration: 1500, breakDuration: 300,
+      players: { "sock-1": { avatar: DEFAULT_AVATAR, displayName: "Jorge" }, "sock-2": { avatar: DEFAULT_AVATAR, displayName: "Alex" } },
+    }));
+    await click("Invite friend-1");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your room is full");
+  });
+
   it("takes a ready link away when its room is gone", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     server.friendOnline = false;
