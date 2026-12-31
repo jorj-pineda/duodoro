@@ -36,7 +36,8 @@ function createSessionState(world, hostSocketId) {
     // New joins reserve a seat before awaiting focus-history reads. Without a
     // synchronous reservation, two joins can both see one player, both await,
     // and then both enter what is meant to be a two-person room.
-    pendingJoinUserIds: new Set(),
+    // userId -> how many of that user's joins are still in flight.
+    pendingJoinUserIds: new Map(),
     // One opaque bearer invite for the remaining seat. It is deliberately
     // server-only: the room UUID is not permission to join, and sync payloads
     // must never leak a token to every participant automatically.
@@ -178,26 +179,33 @@ function findPlayerByUserId(session, userId) {
  *
  * Existing participants do not consume another seat when reconnecting. The
  * returned `reserved` flag tells the caller whether it owns a pending entry
- * that must be released after the join succeeds or fails.
+ * that must be released after the join succeeds or fails. A user's own
+ * overlapping joins share one seat until the last of them ends, so an
+ * interrupted join neither blocks its retry nor gives the retry's seat away.
  */
 function reservePlayerSlot(session, userId) {
   if (!userId) return { ok: false, reserved: false };
   if (findPlayerByUserId(session, userId)) {
     return { ok: true, reserved: false };
   }
-  if (session.pendingJoinUserIds.has(userId)) {
-    return { ok: false, reserved: false };
+  const inFlight = session.pendingJoinUserIds.get(userId);
+  if (inFlight) {
+    session.pendingJoinUserIds.set(userId, inFlight + 1);
+    return { ok: true, reserved: true };
   }
   const occupied = Object.keys(session.players).length + session.pendingJoinUserIds.size;
   if (occupied >= MAX_SESSION_PLAYERS) {
     return { ok: false, reserved: false };
   }
-  session.pendingJoinUserIds.add(userId);
+  session.pendingJoinUserIds.set(userId, 1);
   return { ok: true, reserved: true };
 }
 
 function releasePlayerSlot(session, userId) {
-  return session.pendingJoinUserIds.delete(userId);
+  const inFlight = session.pendingJoinUserIds.get(userId);
+  if (inFlight > 1) session.pendingJoinUserIds.set(userId, inFlight - 1);
+  else session.pendingJoinUserIds.delete(userId);
+  return Boolean(inFlight);
 }
 
 function hasOpenPlayerSlot(session) {
