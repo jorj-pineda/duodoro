@@ -6,6 +6,7 @@ import {
   hasValidShareInvite,
   findSessionByShareInvite,
   consumeShareInvite,
+  settleShareInvite,
   beginFocusRound,
   completeFocusRound,
   updateRoundRecap,
@@ -218,9 +219,43 @@ describe("share invite tokens", () => {
     const s = createSessionState("forest", "host");
     const invite = createShareInvite(s, 1_000, "one-use-token");
 
+    expect(consumeShareInvite(s, invite.token, "u2", 1_001)).toBe(true);
+    expect(consumeShareInvite(s, invite.token, "u3", 1_002)).toBe(false);
+    expect(buildSyncPayload(s)).not.toHaveProperty("claimedShareInvite");
     expect(buildSyncPayload(s)).not.toHaveProperty("shareInvite");
-    expect(consumeShareInvite(s, invite.token, 1_001)).toBe(true);
-    expect(consumeShareInvite(s, invite.token, 1_002)).toBe(false);
+  });
+
+  it("stays used once its user has been in the room, even if a later join is interrupted", () => {
+    const s = createSessionState("forest", "host");
+    const invite = createShareInvite(s, 1_000, "one-use-token");
+    const join = () => reservePlayerSlot(s, "u2");
+    const end = () => { releasePlayerSlot(s, "u2"); settleShareInvite(s, "u2"); };
+
+    join();
+    consumeShareInvite(s, invite.token, "u2", 1_001);
+    addPlayer(s, "partner", { avatar: {}, displayName: "B", userId: "u2" });
+    end();
+    removePlayer(s, "partner");
+    join();
+    expect(consumeShareInvite(s, invite.token, "u2", 1_002)).toBe(false);
+    end();
+    expect(hasValidShareInvite(s, invite.token, 1_003)).toBe(false);
+  });
+
+  it("goes back only when the user's last join ends, and still expires on time", () => {
+    const s = createSessionState("forest", "host");
+    const invite = createShareInvite(s, 1_000, "one-use-token");
+    const end = () => { releasePlayerSlot(s, "u2"); settleShareInvite(s, "u2"); };
+
+    for (let i = 0; i < 2; ++i) {
+      reservePlayerSlot(s, "u2");
+      expect(consumeShareInvite(s, invite.token, "u2", 1_001)).toBe(true);
+    }
+    end();
+    expect(hasValidShareInvite(s, invite.token, 1_002)).toBe(false);
+    end();
+    expect(hasValidShareInvite(s, invite.token, 1_002)).toBe(true);
+    expect(hasValidShareInvite(s, invite.token, invite.expiresAt)).toBe(false);
   });
 });
 

@@ -3,6 +3,8 @@ const {
   createShareInvite,
   findSessionByShareInvite,
   consumeShareInvite,
+  findSessionByClaimedShareInvite,
+  settleShareInvite,
   addPlayer,
   removePlayer,
   findPlayerByUserId,
@@ -185,7 +187,8 @@ function registerRoomMembershipHandlers({
     let session;
     let sessionId;
     if (joiningByLink) {
-      session = findSessionByShareInvite(sessions, shareToken);
+      session = findSessionByShareInvite(sessions, shareToken)
+        ?? findSessionByClaimedShareInvite(sessions, shareToken, userId);
       sessionId = session?.id;
     } else {
       sessionId = parsedSessionId;
@@ -229,7 +232,7 @@ function registerRoomMembershipHandlers({
     }
 
     // Claim a bearer invite in the same synchronous section as its seat.
-    if (joiningByLink && slot.newcomer && !consumeShareInvite(session, shareToken)) {
+    if (joiningByLink && slot.newcomer && !consumeShareInvite(session, shareToken, userId)) {
       releasePlayerSlot(session, userId);
       refuse('join_session', 'Invite link is invalid or expired');
       reportJoinRejection('share_invite_consumed', sessionId, userId);
@@ -304,6 +307,7 @@ function registerRoomMembershipHandlers({
       socket.emit('sync_state', buildSyncPayload(session, socket.id));
     } finally {
       releasePlayerSlot(session, userId);
+      settleShareInvite(session, userId);
     }
   });
 }

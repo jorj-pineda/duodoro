@@ -42,6 +42,8 @@ function createSessionState(world, hostSocketId) {
     // server-only: the room UUID is not permission to join, and sync payloads
     // must never leak a token to every participant automatically.
     shareInvite: null,
+    // The last link someone took: { token, expiresAt, userId, entered }.
+    claimedShareInvite: null,
   };
 }
 
@@ -71,10 +73,37 @@ function findSessionByShareInvite(sessions, token, now = Date.now()) {
   return null;
 }
 
-function consumeShareInvite(session, token, now = Date.now()) {
+// Take the link for one user. Their own overlapping joins share the claim.
+function consumeShareInvite(session, token, userId, now = Date.now()) {
+  const claim = session.claimedShareInvite;
+  if (claim && !claim.entered && claim.token === token && claim.userId === userId) return true;
   if (!hasValidShareInvite(session, token, now)) return false;
+  session.claimedShareInvite = { ...session.shareInvite, userId, entered: false };
   session.shareInvite = null;
   return true;
+}
+
+// A claimed link still finds the room for the user who claimed it, for as long
+// as they hold a seat. Their connection may have dropped before they heard back.
+function findSessionByClaimedShareInvite(sessions, token, userId) {
+  if (typeof token !== "string" || !token || !userId) return null;
+  return Object.values(sessions).find((session) =>
+    session.claimedShareInvite?.token === token &&
+    session.claimedShareInvite.userId === userId &&
+    (session.pendingJoinUserIds.has(userId) || findPlayerByUserId(session, userId))) ?? null;
+}
+
+// Call when a join ends. The link is spent for good once its user has been in
+// the room; if their last join in flight ends without that, it works again.
+function settleShareInvite(session, userId) {
+  const claim = session.claimedShareInvite;
+  if (!claim || claim.entered || claim.userId !== userId) return;
+  if (findPlayerByUserId(session, userId)) {
+    claim.entered = true;
+  } else if (!session.pendingJoinUserIds.has(userId)) {
+    session.shareInvite ??= { token: claim.token, expiresAt: claim.expiresAt };
+    session.claimedShareInvite = null;
+  }
 }
 
 function beginFocusRound(
@@ -324,6 +353,8 @@ module.exports = {
   hasValidShareInvite,
   findSessionByShareInvite,
   consumeShareInvite,
+  findSessionByClaimedShareInvite,
+  settleShareInvite,
   beginFocusRound,
   completeFocusRound,
   updateRoundRecap,
