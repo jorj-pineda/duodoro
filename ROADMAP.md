@@ -341,6 +341,10 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **20. No invite for a room the sender left** — The friendship check takes a
+      moment, and leaving during it still sent the invite. `send_invite` in
+      `server/socialHandlers.js` now checks again that the sender is in the room.
+      See `abuseAdmission.test.js` and `accountSocialHandlers.test.js`.
 - [x] **19. A stalled database no longer holds up Focus** — Opening or joining a
       room waits for the user's focus total, and that read had no time limit.
       `server/boundedFetch.js` now ends it after 5 seconds, like the sign-in
