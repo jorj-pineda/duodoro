@@ -219,8 +219,8 @@ function registerRoomMembershipHandlers({
       return;
     }
 
-    // Reserve synchronously before the focus read. Existing users bypass the
-    // new-seat count so reconnecting to a full room remains valid.
+    // Reserve synchronously before the focus read. Existing users already have
+    // a seat, so reconnecting to a full room remains valid.
     const slot = reservePlayerSlot(session, userId);
     if (!slot.ok) {
       refuse('join_session', 'Session is full');
@@ -229,7 +229,7 @@ function registerRoomMembershipHandlers({
     }
 
     // Claim a bearer invite in the same synchronous section as its seat.
-    if (joiningByLink && slot.reserved && !consumeShareInvite(session, shareToken)) {
+    if (joiningByLink && slot.newcomer && !consumeShareInvite(session, shareToken)) {
       releasePlayerSlot(session, userId);
       refuse('join_session', 'Invite link is invalid or expired');
       reportJoinRejection('share_invite_consumed', sessionId, userId);
@@ -303,7 +303,7 @@ function registerRoomMembershipHandlers({
       });
       socket.emit('sync_state', buildSyncPayload(session, socket.id));
     } finally {
-      if (slot.reserved) releasePlayerSlot(session, userId);
+      releasePlayerSlot(session, userId);
     }
   });
 }

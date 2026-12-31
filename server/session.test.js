@@ -251,9 +251,9 @@ describe("two-person seat reservations", () => {
     addPlayer(s, "host", { avatar: {}, displayName: "A", userId: "u1" });
 
     expect(hasOpenPlayerSlot(s)).toBe(true);
-    expect(reservePlayerSlot(s, "u2")).toEqual({ ok: true, reserved: true });
+    expect(reservePlayerSlot(s, "u2")).toEqual({ ok: true, newcomer: true });
     expect(hasOpenPlayerSlot(s)).toBe(false);
-    expect(reservePlayerSlot(s, "u3")).toEqual({ ok: false, reserved: false });
+    expect(reservePlayerSlot(s, "u3")).toEqual({ ok: false, newcomer: true });
   });
 
   it("allows an existing participant to reconnect to a full room", () => {
@@ -262,7 +262,7 @@ describe("two-person seat reservations", () => {
     addPlayer(s, "partner", { avatar: {}, displayName: "B", userId: "u2" });
 
     expect(hasOpenPlayerSlot(s)).toBe(false);
-    expect(reservePlayerSlot(s, "u2")).toEqual({ ok: true, reserved: false });
+    expect(reservePlayerSlot(s, "u2")).toEqual({ ok: true, newcomer: false });
   });
 
   it("releases a failed join so another user can take the seat", () => {
@@ -280,7 +280,7 @@ describe("two-person seat reservations", () => {
     addPlayer(s, "host", { avatar: {}, displayName: "A", userId: "u1" });
 
     expect(reservePlayerSlot(s, "u2").ok).toBe(true);
-    expect(reservePlayerSlot(s, "u2")).toEqual({ ok: true, reserved: true });
+    expect(reservePlayerSlot(s, "u2")).toEqual({ ok: true, newcomer: true });
     expect(s.pendingJoinUserIds.size).toBe(1);
 
     // An abandoned join ending must not give away the seat its retry holds.
