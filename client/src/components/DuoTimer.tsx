@@ -15,6 +15,7 @@ import { useQuietFocus } from "@/hooks/useQuietFocus";
 import { useAccountPreferenceSync } from "@/hooks/useAccountPreferenceSync";
 import { useAuth } from "@/hooks/useAuth";
 import { useGameSession } from "@/hooks/useGameSession";
+import { clearSavedRoom } from "@/lib/savedRoom";
 import {
   clearPendingShareInvite,
   readPendingShareInvite,
@@ -539,8 +540,7 @@ function DuoTimerContent() {
           onSignOut={handleSignOut}
           onAccountDeleted={async () => {
             localStorage.removeItem("duodoro_profile");
-            localStorage.removeItem("duodoro:session");
-            sessionStorage.removeItem("duodoro:session");
+            clearSavedRoom();
             await sb.auth.signOut({ scope: "local" });
             router.replace("/");
           }}
