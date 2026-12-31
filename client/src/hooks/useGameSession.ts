@@ -248,14 +248,16 @@ export function useGameSession(profile: Profile | null) {
           socket.emit("request_sync");
           return;
         }
-        if (roomIsOver) {
+        if (target === SHARE_JOIN_PENDING) {
+          // The link named some other room, so a saved room is still the user's.
+        } else if (roomIsOver) {
           clearSavedRoom();
           setResumeSessionId(null);
         } else if (returning && target) {
           // The server was only too busy. The user's round may still be running
           // there, so keep the room for "Return to session".
           setResumeSessionId(target);
-        } else if (target !== SHARE_JOIN_PENDING) {
+        } else {
           // Storage already names the room we tried, which was never ours.
           clearSavedRoom();
         }
