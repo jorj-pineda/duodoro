@@ -81,7 +81,7 @@ function DuoTimerContent() {
   const [goalDraft, setGoalDraft] = useState<{ owner: string; text: string; revision?: string } | null>(null);
   const [draftAccount, setDraftAccount] = useState(auth.profile?.id);
   const [visitedRooms, setVisitedRooms] = useState<string[]>([]);
-  if (draftAccount !== auth.profile?.id) { setDraftAccount(auth.profile?.id); setGoalDraft(null); setVisitedRooms([]); }
+  if (draftAccount !== auth.profile?.id) { setDraftAccount(auth.profile?.id); setGoalDraft(null); setVisitedRooms([]); if (draftAccount) game.consumeResumeSession(); }
   const [wrapScope, setWrapScope] = useState<{ owner: string; room: string } | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -293,11 +293,12 @@ function DuoTimerContent() {
     // whenever connectSocket() was still awaiting getSession(). A closed tab
     // also wipes sessionStorage, so fall back to localStorage and the profile
     // presence column the server still holds during grace.
-    if (game.sessionId || !resumableRoomId) return;
+    // Try each room once. After a refusal, going back is the user's choice.
+    if (game.sessionId || !resumableRoomId || visitedRooms.includes(resumableRoomId)) return;
     resumingRef.current = true;
     game.joinSession(resumableRoomId, myAvatar);
     if (game.resumeSessionId) game.consumeResumeSession();
-  }, [appStep, game, myAvatar, pendingShareInvite, resumableRoomId]);
+  }, [appStep, game, myAvatar, pendingShareInvite, resumableRoomId, visitedRooms]);
   useEffect(() => {
     if (resumingRef.current && game.sessionId && appStep === "home") {
       resumingRef.current = false;
