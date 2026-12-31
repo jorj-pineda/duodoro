@@ -14,6 +14,7 @@ const { ROOM, server } = vi.hoisted(() => ({
     joins: [] as string[],
     friendOnline: true,
     creates: 0,
+    moves: [] as string[],
     losesCreate: false,
     holdsLink: false,
     heldChecks: null as null | (() => void)[],
@@ -43,6 +44,7 @@ vi.mock("socket.io-client", () => ({
       }
       if (event === "create_share_invite" && !server.holdsLink) answer?.({ ok: true, token: "t".repeat(43) });
       if (event === "create_session") server.creates++;
+      if (event === "leave_session" || event === "create_session") server.moves.push(event);
       if (event === "join_session") server.joins.push(payload.sessionId);
       if (event === "create_session" && !server.losesCreate) {
         server.presence = ROOM;
@@ -81,7 +83,7 @@ vi.mock("./FriendsPanel", () => ({
 vi.mock("./HomeDashboard", () => ({
   default: (props: { activeSessionId?: string; onRejoinSession: () => void; onFocus: () => void; onInvite: (id: string) => void }) =>
     props.activeSessionId
-      ? <button onClick={props.onRejoinSession}>Return to session</button>
+      ? <><button onClick={props.onRejoinSession}>Return to session</button><button onClick={props.onFocus}>New session</button></>
       : <><button onClick={props.onFocus}>Focus</button><button onClick={() => props.onInvite("friend-1")}>Invite</button></>,
 }));
 vi.mock("./GameScreen", () => ({
@@ -116,6 +118,7 @@ describe("DuoTimer room navigation", () => {
     server.joins = [];
     server.friendOnline = true;
     server.creates = 0;
+    server.moves = [];
     server.losesCreate = false;
     server.holdsLink = false;
     server.heldChecks = null;
@@ -262,6 +265,32 @@ describe("DuoTimer room navigation", () => {
     await click("Return to dashboard");
     await click("Return to session");
     server.joins = [];
+    await click("Leave room");
+    expect(await screen.findByRole("button", { name: "Focus" })).toBeInTheDocument();
+    expect(server.joins).toEqual([]);
+  });
+
+  it("leaves the current room for a new one from New session", async () => {
+    await openConnectedHome();
+    await click("Focus");
+    await click("Return to dashboard");
+    server.moves = [];
+    await click("New session");
+    expect(await screen.findByRole("button", { name: "Leave room" })).toBeInTheDocument();
+    expect(server.joins).toEqual([]);
+    expect(server.moves[0]).toBe("leave_session");
+    expect(server.moves.at(-1)).toBe("create_session");
+  });
+
+  it("opens a new room instead of the held one, and does not go back to it later", async () => {
+    server.presence = ROOM;
+    writeSavedRoom(ROOM, "user-1");
+    await openConnectedHome();
+    await screen.findByRole("button", { name: "Return to dashboard" });
+    await act(async () => fire("session_error", { message: "Server is busy. Try again shortly.", refused: "join_session" }));
+    server.joins = [];
+    await click("New session");
+    expect(server.creates).toBe(1);
     await click("Leave room");
     expect(await screen.findByRole("button", { name: "Focus" })).toBeInTheDocument();
     expect(server.joins).toEqual([]);
