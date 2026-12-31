@@ -101,9 +101,11 @@ function DuoTimerContent() {
   const shareJoinAttemptRef = useRef<string | null>(null);
   const resumingRef = useRef(false);
 
+  const errorToastTimerRef = useRef<number | undefined>(undefined);
   const showError = (message: string) => {
+    window.clearTimeout(errorToastTimerRef.current);
     setErrorToast(message);
-    window.setTimeout(() => setErrorToast(null), 4000);
+    errorToastTimerRef.current = window.setTimeout(() => setErrorToast(null), 4000);
   };
 
   const handleSignOut = async () => {
