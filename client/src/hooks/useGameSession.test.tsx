@@ -1079,6 +1079,71 @@ describe("useGameSession connection lifecycle", () => {
     });
   });
 
+  describe("when creating a new room from an existing one", () => {
+    async function inRoom() {
+      const { result } = renderHook(() => useGameSession(profile));
+      await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+      act(() => fakeSocket.connect());
+      act(() => fakeSocket.fire("session_created", { sessionId: "room-1" }));
+      await waitFor(() => expect(result.current.sessionId).toBe("room-1"));
+      fakeSocket.emitted.length = 0;
+      return result;
+    }
+
+    it("restores the current room and resyncs when the new room is refused", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const result = await inRoom();
+
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      expect(result.current.sessionId).toBe("");
+      expect(fakeSocket.emittedNames()).not.toContain("leave_session");
+
+      act(() => fakeSocket.fire("session_error", { message: "Too many requests, slow down", refused: "create_session" }));
+
+      expect(result.current.sessionId).toBe("room-1");
+      expect(fakeSocket.emittedNames()).toContain("request_sync");
+    });
+
+    it("keeps the rollback target if a sync for the old room arrives before refusal", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const result = await inRoom();
+
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      act(() => fakeSocket.fire("sync_state", {
+        sessionId: "room-1",
+        mode: "pomodoro",
+        phase: "focus",
+        phaseStartTime: Date.now(),
+        focusDuration: 1500,
+        breakDuration: 300,
+        players: {},
+      }));
+      expect(result.current.sessionId).toBe("");
+
+      act(() => fakeSocket.fire("session_error", { message: "Server is busy. Try again shortly.", refused: "create_session" }));
+
+      expect(result.current.sessionId).toBe("room-1");
+      expect(fakeSocket.emittedNames()).toContain("request_sync");
+    });
+
+    it("offers the old room to resume if the connection dropped before the new room was refused", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const result = await inRoom();
+
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      act(() => fakeSocket.disconnect());
+      act(() => fakeSocket.connect());
+      expect(fakeSocket.emittedNames()).not.toContain("join_session");
+      expect(fakeSocket.emitted.filter(({ ev }) => ev === "create_session")).toHaveLength(2);
+
+      act(() => fakeSocket.fire("session_error", { message: "Too many requests, slow down", refused: "create_session" }));
+
+      expect(result.current.sessionId).toBe("");
+      expect(result.current.resumeSessionId).toBe("room-1");
+      expect(fakeSocket.emittedNames()).not.toContain("request_sync");
+    });
+  });
+
   describe("when the connection drops while an invite link is opening", () => {
     async function connected() {
       const { result } = renderHook(() => useGameSession(profile));
