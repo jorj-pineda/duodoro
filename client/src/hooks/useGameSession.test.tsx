@@ -980,6 +980,68 @@ describe("useGameSession connection lifecycle", () => {
     );
   });
 
+  describe("when the connection drops while a room is opening", () => {
+    async function opening() {
+      const { result } = renderHook(() => useGameSession(profile));
+      await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+      act(() => fakeSocket.connect());
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      return result;
+    }
+    const creates = () => fakeSocket.emitted.filter(({ ev }) => ev === "create_session");
+    const drop = () => {
+      act(() => fakeSocket.disconnect());
+      act(() => fakeSocket.connect());
+    };
+
+    it("asks for the room again", async () => {
+      await opening();
+      drop();
+      expect(creates()).toHaveLength(2);
+      expect(creates()[1].payload).toEqual(creates()[0].payload);
+    });
+
+    it("asks again after every drop until the room opens", async () => {
+      await opening();
+      drop();
+      drop();
+      expect(creates()).toHaveLength(3);
+      act(() => fakeSocket.fire("session_created", { sessionId: "room-1" }));
+      drop();
+      expect(creates()).toHaveLength(3);
+    });
+
+    it.each([
+      ["left", (game: Game) => game.leaveSession()],
+      ["joined another room", (game: Game) => game.joinSession("room-2", DEFAULT_AVATAR)],
+      ["opened an invite link", (game: Game) => game.joinShareInvite("token", DEFAULT_AVATAR)],
+    ])("does not ask again once the user has %s", async (_, move) => {
+      const result = await opening();
+      act(() => move(result.current));
+      drop();
+      expect(creates()).toHaveLength(1);
+    });
+
+    it("does not ask again after the server refused", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      await opening();
+      act(() => fakeSocket.fire("session_error", { message: "Too many requests, slow down", refused: "create_session" }));
+      drop();
+      expect(creates()).toHaveLength(1);
+    });
+
+    // Socket.IO delivers a request made while offline by itself.
+    it("does not repeat a request made while already disconnected", async () => {
+      const { result } = renderHook(() => useGameSession(profile));
+      await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+      act(() => fakeSocket.connect());
+      act(() => fakeSocket.disconnect());
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      act(() => fakeSocket.connect());
+      expect(creates()).toHaveLength(1);
+    });
+  });
+
   // The banner's action used to be a full page reload — the only recovery
   // available when nothing could re-open the socket.
   it("exposes a reconnect() the connection banner can call", async () => {
