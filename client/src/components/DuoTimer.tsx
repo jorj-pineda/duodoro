@@ -291,6 +291,12 @@ function DuoTimerContent() {
   useEffect(() => {
     if (appStep !== "home" || pendingShareInvite) return;
     if (game.connectionState !== "connected") return;
+    if (game.sessionId) {
+      // Already in a room, so there is nothing to resume. The profile can still
+      // name this room just after the user leaves it, so don't resume it then.
+      attemptedPresenceResumeRef.current = game.sessionId;
+      return;
+    }
     const storedId = game.resumeSessionId;
     const presenceId = profile?.current_session_id ?? null;
     const sid = storedId || presenceId;
