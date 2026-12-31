@@ -1169,6 +1169,21 @@ describe("useGameSession connection lifecycle", () => {
 
       expect(result.current.sessionId).toBe("room-2");
     });
+
+    it("does not restore the old room if a server restart ends it while creating a new room", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const result = await inRoom();
+
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      act(() => fakeSocket.fire("session_error", {
+        message: "Room ended during a server restart. Check History for your focus time.",
+      }));
+
+      expect(result.current.sessionId).toBe("");
+      expect(result.current.resumeSessionId).toBeNull();
+      expect(localStorage.getItem("duodoro:session")).toBeNull();
+      expect(fakeSocket.emittedNames()).not.toContain("request_sync");
+    });
   });
 
   describe("when the connection drops while an invite link is opening", () => {
