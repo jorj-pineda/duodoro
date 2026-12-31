@@ -359,6 +359,48 @@ it('applies backpressure to new rounds while preserving Stop and exactly one rec
   expect((await resumed).phase).toBe('focus');
 });
 
+it.each([
+  ['join', 'keeps a deleted account out of the room it was joining, so its seat can be taken'],
+  ['create', 'does not open a room for an account that was deleted'],
+])('%s: %s', async (kind) => {
+  const db = database(); const held = {}; let onThirdReserved = () => {};
+  const { app, url, metrics } = await boot({ supabase: db });
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { sub: 'guest', session_id: 'session', exp: now + 3600, amr: [{ method: 'oauth', timestamp: now }] };
+  const signedIn = { auth: { token: `test.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.stub` } };
+  const host = await client(url, 'host'), third = await client(url, 'third');
+  const joiningTab = await client(url, 'guest', signedIn), deletingTab = await client(url, 'guest', signedIn);
+  const opened = once(host, 'session_created'); host.emit('create_session', { avatar, displayName: 'Host' });
+  const { sessionId } = await opened;
+  db.rpc.mockImplementation((name, { target }) => {
+    if (name === 'list_accepted_friend_ids') return Promise.resolve({ data: ['host'], error: null });
+    if (name !== 'total_focus_seconds' || target === 'host') return Promise.resolve({ data: 0, error: null });
+    return new Promise(resolve => {
+      held[target] = () => resolve({ data: 0, error: null });
+      if (target === 'third') onThirdReserved();
+    });
+  });
+  const payload = { sessionId, avatar, displayName: 'Player' };
+  joiningTab.emit(kind === 'join' ? 'join_session' : 'create_session', payload);
+  await vi.waitFor(() => expect(held.guest).toBeTypeOf('function'));
+
+  // Deletion clears the account's seats, then closes its sockets on the next
+  // tick. This lands in between: the third person takes the seat, and only then
+  // does the deleted account's own read finish.
+  const thirdOnServer = app.io.sockets.sockets.get(third.id);
+  onThirdReserved = () => held.guest();
+  db.auth.admin = { deleteUser: vi.fn(async () => {
+    setImmediate(() => { for (const listener of thirdOnServer.listeners('join_session')) listener(payload); });
+    return { error: null };
+  }) };
+  const closed = once(joiningTab, 'disconnect');
+  expect(await deletingTab.timeout(2000).emitWithAck('delete_account', { confirmation: 'DELETE' })).toEqual({ ok: true });
+  await closed; await vi.waitFor(() => expect(held.third).toBeTypeOf('function'));
+  const joined = once(third, 'sync_state'); held.third();
+  expect(Object.keys((await joined).players)).toEqual([host.id, third.id]);
+  expect(metrics.snapshot().counters.sessions_created_total).toBe(1);
+});
+
 it('limits repeated deletion requests across tabs and acknowledges the refusal', async () => {
   const { url } = await boot({ supabase: database() });
   const first = await client(url, 'same-owner');
