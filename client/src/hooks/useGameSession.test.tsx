@@ -757,6 +757,19 @@ describe("useGameSession connection lifecycle", () => {
       expect(fakeSocket.emittedNames().filter((name) => name === "create_session")).toHaveLength(1);
     });
 
+    it("invites two friends to the same room without waiting between them", async () => {
+      const { result } = await connected();
+      act(() => fakeSocket.fire("session_created", { sessionId: "room-1" }));
+      const both = [result.current.sendInvite("friend-1", DEFAULT_AVATAR), result.current.sendInvite("friend-2", DEFAULT_AVATAR)];
+      const asked = fakeSocket.emitted.filter(({ ev }) => ev === "get_online_friends");
+      await act(async () => {
+        asked.forEach(({ callback }) => callback!(["friend-1", "friend-2"]));
+        await Promise.all(both);
+      });
+      expect(fakeSocket.emitted.filter(({ ev }) => ev === "send_invite").map(({ payload }) => (payload as { targetUserId: string }).targetUserId))
+        .toEqual(["friend-1", "friend-2"]);
+    });
+
     it("says so when the server cannot be asked", async () => {
       const { result } = await connected();
       act(() => fakeSocket.disconnect());

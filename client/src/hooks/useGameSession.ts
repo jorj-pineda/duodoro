@@ -39,7 +39,7 @@ export type { InviteData };
 
 /**
  * `offline` also covers a server that could not look the friend up: it answers
- * both the same way. `ignored`: another invite was being sent, or the user
+ * both the same way. `ignored`: this friend was already being invited, or the user
  * changed room or account before the answer.
  */
 export type InviteOutcome = "sent" | "offline" | "unavailable" | "ignored";
@@ -776,16 +776,16 @@ export function useGameSession(profile: Profile | null) {
 
   // Asks the server first, so that an offline friend never costs the user a room
   // nobody can join. Friend lists on screen can be out of date.
-  const invitingRef = useRef(false);
+  const invitingRef = useRef(new Set<string>());
   const sendInvite = useCallback(
     async (targetUserId: string, avatar: AvatarConfig): Promise<InviteOutcome> => {
       const socket = socketRef.current;
       const account = profile?.id;
       const room = sessionIdRef.current;
       const moves = roomMovesRef.current;
-      if (invitingRef.current) return "ignored";
+      if (invitingRef.current.has(targetUserId)) return "ignored";
       if (!socket?.connected) return "unavailable";
-      invitingRef.current = true;
+      invitingRef.current.add(targetUserId);
       const online = await new Promise<boolean | null>((resolve) => {
         const timeout = window.setTimeout(() => resolve(null), 5_000);
         socket.emit("get_online_friends", { friendIds: [targetUserId] }, (ids) => {
@@ -793,7 +793,7 @@ export function useGameSession(profile: Profile | null) {
           resolve(ids.includes(targetUserId));
         });
       });
-      invitingRef.current = false;
+      invitingRef.current.delete(targetUserId);
       if (profileRef.current?.id !== account || sessionIdRef.current !== room || roomMovesRef.current !== moves) return "ignored";
       if (online === null || socketRef.current !== socket) return "unavailable";
       if (!online) return "offline";
