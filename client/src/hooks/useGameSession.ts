@@ -277,7 +277,10 @@ export function useGameSession(profile: Profile | null) {
       // DuoTimer returns Home on any error without a room, so stop asking.
       const pendingRequest = pendingRoomRequestRef.current;
       pendingRoomRequestRef.current = null;
-      if (refused === "create_session") pendingOutboundInvite.current = null;
+      const createRefused =
+        refused === "create_session" &&
+        pendingRequest?.event === "create_session";
+      if (createRefused) pendingOutboundInvite.current = null;
       setSessionError({ message });
       // When a join or create is refused, restore the room the socket was
       // already in, or clear the optimistic id when there was no previous room,
@@ -289,7 +292,7 @@ export function useGameSession(profile: Profile | null) {
         message === "This session is private" ||
         message === "Session is full" ||
         message === "Invite link is invalid or expired";
-      if (roomIsOver || refused === "join_session" || refused === "create_session") {
+      if (roomIsOver || refused === "join_session" || createRefused) {
         // Nothing pending means the connection hook was rejoining this room.
         const target = pendingJoinSessionIdRef.current || sessionIdRef.current;
         const returning = !pendingJoinSessionIdRef.current || pendingJoinIsReturnRef.current;
@@ -375,12 +378,11 @@ export function useGameSession(profile: Profile | null) {
     });
 
     socket.on("sync_state", (data: SyncPayload) => {
-      if (
-        pendingRoomRequestRef.current?.event === "create_session" &&
-        previousSessionIdRef.current &&
-        data.sessionId === previousSessionIdRef.current
-      ) {
-        return;
+      if (pendingRoomRequestRef.current?.event === "create_session") {
+        if (previousSessionIdRef.current && data.sessionId === previousSessionIdRef.current) {
+          return;
+        }
+        pendingRoomRequestRef.current = null;
       }
       setReactions([]);
       setCompanionFocusSeconds(data.companionFocusSeconds ?? null);
@@ -636,6 +638,7 @@ export function useGameSession(profile: Profile | null) {
       roomMovesRef.current++;
       // Only this room may send the invite, never a later one.
       pendingOutboundInvite.current = inviteUserId;
+      if (pendingRoomRequestRef.current?.event === "create_session") return;
       previousSessionIdRef.current = sessionIdRef.current;
       pendingJoinSessionIdRef.current = "";
       pendingJoinIsReturnRef.current = false;

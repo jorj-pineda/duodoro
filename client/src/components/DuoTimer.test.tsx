@@ -5,8 +5,9 @@ import { DEFAULT_AVATAR } from "@/lib/avatarData";
 import type { Profile } from "@/lib/types";
 
 // The parts of the socket server and the profiles row this screen talks to.
-const { ROOM, server } = vi.hoisted(() => ({
+const { ROOM, ROOM_2, server } = vi.hoisted(() => ({
   ROOM: "11111111-1111-4111-8111-111111111111",
+  ROOM_2: "22222222-2222-4222-8222-222222222222",
   server: {
     presence: null as string | null,
     presenceClearsLate: false,
@@ -48,8 +49,9 @@ vi.mock("socket.io-client", () => ({
       if (event === "leave_session" || event === "create_session") server.moves.push(event);
       if (event === "join_session") server.joins.push(payload.sessionId);
       if (event === "create_session" && !server.losesCreate) {
-        server.presence = ROOM;
-        server.handlers.get("session_created")?.forEach((handler) => handler({ sessionId: ROOM }));
+        const nextRoom = server.presence === ROOM ? ROOM_2 : ROOM;
+        server.presence = nextRoom;
+        server.handlers.get("session_created")?.forEach((handler) => handler({ sessionId: nextRoom }));
       }
       if (event === "leave_session" && !server.presenceClearsLate) server.presence = null;
     },
