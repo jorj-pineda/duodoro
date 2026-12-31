@@ -286,9 +286,11 @@ export function useGameSession(profile: Profile | null) {
       // already in, or clear the optimistic id when there was no previous room,
       // so the UI never sits in a session the server refused. Other errors
       // change nothing.
+      const serverRestarted =
+        message === "Room ended during a server restart. Check History for your focus time.";
       const roomIsOver =
+        serverRestarted ||
         message === "Session not found" ||
-        message === "Room ended during a server restart. Check History for your focus time." ||
         message === "This session is private" ||
         message === "Session is full" ||
         message === "Invite link is invalid or expired";
@@ -299,7 +301,7 @@ export function useGameSession(profile: Profile | null) {
         const previousSessionId = previousSessionIdRef.current;
         previousSessionIdRef.current = "";
         pendingJoinSessionIdRef.current = "";
-        if (previousSessionId) {
+        if (previousSessionId && !serverRestarted) {
           if (refused === "create_session" && pendingRequest?.reconnected) {
             setResumeSessionId(previousSessionId);
           } else {
@@ -635,10 +637,10 @@ export function useGameSession(profile: Profile | null) {
     (avatar: AvatarConfig, inviteUserId: string | null = null) => {
       const socket = socketRef.current;
       if (!socket) return;
+      if (pendingRoomRequestRef.current?.event === "create_session") return;
       roomMovesRef.current++;
       // Only this room may send the invite, never a later one.
       pendingOutboundInvite.current = inviteUserId;
-      if (pendingRoomRequestRef.current?.event === "create_session") return;
       previousSessionIdRef.current = sessionIdRef.current;
       pendingJoinSessionIdRef.current = "";
       pendingJoinIsReturnRef.current = false;
