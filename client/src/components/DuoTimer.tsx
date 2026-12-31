@@ -178,6 +178,16 @@ function DuoTimerContent() {
     handleCreateSession();
   };
 
+  const handleNewSession = () => {
+    if (game.connectionState === "connected") {
+      // The profile can still name the held room, so do not resume it later.
+      if (resumableRoomId) setVisitedRooms((rooms) => [...rooms, resumableRoomId]);
+      setInviteLink(null);
+      game.leaveSession();
+    }
+    handleCreateSession();
+  };
+
   const prepareReflectionIntention = (text: string) => {
     if (!profile || hasIntentionDraft) return false;
     setGoalDraft({ owner:profile.id,text,revision:crypto.randomUUID() });
@@ -601,6 +611,7 @@ function DuoTimerContent() {
           socketRef={game.socketRef}
           connectionState={game.connectionState}
           onFocus={handleFocus}
+          onNewSession={handleNewSession}
           onFocusGoal={handleFocusGoal}
           onOpenPremium={() => setPremiumOpen(true)}
           onRejoinSession={handleRejoinSession}

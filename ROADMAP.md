@@ -341,6 +341,10 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **26. New session opens a new room** — With a room open, both buttons on
+      Home did the same thing: “New session” went back to that room, like “Return
+      to session”. It now leaves the room and opens another, the same as Leave
+      room followed by Focus. See `new-session.spec.ts`.
 - [x] **25. An invite link opens after a dropped connection** — A link sent just
       as the connection dropped was lost, and the friend stayed on “Setting up…”
       until they reloaded. `useGameSession` now sends it again on reconnect, the

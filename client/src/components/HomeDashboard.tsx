@@ -43,6 +43,8 @@ interface Props {
   connectionState?: ConnectionState;
   /** Starts a session in whatever world the rotation is on — see WorldNowCard. */
   onFocus: () => void;
+  /** Leaves the current or held room and opens another. */
+  onNewSession: () => void;
   onFocusGoal?: (task: Task) => void;
   /**
    * Opens the premium modal. Home had no such prop at all: its Upgrade button
@@ -140,6 +142,7 @@ export default function HomeDashboard({
   socketRef,
   connectionState = "connecting",
   onFocus,
+  onNewSession,
   onFocusGoal,
   onOpenPremium,
   onRejoinSession,
@@ -394,7 +397,7 @@ export default function HomeDashboard({
                   variant={activeSessionId ? "surface" : "accent"}
                   size={activeSessionId ? "md" : "lg"}
                   fullWidth
-                  onClick={() => onFocus()}
+                  onClick={() => (activeSessionId ? onNewSession() : onFocus())}
                 >
                   {activeSessionId ? "New session" : "Focus"}
                 </Button>
