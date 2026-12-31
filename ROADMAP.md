@@ -346,7 +346,9 @@ for exercising the deployed client → server → database flow.
       `server/boundedFetch.js` now ends it after 5 seconds, like the sign-in
       check. The room opens with the total unknown, so the companion keeps the
       usual `grown` size. Joining through a friend's presence card also reads the
-      friend list, which still has no limit. See `databaseTimeouts.test.js`.
+      friend list. That has the same limit on each read, and a list that cannot
+      be read now says the server is busy, not that the room is private. See
+      `databaseTimeouts.test.js`.
 - [x] **18. Focus no longer sticks on "Setting up…"** — Two causes. Leaving a
       room that was still opening and pressing Focus again was dropped as a repeat
       of the first request; `leave_session` in `server/app.js` now clears it. And
