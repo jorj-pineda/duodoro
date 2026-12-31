@@ -370,8 +370,7 @@ async function readFriendIds(userId) {
 }
 
 async function getFriendIds(userId) {
-  if (!supabase) return [];
-  return readFriendIds(userId).catch(() => []);
+  return supabase ? readFriendIds(userId) : [];
 }
 
 // Dev mode (no Supabase) has no friendship data at all; treat everyone as
@@ -401,7 +400,7 @@ async function canJoinSession(session, userId) {
 }
 
 function broadcastPresence(userId, online) {
-  getFriendIds(userId).then(friendIds => {
+  getFriendIds(userId).catch(() => []).then(friendIds => {
     for (const fid of friendIds) {
       // Every tab the friend has open, not just their most recent one
       for (const fSocketId of presence.socketsFor(fid)) {
@@ -749,7 +748,8 @@ io.on('connection', (socket) => {
         // Global overload is not evidence that this particular user is
         // abusive. Reject work with a bounded notice; retain their room.
         const reply = args.at(-1);
-        if (typeof reply === 'function') reply(event === 'get_online_friends' ? [] : { ok: false, message: 'Server is busy. Try again shortly.' });
+        if (event === 'get_online_friends' && typeof reply === 'function') reply([], true);
+        else if (typeof reply === 'function') reply({ ok: false, message: 'Server is busy. Try again shortly.' });
         if (roomChange || !socket.overloadNoticeAt || performance.now() - socket.overloadNoticeAt >= 1000) {
           socket.overloadNoticeAt = performance.now();
           socket.emit('session_error', { message: 'Server is busy. Try again shortly.', ...refusal });
@@ -766,7 +766,7 @@ io.on('connection', (socket) => {
     }
     const action = eventActions[event];
     if (action && !abuse.action(action, accountKey(socket))) {
-      if (event === 'get_online_friends' && typeof args.at(-1) === 'function') args.at(-1)([]);
+      if (event === 'get_online_friends' && typeof args.at(-1) === 'function') args.at(-1)([], true);
       else if (event === 'delete_account' && typeof args.at(-1) === 'function') args.at(-1)({ ok: false, message: 'Wait a minute before trying again.' });
       else socket.emit('session_error', { message: 'Too many requests. Wait a moment and retry.' });
       return;

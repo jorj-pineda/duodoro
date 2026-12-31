@@ -119,7 +119,8 @@ export interface ClientToServerEvents {
   register_user: (payload: Record<string, never>) => void;
   get_online_friends: (
     payload: { friendIds: string[] },
-    respond: (onlineIds: string[]) => void,
+    // `unknown`: the server could not check, so an empty list means nothing.
+    respond: (onlineIds: string[], unknown?: boolean) => void,
   ) => void;
   delete_account: (
     payload: { confirmation: string },
