@@ -82,7 +82,7 @@ function DuoTimerContent() {
   const [goalDraft, setGoalDraft] = useState<{ owner: string; text: string; revision?: string } | null>(null);
   const [draftAccount, setDraftAccount] = useState(auth.profile?.id);
   const [visitedRooms, setVisitedRooms] = useState<string[]>([]);
-  if (draftAccount !== auth.profile?.id) { setDraftAccount(auth.profile?.id); setGoalDraft(null); setVisitedRooms([]); if (draftAccount) game.consumeResumeSession(); }
+  if (draftAccount !== auth.profile?.id) { setDraftAccount(auth.profile?.id); setGoalDraft(null); setVisitedRooms([]); }
   const [wrapScope, setWrapScope] = useState<{ owner: string; room: string } | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);

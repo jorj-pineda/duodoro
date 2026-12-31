@@ -164,11 +164,21 @@ export function useGameSession(profile: Profile | null) {
   // A reload or closed tab wipes React state but the server holds the player's
   // spot during its reconnect grace window; the stored id lets DuoTimer rejoin
   // silently. localStorage survives a closed tab; sessionStorage is a mirror.
-  // Lazy init: only rendered on the client after hydration effects, and no
-  // DOM output depends on it, so reading storage here is hydration-safe.
+  // Read once the account is known. That is only on the client, after hydration
+  // effects, so reading storage here is hydration-safe.
   const [resumeSessionId, setResumeSessionId] = useState<string | null>(() =>
-    readSavedRoom(),
+    profile ? readSavedRoom() : null,
   );
+  // A room belongs to the account that joined it. Another tab can sign out or
+  // switch accounts without reloading this one.
+  const [roomAccount, setRoomAccount] = useState(profile?.id);
+  if (roomAccount !== profile?.id) {
+    setRoomAccount(profile?.id);
+    setResumeSessionId(profile ? readSavedRoom() : null);
+    setSessionId("");
+    setSessionStarted(false);
+    setPlayers({});
+  }
   useEffect(() => {
     if (sessionId) writeSavedRoom(sessionId);
   }, [sessionId]);

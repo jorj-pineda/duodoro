@@ -11,6 +11,7 @@ import { profileFromRow, type Profile } from "@/lib/types";
 import type { Json } from "@/lib/database.types";
 import { normalizeAvatarConfig } from "@/lib/storedData";
 import type { AppStep } from "@/lib/sessionTypes";
+import { clearSavedRoom } from "@/lib/savedRoom";
 
 const PROFILE_CACHE_KEY = "duodoro_profile";
 
@@ -245,7 +246,7 @@ export function useAuth() {
         if (!current(generation)) return;
         if (error) throw error;
         if (!session) {
-          if (!hasOAuthCode) { clearBrowserReflectionDrafts(); setAppStep("landing"); }
+          if (!hasOAuthCode) { clearBrowserReflectionDrafts(); clearSavedRoom(); setAppStep("landing"); }
           else {
             // Allow an in-flight PKCE callback to deliver its auth event.
             const timer = setTimeout(() => {
@@ -275,6 +276,7 @@ export function useAuth() {
           void handleSession(session);
         } else if (event === "SIGNED_OUT") {
           clearBrowserReflectionDrafts();
+          clearSavedRoom();
           ++sessionGeneration;
           handledUser = null;
           setProfile(null);
