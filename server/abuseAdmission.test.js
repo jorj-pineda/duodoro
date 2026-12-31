@@ -469,7 +469,7 @@ describe('an interrupted join through an invite link', () => {
     expect(await open(other)).toEqual([host.id, other.id]);
   });
 
-  it('lets a user back in when the connection drops before the reply arrives', async () => {
+  it('lets a user back in by the same link when their connection drops after they got in', async () => {
     const { url, host, guest, open, start, gone } = await linkedRoom(false);
     const joined = once(host, 'player_joined'); start(); await joined;
     guest.close(); await gone();

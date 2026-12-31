@@ -7,6 +7,7 @@ import {
   findSessionByShareInvite,
   consumeShareInvite,
   settleShareInvite,
+  findSessionByClaimedShareInvite,
   beginFocusRound,
   completeFocusRound,
   updateRoundRecap,
@@ -242,6 +243,21 @@ describe("share invite tokens", () => {
     expect(hasValidShareInvite(s, invite.token, 1_003)).toBe(false);
   });
 
+  it("does not admit a retry after the link expires, but still finds a seated user", () => {
+    const s = createSessionState("forest", "host");
+    const sessions = { [s.id]: s };
+    const { token, expiresAt } = createShareInvite(s, 1_000, "one-use-token");
+    reservePlayerSlot(s, "u2");
+    consumeShareInvite(s, token, "u2", 1_001);
+
+    expect(findSessionByClaimedShareInvite(sessions, token, "u2", expiresAt - 1)).toBe(s);
+    expect(findSessionByClaimedShareInvite(sessions, token, "u2", expiresAt)).toBe(null);
+    expect(consumeShareInvite(s, token, "u2", expiresAt)).toBe(false);
+    addPlayer(s, "partner", { avatar: {}, displayName: "B", userId: "u2" });
+    expect(findSessionByClaimedShareInvite(sessions, token, "u2", expiresAt)).toBe(s);
+    expect(findSessionByClaimedShareInvite(sessions, token, "u3", 1_002)).toBe(null);
+  });
+
   it("goes back only when the user's last join ends, and still expires on time", () => {
     const s = createSessionState("forest", "host");
     const invite = createShareInvite(s, 1_000, "one-use-token");
@@ -346,6 +362,19 @@ describe("two-person seat reservations", () => {
 
     expect(reservePlayerSlot(s, "u3").ok).toBe(false);
     releasePlayerSlot(s, "u2");
+    expect(reservePlayerSlot(s, "u3").ok).toBe(true);
+  });
+
+  it("does not let a cancelled join release a newer join's seat", () => {
+    const s = createSessionState("forest", "host");
+    addPlayer(s, "host", { avatar: {}, displayName: "A", userId: "u1" });
+    const cancelled = reservePlayerSlot(s, "u2");
+    s.pendingJoinUserIds.delete("u2"); // what deleting the account does
+    const newer = reservePlayerSlot(s, "u2");
+
+    expect(releasePlayerSlot(s, "u2", cancelled)).toBe(false);
+    expect(reservePlayerSlot(s, "u3").ok).toBe(false);
+    expect(releasePlayerSlot(s, "u2", newer)).toBe(true);
     expect(reservePlayerSlot(s, "u3").ok).toBe(true);
   });
 
