@@ -15,6 +15,7 @@ const { ROOM, server } = vi.hoisted(() => ({
     friendOnline: true,
     creates: 0,
     losesCreate: false,
+    leaves: 0,
     handlers: new Map<string, ((...args: unknown[]) => void)[]>(),
   },
 }));
@@ -42,6 +43,7 @@ vi.mock("socket.io-client", () => ({
         server.presence = ROOM;
         server.handlers.get("session_created")?.forEach((handler) => handler({ sessionId: ROOM }));
       }
+      if (event === "leave_session") server.leaves++;
       if (event === "leave_session" && !server.presenceClearsLate) server.presence = null;
     },
   }),
@@ -106,6 +108,7 @@ describe("DuoTimer room navigation", () => {
     server.friendOnline = true;
     server.creates = 0;
     server.losesCreate = false;
+    server.leaves = 0;
     server.handlers.clear();
     localStorage.clear();
     sessionStorage.clear();
@@ -162,8 +165,39 @@ describe("DuoTimer room navigation", () => {
       await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
       expect(screen.queryByRole("button", { name: "Creating link…" })).not.toBeInTheDocument();
       expect(screen.getByRole("alert")).toHaveTextContent("Couldn't create the link");
+      expect(server.leaves).toBe(1);
       expect(screen.getByRole("button", { name: "Focus" })).toBeInTheDocument();
     } finally { vi.useRealTimers(); }
+  });
+
+  it("gives up the new room when the user closes the dialog before it opens", async () => {
+    server.friendOnline = false;
+    server.losesCreate = true;
+    await openConnectedHome();
+    await click("Invite");
+    await click("Create link");
+    await click("Not now");
+    expect(await screen.findByRole("button", { name: "Focus" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(server.leaves).toBe(1);
+  });
+
+  it("makes a new link instead of copying one that has expired", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    const now = vi.spyOn(Date, "now");
+    try {
+      server.friendOnline = false;
+      await openConnectedHome();
+      await click("Invite");
+      await click("Create link");
+      await screen.findByRole("button", { name: "Copy link" });
+      now.mockReturnValue(performance.timeOrigin + performance.now() + 15 * 60_000);
+      await click("Copy link");
+      expect(writeText).not.toHaveBeenCalled();
+      await click("Copy link");
+      expect(writeText).toHaveBeenCalledOnce();
+    } finally { now.mockRestore(); vi.unstubAllGlobals(); }
   });
 
   it("holds an incoming invite until the link dialog closes", async () => {

@@ -220,13 +220,14 @@ function DuoTimerContent() {
     setInviteLink({ step: "creating" });
     if (!game.sessionId) handleCreateSession();
   };
-  const { sessionId: roomId, createShareInvite } = game;
+  const { sessionId: roomId, createShareInvite, leaveSession } = game;
   const creatingLink = inviteLink?.step === "creating";
   useEffect(() => {
     if (!creatingLink) return;
     if (!roomId) {
       // A dropped connection can lose the reply that names the new room.
       const timeout = window.setTimeout(() => {
+        leaveSession();
         setInviteLink(null);
         setAppStep("home");
         showError("Couldn't create the link. Check your connection and try again.");
@@ -237,10 +238,15 @@ function DuoTimerContent() {
     void createShareInvite().then((token) => {
       if (!current) return;
       const url = token ? shareInviteUrl(token, window.location.origin) : null;
-      setInviteLink(url ? { step: "ready", url } : null);
+      setInviteLink(url ? { step: "ready", url, createdAt: Date.now() } : null);
     });
     return () => { current = false; };
-  }, [creatingLink, roomId, createShareInvite, setAppStep, showError]);
+  }, [creatingLink, roomId, createShareInvite, leaveSession, setAppStep, showError]);
+  const handleCloseInviteLink = () => {
+    setInviteLink(null);
+    // Without a room yet, there is nothing on the game screen to stay for.
+    if (creatingLink && !roomId) handleLeaveSession();
+  };
 
   const copyInviteLink = async (url: string) => {
     if (!navigator.clipboard?.writeText) {
@@ -430,13 +436,18 @@ function DuoTimerContent() {
           link={inviteLink}
           onCreate={handleCreateInviteLink}
           onCopy={async (url) => {
+            // The server keeps a link for 15 minutes. Replace one about to expire.
+            if (inviteLink.step === "ready" && Date.now() - inviteLink.createdAt > 14 * 60_000) {
+              setInviteLink({ step: "creating" });
+              return;
+            }
             try {
               if (await copyInviteLink(url)) setInviteLink(null);
             } catch {
               showError("Couldn't copy the invite link. Please try again.");
             }
           }}
-          onClose={() => setInviteLink(null)}
+          onClose={handleCloseInviteLink}
         />
       )}
       <AnimatePresence>

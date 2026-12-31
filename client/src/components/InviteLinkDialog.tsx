@@ -3,7 +3,7 @@
 import { useModalAccessibility } from "@/hooks/useModalAccessibility";
 import Button from "./Button";
 
-export type InviteLink = { step: "offer" } | { step: "creating" } | { step: "ready"; url: string };
+export type InviteLink = { step: "offer" } | { step: "creating" } | { step: "ready"; url: string; createdAt: number };
 
 /**
  * Offers a link when the invited friend is offline. Copying is its own step:
