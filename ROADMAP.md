@@ -341,6 +341,12 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **28. Refused New session keeps the current room** — Pressing “New
+      session” used to leave the current room before asking for another, so a
+      rate-limited or busy server dropped the user on Home with no room. It now
+      asks for the new room directly, letting the server leave the old one only
+      after accepting, and restores the current or held room if refused. See
+      `DuoTimer.test.tsx` and `useGameSession.test.tsx`.
 - [x] **27. An unchecked friend is not called offline** — When the server could
       not read the friend list, or was too busy, it answered an invite's check with
       “nobody is online”, and the app said “Your friend may be offline”. It now
