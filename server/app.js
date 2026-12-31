@@ -14,7 +14,6 @@ const {
   removePlayer,
   isInvited,
   findPlayerByUserId,
-  releasePlayerSlot,
   markPlayerDisconnected,
   sessionParticipantIds,
   findUserSessions,
@@ -671,7 +670,7 @@ function removeUserFromLiveSessions(userId) {
       io.to(sessionId).emit('player_left', { playerId: socketId });
     }
 
-    releasePlayerSlot(session, userId);
+    session.pendingJoinUserIds.delete(userId);
     if (socketIds.includes(session.hostId)) {
       session.hostId = Object.keys(session.players)[0] || null;
     }

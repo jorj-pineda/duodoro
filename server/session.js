@@ -36,7 +36,8 @@ function createSessionState(world, hostSocketId) {
     // New joins reserve a seat before awaiting focus-history reads. Without a
     // synchronous reservation, two joins can both see one player, both await,
     // and then both enter what is meant to be a two-person room.
-    pendingJoinUserIds: new Set(),
+    // userId -> how many of that user's joins are still in flight.
+    pendingJoinUserIds: new Map(),
     // One opaque bearer invite for the remaining seat. It is deliberately
     // server-only: the room UUID is not permission to join, and sync payloads
     // must never leak a token to every participant automatically.
@@ -173,36 +174,41 @@ function findPlayerByUserId(session, userId) {
   return null;
 }
 
+/** Seats in use. Someone both playing and joining again holds only one. */
+function occupiedSeats(session) {
+  const joining = [...session.pendingJoinUserIds.keys()]
+    .filter((userId) => !findPlayerByUserId(session, userId));
+  return Object.keys(session.players).length + joining.length;
+}
+
 /**
- * Claim one of the room's two seats for a distinct new user.
+ * Hold one of the room's two seats while a user's join is in flight.
  *
- * Existing participants do not consume another seat when reconnecting. The
- * returned `reserved` flag tells the caller whether it owns a pending entry
- * that must be released after the join succeeds or fails.
+ * Every successful call must be released once, whether the join succeeds or
+ * fails. A user's own overlapping joins share one seat until the last of them
+ * ends, so an interrupted join neither blocks its retry nor gives the retry's
+ * seat away. A player reconnecting holds the seat they have, even if their old
+ * connection leaves first. `newcomer` is false for them, because they need no
+ * invite.
  */
 function reservePlayerSlot(session, userId) {
-  if (!userId) return { ok: false, reserved: false };
-  if (findPlayerByUserId(session, userId)) {
-    return { ok: true, reserved: false };
-  }
-  if (session.pendingJoinUserIds.has(userId)) {
-    return { ok: false, reserved: false };
-  }
-  const occupied = Object.keys(session.players).length + session.pendingJoinUserIds.size;
-  if (occupied >= MAX_SESSION_PLAYERS) {
-    return { ok: false, reserved: false };
-  }
-  session.pendingJoinUserIds.add(userId);
-  return { ok: true, reserved: true };
+  if (!userId) return { ok: false, newcomer: false };
+  const newcomer = !findPlayerByUserId(session, userId);
+  const inFlight = session.pendingJoinUserIds.get(userId) ?? 0;
+  if (newcomer && !inFlight && !hasOpenPlayerSlot(session)) return { ok: false, newcomer };
+  session.pendingJoinUserIds.set(userId, inFlight + 1);
+  return { ok: true, newcomer };
 }
 
 function releasePlayerSlot(session, userId) {
-  return session.pendingJoinUserIds.delete(userId);
+  const inFlight = session.pendingJoinUserIds.get(userId);
+  if (inFlight > 1) session.pendingJoinUserIds.set(userId, inFlight - 1);
+  else session.pendingJoinUserIds.delete(userId);
+  return Boolean(inFlight);
 }
 
 function hasOpenPlayerSlot(session) {
-  return Object.keys(session.players).length + session.pendingJoinUserIds.size <
-    MAX_SESSION_PLAYERS;
+  return occupiedSeats(session) < MAX_SESSION_PLAYERS;
 }
 
 function markPlayerDisconnected(session, socketId, disconnected) {

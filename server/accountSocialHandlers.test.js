@@ -224,7 +224,7 @@ describe('social handlers', () => {
     const session = {
       world: 'space',
       players: { 'sender-socket': {} },
-      pendingJoinUserIds: new Set(),
+      pendingJoinUserIds: new Map(),
       invitedUserIds: new Set(),
     };
     const { payloads, deliveries, metrics } = setup({
@@ -282,7 +282,7 @@ describe('social handlers', () => {
     const room = {
       world: 'space',
       players: { 'sender-socket': { userId: 'sender-user' } },
-      pendingJoinUserIds: new Set(),
+      pendingJoinUserIds: new Map(),
       invitedUserIds: new Set(),
     };
     let finish;
@@ -317,7 +317,7 @@ describe('social handlers', () => {
 
   it.each([
     ['taken', (room) => { room.players['guest-socket'] = { userId: 'guest-user' }; }],
-    ['held for someone joining', (room) => { room.pendingJoinUserIds.add('guest-user'); }],
+    ['held for someone joining', (room) => { room.pendingJoinUserIds.set('guest-user', 1); }],
   ])('does not invite anyone when the last seat is %s mid-check', async (_, fill) => {
     const { room, finish, deliveries, socket } = inviteDuringCheck((resolve) => resolve(true));
     fill(room);
