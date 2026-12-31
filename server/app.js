@@ -652,11 +652,22 @@ function leaveSession(socket, sessionId) {
   finalizePlayerRemoval(sessionId, socket.id);
 }
 
+// The new revision abandons any create or join still in flight, so the next one
+// is a fresh request rather than a repeat of it.
+function abandonRoomChange(socket) {
+  socket.membershipRevision = (socket.membershipRevision || 0) + 1;
+  socket.membershipPending = null;
+}
+
 // Account deletion is not a disconnect: reconnect grace would deliberately
 // preserve every slot for another minute. Remove all of the user's tabs from
 // live rooms immediately and do not record an abandoned round for an identity
 // whose history was just deleted.
 function removeUserFromLiveSessions(userId) {
+  // First, so no join or create of theirs can finish before their sockets close.
+  for (const socket of io.sockets.sockets.values()) {
+    if (socket.userId === userId) abandonRoomChange(socket);
+  }
   for (const [sessionId, session] of Object.entries(sessions)) {
     const socketIds = Object.entries(session.players)
       .filter(([, player]) => player.userId === userId)
@@ -840,10 +851,7 @@ io.on('connection', (socket) => {
   // never deleted, and its phase chain keeps recording fabricated focus.
   socket.on('leave_session', () => {
     if (stopping) return;
-    socket.membershipRevision = (socket.membershipRevision || 0) + 1;
-    // The new revision abandons any create or join still in flight, so the next
-    // one is a fresh request rather than a repeat of it.
-    socket.membershipPending = null;
+    abandonRoomChange(socket);
     const sessionId = socketToSession[socket.id];
     if (sessionId) leaveSession(socket, sessionId);
   });
