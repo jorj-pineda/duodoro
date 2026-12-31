@@ -37,6 +37,13 @@ const SHARE_JOIN_PENDING = "__share_invite__";
 
 export type { InviteData };
 
+/**
+ * `offline` also covers a server that could not look the friend up: it answers
+ * both the same way. `ignored`: this friend was already being invited, or the user
+ * changed room or account before the answer.
+ */
+export type InviteOutcome = "sent" | "offline" | "unavailable" | "ignored";
+
 export function useGameSession(profile: Profile | null) {
   // ── Avatar & world ──────────────────────────────────────────────────────
   // myWorld is a mirror of the server's answer, not a choice: createSession
@@ -564,10 +571,15 @@ export function useGameSession(profile: Profile | null) {
   }, []);
 
   // ── Session actions ─────────────────────────────────────────────────────
+  // Counts the user's own room changes, so slow work can tell it was overtaken.
+  const roomMovesRef = useRef(0);
   const createSession = useCallback(
-    (avatar: AvatarConfig) => {
+    (avatar: AvatarConfig, inviteUserId: string | null = null) => {
       const socket = socketRef.current;
       if (!socket) return;
+      roomMovesRef.current++;
+      // Only this room may send the invite, never a later one.
+      pendingOutboundInvite.current = inviteUserId;
       if (sessionId) {
         socket.emit("leave_session", { sessionId });
         setSessionStarted(false);
@@ -607,6 +619,7 @@ export function useGameSession(profile: Profile | null) {
     (sid: string, avatar: AvatarConfig) => {
       const socket = socketRef.current;
       if (!socket) return;
+      roomMovesRef.current++;
       previousSessionIdRef.current = sessionIdRef.current;
       pendingJoinSessionIdRef.current = sid;
       pendingJoinIsReturnRef.current = sid === resumeSessionId || sid === profile?.current_session_id;
@@ -630,6 +643,7 @@ export function useGameSession(profile: Profile | null) {
     (shareToken: string, avatar: AvatarConfig) => {
       const socket = socketRef.current;
       if (!socket) return;
+      roomMovesRef.current++;
       previousSessionIdRef.current = sessionIdRef.current;
       pendingJoinSessionIdRef.current = SHARE_JOIN_PENDING;
       pendingJoinIsReturnRef.current = false;
@@ -683,6 +697,7 @@ export function useGameSession(profile: Profile | null) {
     notificationScopeRef.current.version++;
     const socket = socketRef.current;
     if (!socket) return;
+    roomMovesRef.current++;
     socket.emit("leave_session", { sessionId });
     setSessionStarted(false);
     observedPhaseRef.current = "waiting";
@@ -759,34 +774,46 @@ export function useGameSession(profile: Profile | null) {
     }
   }, [profile?.id, connectionState, sessionId, myPet, myPetName, socketRef]);
 
+  // Asks the server first, so that an offline friend never costs the user a room
+  // nobody can join. Friend lists on screen can be out of date.
+  const invitingRef = useRef(new Set<string>());
   const sendInvite = useCallback(
-    (targetUserId: string, avatar: AvatarConfig) => {
+    async (targetUserId: string, avatar: AvatarConfig): Promise<InviteOutcome> => {
       const socket = socketRef.current;
-      if (!socket) return;
+      const account = profile?.id;
+      const room = sessionIdRef.current;
+      const moves = roomMovesRef.current;
+      if (invitingRef.current.has(targetUserId)) return "ignored";
+      if (!socket?.connected) return "unavailable";
+      invitingRef.current.add(targetUserId);
+      const online = await new Promise<boolean | null>((resolve) => {
+        const timeout = window.setTimeout(() => resolve(null), 5_000);
+        socket.emit("get_online_friends", { friendIds: [targetUserId] }, (ids) => {
+          window.clearTimeout(timeout);
+          resolve(ids.includes(targetUserId));
+        });
+      });
+      invitingRef.current.delete(targetUserId);
+      if (profileRef.current?.id !== account || sessionIdRef.current !== room || roomMovesRef.current !== moves) return "ignored";
+      if (online === null || socketRef.current !== socket) return "unavailable";
+      if (!online) return "offline";
 
       setInviteSentName(targetUserId);
       setTimeout(() => setInviteSentName(null), 2500);
 
-      if (sessionId) {
+      if (room) {
         // No worldId: the server reads it off the session it's inviting to.
         socket.emit("send_invite", {
           targetUserId,
-          sessionId,
-          fromName: profile?.display_name ?? profile?.username ?? "Someone",
+          sessionId: room,
+          fromName: inviterName(),
         });
       } else {
-        pendingOutboundInvite.current = targetUserId;
-        setMyWorld(worldAt());
-        socket.emit("create_session", {
-          avatar,
-          displayName: profile?.display_name ?? profile?.username ?? "Player",
-          pet: myPetRef.current,
-          petName: myPetNameRef.current,
-          petAccessory: readPetAccessoryPreference(profileRef.current?.id),
-        });
+        createSession(avatar, targetUserId);
       }
+      return "sent";
     },
-    [sessionId, profile, socketRef],
+    [createSession, inviterName, profile?.id, socketRef],
   );
 
   const dismissInvite = useCallback(() => setPendingInvite(null), []);

@@ -8,6 +8,7 @@ A user shares their tag, a friend finds it and sends a request, and accepted fri
 - `friend-find` finds a person by tag or part of a username, and says so when nobody matches.
 - `friend-accept` turns a request into a friendship.
 - `friend-invite` invites an online friend into a room.
+- `friend-link` offers an invite link when the friend is offline.
 
 ## How to get to it (user POV)
 
@@ -28,8 +29,10 @@ Preconditions:
 - **Invite.** Run `v act a click button Invite`, `v act b see dialog "/invited you to focus/"`, `v act b shot friends-invited`, `v act b click button Accept` and `v act b see button "Start session"`. Both are in one room.
 - **Leave.** Run `v act a press Escape`, `v act b click button "← Leave room"`, `v act a click button "← Leave room"`, `v act b see button Focus` and `v act a see button Focus`. Both are on Home.
 
+- **Offline link.** Run `v act b goto /privacy`, `v act a click button "Open friends"`, `v act a click button Invite`, `v act a see dialog "Your friend may be offline"`, `v act a shot friends-offline`, `v act a click button "Create link"`, `v act a see dialog "Your invite link is ready"` and `v act a click button "Copy link"`. Then run `v act b goto "$(v act a clipboard | tail -1)"` and `v act b see button "Start session"`. Both are in one room. Repeat **Leave**.
+
 ## Gotchas
 
 - The harness runs without Supabase Realtime, so an open panel does not show new requests or friends by itself. Close and open it again.
-- Inviting an offline friend still opens a room, then says `Friend is offline`.
+- Whether a friend is online comes from the server when `Invite` is clicked, not from the dot in the list.
 - `see` passes for a button with zero opacity. Look at the PNG to prove a control is visible.

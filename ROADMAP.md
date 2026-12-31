@@ -341,6 +341,14 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **17. Inviting an offline friend offers a link** — Invite used to open a
+      room and then say the friend was offline, leaving the user alone in it.
+      `sendInvite` in `useGameSession.ts` now asks the server first, over the
+      existing `get_online_friends` event. For an offline friend,
+      `InviteLinkDialog.tsx` offers a link, and a room opens only when the user
+      asks for one. Copying is a separate tap because Safari can refuse the
+      clipboard after a wait. See `offline-friend-invite.spec.ts`. Not checked in
+      Safari or on a phone.
 - [x] **16. Adding a friend works for a new user** — Four breaks found by driving
       the friends flow with two new accounts. The tag a new user saw and copied was
       the generated one, because each step of the onboarding save merged into the

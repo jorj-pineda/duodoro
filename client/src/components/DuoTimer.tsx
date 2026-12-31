@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { m, AnimatePresence } from "framer-motion";
 import LandingPage from "./LandingPage";
 import InvitePopup from "./InvitePopup";
+import InviteLinkDialog, { type InviteLink } from "./InviteLinkDialog";
 import ConnectionBanner from "./ConnectionBanner";
 import { startShortcutAction } from "@/lib/keyboardShortcuts";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
@@ -83,7 +84,10 @@ function DuoTimerContent() {
   const [goalDraft, setGoalDraft] = useState<{ owner: string; text: string; revision?: string } | null>(null);
   const [draftAccount, setDraftAccount] = useState(auth.profile?.id);
   const [visitedRooms, setVisitedRooms] = useState<string[]>([]);
-  if (draftAccount !== auth.profile?.id) { setDraftAccount(auth.profile?.id); setGoalDraft(null); setVisitedRooms([]); }
+  // A link for a friend who is offline. Nothing shows while its room opens, and
+  // a ready link goes away with its room.
+  const [inviteLink, setInviteLink] = useState<InviteLink | null>(null);
+  if (draftAccount !== auth.profile?.id) { setDraftAccount(auth.profile?.id); setGoalDraft(null); setVisitedRooms([]); setInviteLink(null); }
   const [wrapScope, setWrapScope] = useState<{ owner: string; room: string } | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -132,7 +136,8 @@ function DuoTimerContent() {
   const shortcutScreen = !!profile && (appStep === "home" || appStep === "game");
   const hasIntentionDraft = intentionEditing || Boolean(profile && goalDraft?.owner === profile.id);
   const wrapOpen = appStep === "game" && !!profile && wrapScope?.owner === profile.id && wrapScope.room === game.sessionId;
-  const shortcutBlocked = wrapOpen || shortcutsOpen || friendsOpen || notesOpen || premiumOpen || profileMenuOpen || statsOpen || fullStatsOpen || usernameModalOpen || displayNameModalOpen || !!game.pendingInvite;
+  const linkDialog = inviteLink?.step === "offer" || (inviteLink?.step === "ready" && inviteLink.roomId === game.sessionId) ? inviteLink : null;
+  const shortcutBlocked = wrapOpen || shortcutsOpen || friendsOpen || notesOpen || premiumOpen || profileMenuOpen || statsOpen || fullStatsOpen || usernameModalOpen || displayNameModalOpen || !!game.pendingInvite || !!linkDialog;
   const shortcutStart = startShortcutAction({ inGame: appStep === "game", sessionId: game.sessionId, connected: game.connectionState === "connected", playerCount: game.playerCount, sessionStarted: game.sessionStarted, intentionEditing: hasIntentionDraft, phase: game.phase });
   useKeyboardShortcuts(shortcutScreen && shortcuts.enabled, shortcutBlocked, {
     start: shortcutStart === "start" ? game.startSession : shortcutStart === "again" ? game.goAgain : undefined,
@@ -156,6 +161,7 @@ function DuoTimerContent() {
       showError("Still connecting — try again in a moment");
       return;
     }
+    setInviteLink(null);
     game.joinSession(sid, myAvatar);
     setAppStep("game");
   };
@@ -194,13 +200,58 @@ function DuoTimerContent() {
   const handleLeaveSession = () => {
     setGoalDraft(null);
     setWrapScope(null);
+    setInviteLink(null);
     game.leaveSession();
     setAppStep("home");
   };
 
-  const handleSendInvite = (targetUserId: string) => {
-    game.sendInvite(targetUserId, myAvatar);
-    if (!game.sessionId) setAppStep("game");
+  const handleSendInvite = async (targetUserId: string) => {
+    if (game.sessionId && game.playerCount >= 2) {
+      showError("Your room is full.");
+      return;
+    }
+    const outcome = await game.sendInvite(targetUserId, myAvatar);
+    if (outcome === "sent" && !game.sessionId) setAppStep("game");
+    if (outcome === "unavailable") showError("Couldn't send the invite. Check your connection and try again.");
+    if (outcome === "offline") {
+      setFriendsOpen(false);
+      // Another friend's link may already be on its way or on screen.
+      setInviteLink((link) =>
+        link?.step === "creating" || (link?.step === "ready" && link.roomId === game.sessionId) ? link : { step: "offer" });
+    }
+  };
+
+  // A link needs an open room, so this is where the user chooses to open one.
+  const handleCreateInviteLink = () => {
+    if (game.connectionState !== "connected") {
+      showError("Still connecting — try again in a moment");
+      return;
+    }
+    setInviteLink({ step: "creating" });
+    if (!game.sessionId) handleCreateSession();
+  };
+  const { sessionId: roomId, createShareInvite } = game;
+  const creatingLink = inviteLink?.step === "creating";
+  useEffect(() => {
+    if (!creatingLink || !roomId) return;
+    let current = true;
+    void createShareInvite().then((token) => {
+      if (!current) return;
+      const url = token ? shareInviteUrl(token, window.location.origin) : null;
+      setInviteLink(url ? { step: "ready", url, roomId, createdAt: Date.now() } : null);
+    });
+    return () => { current = false; };
+  }, [creatingLink, roomId, createShareInvite]);
+
+  const copyInviteLink = async (url: string) => {
+    if (!navigator.clipboard?.writeText) {
+      showError("Clipboard access is unavailable in this browser");
+      return false;
+    }
+    await navigator.clipboard.writeText(url);
+    setShareInviteCopied(true);
+    window.setTimeout(() => setShareInviteCopied(false), 2500);
+    return true;
   };
 
   const handleShareInvite = async () => {
@@ -208,14 +259,7 @@ function DuoTimerContent() {
     try {
       const token = await game.createShareInvite();
       const url = token ? shareInviteUrl(token, window.location.origin) : null;
-      if (!url) return;
-      if (!navigator.clipboard?.writeText) {
-        showError("Clipboard access is unavailable in this browser");
-        return;
-      }
-      await navigator.clipboard.writeText(url);
-      setShareInviteCopied(true);
-      window.setTimeout(() => setShareInviteCopied(false), 2500);
+      if (url) await copyInviteLink(url);
     } catch {
       showError("Couldn't copy the invite link. Please try again.");
     } finally {
@@ -237,11 +281,13 @@ function DuoTimerContent() {
       clearPendingShareInvite();
       setPendingShareInvite(null);
     }
+    // The room or its link was refused, so there is nothing to wait for.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- socket error to dialog, toast and navigation
+    setInviteLink((link) => (link?.step === "creating" ? null : link));
     // This effect deliberately promotes an external socket event from the
     // session hook into parent-owned toast/navigation state.
     if (fallbackSid) {
       game.clearSessionError(error);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- socket error to join
       showError("This invite link has expired.");
       handleJoinSession(fallbackSid);
       return;
@@ -369,7 +415,7 @@ function DuoTimerContent() {
         </div>
       )}
 
-      {game.pendingInvite && (
+      {game.pendingInvite && !linkDialog && (
         <InvitePopup
           invite={game.pendingInvite}
           onAccept={() => {
@@ -378,6 +424,25 @@ function DuoTimerContent() {
             game.dismissInvite();
           }}
           onDismiss={game.dismissInvite}
+        />
+      )}
+      {linkDialog && (
+        <InviteLinkDialog
+          link={linkDialog}
+          onCreate={handleCreateInviteLink}
+          onCopy={async (url) => {
+            // The server keeps a link for 15 minutes. Replace one about to expire.
+            if (linkDialog.step === "ready" && Date.now() - linkDialog.createdAt > 14 * 60_000) {
+              setInviteLink({ step: "creating" });
+              return;
+            }
+            try {
+              if (await copyInviteLink(url)) setInviteLink(null);
+            } catch {
+              showError("Couldn't copy the invite link. Please try again.");
+            }
+          }}
+          onClose={() => setInviteLink(null)}
         />
       )}
       <AnimatePresence>
@@ -637,7 +702,7 @@ function DuoTimerContent() {
         goalDraft={goalDraft}
         setGoalDraft={setGoalDraft}
         setIntentionEditing={setIntentionEditing}
-        shareInviteBusy={shareInviteBusy}
+        shareInviteBusy={shareInviteBusy || creatingLink}
         onShareInvite={handleShareInvite}
         onWrapUp={wrapUp}
         onLeave={handleLeaveSession}

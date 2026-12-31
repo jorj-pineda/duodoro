@@ -12,6 +12,11 @@ const { ROOM, server } = vi.hoisted(() => ({
     presenceClearsLate: false,
     switchAccount: (() => {}) as (id: string) => void,
     joins: [] as string[],
+    friendOnline: true,
+    creates: 0,
+    losesCreate: false,
+    holdsLink: false,
+    heldChecks: null as null | (() => void)[],
     handlers: new Map<string, ((...args: unknown[]) => void)[]>(),
   },
 }));
@@ -30,9 +35,15 @@ vi.mock("socket.io-client", () => ({
     connect: () => {},
     disconnect: () => {},
     io: { on: () => {}, off: () => {} },
-    emit: (event: string, payload: { sessionId: string }) => {
+    emit: (event: string, payload: { sessionId: string }, answer?: (reply: unknown) => void) => {
+      if (event === "get_online_friends") {
+        const reply = () => answer?.(server.friendOnline ? ["friend-1"] : []);
+        if (server.heldChecks) server.heldChecks.push(reply); else reply();
+      }
+      if (event === "create_share_invite" && !server.holdsLink) answer?.({ ok: true, token: "t".repeat(43) });
+      if (event === "create_session") server.creates++;
       if (event === "join_session") server.joins.push(payload.sessionId);
-      if (event === "create_session") {
+      if (event === "create_session" && !server.losesCreate) {
         server.presence = ROOM;
         server.handlers.get("session_created")?.forEach((handler) => handler({ sessionId: ROOM }));
       }
@@ -62,15 +73,20 @@ vi.mock("@/hooks/useAuth", async () => {
     },
   };
 });
+vi.mock("./FriendsPanel", () => ({
+  default: (props: { onInviteFriend: (id: string) => void }) =>
+    ["friend-1", "friend-2"].map((id) => <button key={id} onClick={() => props.onInviteFriend(id)}>{`Invite ${id}`}</button>),
+}));
 vi.mock("./HomeDashboard", () => ({
-  default: (props: { activeSessionId?: string; onRejoinSession: () => void; onFocus: () => void }) =>
+  default: (props: { activeSessionId?: string; onRejoinSession: () => void; onFocus: () => void; onInvite: (id: string) => void }) =>
     props.activeSessionId
       ? <button onClick={props.onRejoinSession}>Return to session</button>
-      : <button onClick={props.onFocus}>Focus</button>,
+      : <><button onClick={props.onFocus}>Focus</button><button onClick={() => props.onInvite("friend-1")}>Invite</button></>,
 }));
 vi.mock("./GameScreen", () => ({
-  default: (props: { setAppStep: (step: AppStep) => void; onLeave: () => void }) => (
+  default: (props: { setAppStep: (step: AppStep) => void; onLeave: () => void; shareInviteBusy: boolean }) => (
     <>
+      <button disabled={props.shareInviteBusy}>Copy invite link</button>
       <button onClick={() => props.setAppStep("home")}>Return to dashboard</button>
       <button onClick={props.onLeave}>Leave room</button>
     </>
@@ -97,6 +113,11 @@ describe("DuoTimer room navigation", () => {
     server.presence = null;
     server.presenceClearsLate = false;
     server.joins = [];
+    server.friendOnline = true;
+    server.creates = 0;
+    server.losesCreate = false;
+    server.holdsLink = false;
+    server.heldChecks = null;
     server.handlers.clear();
     localStorage.clear();
     sessionStorage.clear();
@@ -111,6 +132,127 @@ describe("DuoTimer room navigation", () => {
       await click("Return to session");
     }
     expect(server.joins).toEqual([]);
+  });
+
+  it("opens the room when it invites a friend who is online", async () => {
+    await openConnectedHome();
+    await click("Invite");
+    expect(await screen.findByRole("button", { name: "Leave room" })).toBeInTheDocument();
+  });
+
+  it("offers a link for an offline friend and opens a room only when it is wanted", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    server.friendOnline = false;
+    await openConnectedHome();
+    await click("Invite");
+    expect(await screen.findByRole("dialog", { name: "Your friend may be offline" })).toBeInTheDocument();
+    await click("Not now");
+    expect(server.creates).toBe(0);
+    expect(screen.getByRole("button", { name: "Focus" })).toBeInTheDocument();
+
+    await click("Invite");
+    await click("Create link");
+    expect(await screen.findByRole("dialog", { name: "Your invite link is ready" })).toBeInTheDocument();
+    expect(server.creates).toBe(1);
+    await click("Copy link");
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/join\/t{43}$/));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Leave room" })).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it("opens the room as Focus does and drops the link if the user leaves first", async () => {
+    server.friendOnline = false;
+    server.losesCreate = true;
+    await openConnectedHome();
+    await click("Invite");
+    await click("Create link");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await click("Leave room");
+    server.losesCreate = false;
+    await click("Focus");
+    expect(await screen.findByRole("button", { name: "Leave room" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  // Each new link replaces the last one, so a second request would break the first.
+  it("holds the room's own link button while the offered link is made", async () => {
+    server.friendOnline = false;
+    server.holdsLink = true;
+    await openConnectedHome();
+    await click("Invite");
+    await click("Create link");
+    expect(await screen.findByRole("button", { name: "Copy invite link" })).toBeDisabled();
+  });
+
+  it("keeps a ready link when a second friend turns out to be offline", async () => {
+    server.friendOnline = false;
+    await openConnectedHome();
+    await click("Focus");
+    server.heldChecks = [];
+    await click("Invite friend-1");
+    await click("Invite friend-2");
+    await act(async () => server.heldChecks![0]());
+    await click("Create link");
+    await screen.findByRole("button", { name: "Copy link" });
+    await act(async () => server.heldChecks![1]());
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+  });
+
+  it("offers no link from a room that is already full", async () => {
+    server.friendOnline = false;
+    await openConnectedHome();
+    await click("Focus");
+    act(() => fire("sync_state", {
+      sessionId: ROOM, mode: "pomodoro", phase: "waiting", completedRounds: 0, phaseStartTime: null,
+      focusDuration: 1500, breakDuration: 300,
+      players: { "sock-1": { avatar: DEFAULT_AVATAR, displayName: "Jorge" }, "sock-2": { avatar: DEFAULT_AVATAR, displayName: "Alex" } },
+    }));
+    await click("Invite friend-1");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Your room is full");
+  });
+
+  it("takes a ready link away when its room is gone", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    server.friendOnline = false;
+    await openConnectedHome();
+    await click("Invite");
+    await click("Create link");
+    await screen.findByRole("button", { name: "Copy link" });
+    server.presence = null;
+    act(() => fire("session_error", { message: "Session not found" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("makes a new link instead of copying one that has expired", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    const now = vi.spyOn(Date, "now");
+    try {
+      server.friendOnline = false;
+      await openConnectedHome();
+      await click("Invite");
+      await click("Create link");
+      await screen.findByRole("button", { name: "Copy link" });
+      now.mockReturnValue(performance.timeOrigin + performance.now() + 15 * 60_000);
+      await click("Copy link");
+      expect(writeText).not.toHaveBeenCalled();
+      await click("Copy link");
+      expect(writeText).toHaveBeenCalledOnce();
+    } finally { now.mockRestore(); vi.unstubAllGlobals(); }
+  });
+
+  it("holds an incoming invite until the link dialog closes", async () => {
+    server.friendOnline = false;
+    await openConnectedHome();
+    await click("Invite");
+    await screen.findByRole("dialog");
+    act(() => fire("session_invite", { sessionId: ROOM, worldId: "forest", fromName: "Alex", fromUserId: "user-2" }));
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    await click("Not now");
+    expect(await screen.findByRole("dialog", { name: /Alex invited you/ })).toBeInTheDocument();
   });
 
   it("does not rejoin a room the user left after visiting Home", async () => {
