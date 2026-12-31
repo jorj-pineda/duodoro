@@ -291,7 +291,9 @@ export function useGameSession(profile: Profile | null) {
         const previousSessionId = previousSessionIdRef.current;
         previousSessionIdRef.current = "";
         pendingJoinSessionIdRef.current = "";
-        if (previousSessionId) {
+        // A room lost to another tab is not one to go back to.
+        const lostSeat = message === OPEN_IN_ANOTHER_TAB && previousSessionId === target;
+        if (previousSessionId && !lostSeat) {
           setSessionId(previousSessionId);
           socket.emit("request_sync");
           return;
