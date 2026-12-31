@@ -6,7 +6,9 @@ function abortable() {
     else signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
   }));
 }
-it.each(['auth/v1/user', 'rest/v1/rpc/total_focus_seconds'])('aborts the underlying %s request at its deadline', async path => {
+it.each([
+  'auth/v1/user', 'rest/v1/rpc/total_focus_seconds', 'rest/v1/rpc/list_accepted_friend_ids', 'rest/v1/friendships?select=addressee_id',
+])('aborts the underlying %s request at its deadline', async path => {
   const fetch = abortable();
   await expect(createBoundedFetch({ fetchImpl: fetch, timeoutMs: 10 })(`https://example.supabase.co/${path}`)).rejects.toThrow('aborted');
   expect(fetch.mock.calls[0][1].signal.aborted).toBe(true);

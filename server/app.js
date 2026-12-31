@@ -344,8 +344,8 @@ async function clearPresence(userId) {
 
 // ── Presence Helpers ──────────────────────────────────────────────────────
 
-async function getFriendIds(userId) {
-  if (!supabase) return [];
+// Throws when the list could not be read, which is not the same as no friends.
+async function readFriendIds(userId) {
   try {
     return await fetchFriendIds(supabase, userId);
   } catch (error) {
@@ -354,8 +354,13 @@ async function getFriendIds(userId) {
       account_ref: correlationRef('account', userId),
       ...safeErrorFields(error),
     });
-    return [];
+    throw error;
   }
+}
+
+async function getFriendIds(userId) {
+  if (!supabase) return [];
+  return readFriendIds(userId).catch(() => []);
 }
 
 // Dev mode (no Supabase) has no friendship data at all; treat everyone as
@@ -371,6 +376,7 @@ async function areFriends(userId, otherUserId) {
 // Knowing a session UUID must not be enough to walk into it. Session ids leak
 // easily — profiles.current_session_id is readable by anyone the DB lets read
 // the row, and ids travel through invites and client state.
+// Throws when friendship cannot be checked, so the caller can say so.
 async function canJoinSession(session, userId) {
   if (!supabase) return true;                            // dev mode, see areFriends
   if (!userId) return false;
@@ -378,7 +384,7 @@ async function canJoinSession(session, userId) {
   if (isInvited(session, userId)) return true;           // explicitly invited
   // Otherwise you must already know someone in there — this is what keeps the
   // "join" button on a friend's presence card working without an invite.
-  const friendIds = new Set(await getFriendIds(userId));
+  const friendIds = new Set(await readFriendIds(userId));
   return sessionParticipantIds(session).some((id) => friendIds.has(id));
 }
 

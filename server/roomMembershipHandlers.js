@@ -202,8 +202,17 @@ function registerRoomMembershipHandlers({
     }
 
     // A refused join must not eject the caller from the room they already hold.
-    const allowed = joiningByLink || await canJoinSession(session, userId);
+    let allowed = joiningByLink;
+    let unverified = false;
+    if (!joiningByLink) {
+      try { allowed = await canJoinSession(session, userId); } catch { unverified = true; }
+    }
     if (isShuttingDown() || socket.connected === false || socket.membershipRevision !== revision) return;
+    if (unverified) {
+      refuse('join_session', 'Server is busy. Try again shortly.');
+      reportJoinRejection('friend_read_failed', sessionId, userId);
+      return;
+    }
     if (!allowed) {
       refuse('join_session', 'This session is private');
       reportJoinRejection('private', sessionId, userId);
