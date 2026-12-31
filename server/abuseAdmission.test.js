@@ -485,6 +485,19 @@ describe('an interrupted join through an invite link', () => {
     held.finish();
   });
 
+  // The server can take a while to notice that the first connection is dead.
+  it('keeps the newer connection in the room when the older join finishes last', async () => {
+    const { url, host, guest, held, open, start } = await linkedRoom(true);
+    start(); await vi.waitFor(() => expect(held.finish).toBeTypeOf('function'));
+    const again = await client(url, 'guest');
+    expect(await open(again)).toEqual([host.id, again.id]);
+    const older = Promise.race([once(guest, 'session_error'), once(guest, 'sync_state')]);
+    held.finish();
+    expect((await older).message).toBe('This room is open in another tab');
+    const synced = once(host, 'sync_state'); host.emit('request_sync');
+    expect(Object.keys((await synced).players)).toEqual([host.id, again.id]);
+  });
+
   it('keeps others out while the join is running, then lets someone else use the link', async () => {
     const { url, host, guest, held, open, start } = await linkedRoom(true);
     start(); await vi.waitFor(() => expect(held.finish).toBeTypeOf('function'));
