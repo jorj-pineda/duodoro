@@ -341,12 +341,15 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **25. An invite link opens after a dropped connection** — A link sent just
+      as the connection dropped was lost, and the friend stayed on “Setting up…”
+      until they reloaded. `useGameSession` now sends it again on reconnect, the
+      same way it already did for Focus. See `room-opening-recovery.spec.ts`.
 - [x] **24. An interrupted join no longer uses up an invite link** — A join takes
       the link before it reads the database, and used to keep it if the user never
       got in. `settleShareInvite` in `server/session.js` now gives it back. The
       link also keeps working for the person it let in while they hold their seat,
-      in case the reply never reached them. See `abuseAdmission.test.js`. After a
-      dropped connection the app tries the link again only when it is reloaded.
+      in case the reply never reached them. See `abuseAdmission.test.js`.
 - [x] **23. Deleting an account cancels its unfinished joins** — A join that
       finished just after its account was deleted could still enter the room, and
       make it three people if someone had taken the freed seat. A create could
