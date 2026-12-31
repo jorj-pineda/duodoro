@@ -127,7 +127,17 @@ describe("fetchFriendIds", () => {
     expect(fromCalls).toHaveLength(2);
   });
 
-  it("throws only when both the RPC and table reads fail", async () => {
+  it("throws rather than report no friends when an empty RPC answer cannot be confirmed", async () => {
+    const { client } = fakeSupabase({
+      rpcResult: { data: [], error: null },
+      tableRows() {
+        throw new Error("table read failed");
+      },
+    });
+    await expect(fetchFriendIds(client, "me")).rejects.toThrow("table read failed");
+  });
+
+  it("reports the RPC error when both the RPC and table reads fail", async () => {
     const { client } = fakeSupabase({
       rpcResult: { data: null, error: { code: "PGRST301" } },
       tableRows() {

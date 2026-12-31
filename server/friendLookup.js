@@ -83,9 +83,8 @@ async function fetchFriendIds(supabase, userId) {
 
   try {
     return await fetchFriendIdsFromTable(supabase, userId);
-  } catch {
-    if (rpcError) throw rpcError;
-    return [];
+  } catch (tableError) {
+    throw rpcError ?? tableError;
   }
 }
 
