@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import type { ProfileSearchResult } from "@/lib/types";
 
@@ -10,6 +10,7 @@ export function useFriendSearch(myProfileId: string) {
   const [error, setError] = useState<string | null>(null);
   // Why a search that did not fail shows nobody.
   const [notice, setNotice] = useState<string | null>(null);
+  const latestSearch = useRef(0);
   const sb = getSupabase();
 
   // Goes through the search_profiles RPC rather than selecting from profiles
@@ -20,16 +21,20 @@ export function useFriendSearch(myProfileId: string) {
     // The app shows tags as @name#0000, so accept them typed that way.
     const query = searchQuery.trim().replace(/^@/, "");
     if (!query) return;
+    const search = ++latestSearch.current;
     setError(null);
     setNotice(null);
     if (query.length < 3) {
       setSearchResults([]);
+      setLoading(false);
       setNotice("Type at least 3 characters.");
       return;
     }
     setLoading(true);
 
     const { data, error: err } = await sb.rpc("search_profiles", { query });
+    // Enter can start a second search before the first one answers.
+    if (search !== latestSearch.current) return;
 
     // Without this, a failed query is indistinguishable from "no such user"
     if (err) setError("Search failed. Check your connection.");

@@ -47,4 +47,21 @@ describe("useFriendSearch", () => {
     expect(result.current.notice).toBeNull();
     expect(result.current.searchResults).toHaveLength(1);
   });
+
+  it("ignores an older search that answers last", async () => {
+    let answerOld: (answer: unknown) => void = () => {};
+    rpc.mockReturnValueOnce(new Promise((resolve) => { answerOld = resolve; }))
+      .mockResolvedValueOnce({ data: [{ id: "u2", username: "river" }], error: null });
+    const { result } = renderHook(() => useFriendSearch("me"));
+    act(() => result.current.setSearchQuery("nobody"));
+    let old = Promise.resolve();
+    act(() => { old = result.current.handleSearch(); });
+    act(() => result.current.setSearchQuery("river"));
+    await act(() => result.current.handleSearch());
+    await act(async () => { answerOld({ data: [], error: null }); await old; });
+
+    expect(result.current.searchResults).toHaveLength(1);
+    expect(result.current.notice).toBeNull();
+    expect(result.current.loading).toBe(false);
+  });
 });
