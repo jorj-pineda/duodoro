@@ -16,6 +16,7 @@ const { ROOM, server } = vi.hoisted(() => ({
     creates: 0,
     losesCreate: false,
     holdsLink: false,
+    heldChecks: null as null | (() => void)[],
     handlers: new Map<string, ((...args: unknown[]) => void)[]>(),
   },
 }));
@@ -35,7 +36,10 @@ vi.mock("socket.io-client", () => ({
     disconnect: () => {},
     io: { on: () => {}, off: () => {} },
     emit: (event: string, payload: { sessionId: string }, answer?: (reply: unknown) => void) => {
-      if (event === "get_online_friends") answer?.(server.friendOnline ? ["friend-1"] : []);
+      if (event === "get_online_friends") {
+        const reply = () => answer?.(server.friendOnline ? ["friend-1"] : []);
+        if (server.heldChecks) server.heldChecks.push(reply); else reply();
+      }
       if (event === "create_share_invite" && !server.holdsLink) answer?.({ ok: true, token: "t".repeat(43) });
       if (event === "create_session") server.creates++;
       if (event === "join_session") server.joins.push(payload.sessionId);
@@ -69,6 +73,10 @@ vi.mock("@/hooks/useAuth", async () => {
     },
   };
 });
+vi.mock("./FriendsPanel", () => ({
+  default: (props: { onInviteFriend: (id: string) => void }) =>
+    ["friend-1", "friend-2"].map((id) => <button key={id} onClick={() => props.onInviteFriend(id)}>{`Invite ${id}`}</button>),
+}));
 vi.mock("./HomeDashboard", () => ({
   default: (props: { activeSessionId?: string; onRejoinSession: () => void; onFocus: () => void; onInvite: (id: string) => void }) =>
     props.activeSessionId
@@ -109,6 +117,7 @@ describe("DuoTimer room navigation", () => {
     server.creates = 0;
     server.losesCreate = false;
     server.holdsLink = false;
+    server.heldChecks = null;
     server.handlers.clear();
     localStorage.clear();
     sessionStorage.clear();
@@ -175,6 +184,20 @@ describe("DuoTimer room navigation", () => {
     await click("Invite");
     await click("Create link");
     expect(await screen.findByRole("button", { name: "Copy invite link" })).toBeDisabled();
+  });
+
+  it("keeps a ready link when a second friend turns out to be offline", async () => {
+    server.friendOnline = false;
+    await openConnectedHome();
+    await click("Focus");
+    server.heldChecks = [];
+    await click("Invite friend-1");
+    await click("Invite friend-2");
+    await act(async () => server.heldChecks![0]());
+    await click("Create link");
+    await screen.findByRole("button", { name: "Copy link" });
+    await act(async () => server.heldChecks![1]());
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
   });
 
   it("takes a ready link away when its room is gone", async () => {

@@ -211,7 +211,9 @@ function DuoTimerContent() {
     if (outcome === "unavailable") showError("Couldn't send the invite. Check your connection and try again.");
     if (outcome === "offline") {
       setFriendsOpen(false);
-      setInviteLink({ step: "offer" });
+      // Another friend's link may already be on its way or on screen.
+      setInviteLink((link) =>
+        link?.step === "creating" || (link?.step === "ready" && link.roomId === game.sessionId) ? link : { step: "offer" });
     }
   };
 
