@@ -10,6 +10,10 @@ import type { DuodoroSocket } from "@/lib/socketContract";
 const SOCKET_URL =
   process.env.NEXT_PUBLIC_SOCKET_URL || "http://localhost:3001";
 
+// Tells the server which connections came from this page load, so that a dead
+// one it has not dropped yet cannot take the seat back from the live one.
+const PAGE_ID = `${Date.now()}-${Math.random()}`;
+
 export type ConnectionState =
   | "connecting"
   | "connected"
@@ -77,7 +81,7 @@ export function useSessionConnection({
         reconnectionAttempts: 20,
         reconnectionDelay: 1000,
         reconnectionDelayMax: 5000,
-        auth: { token: session?.access_token ?? "" },
+        auth: { token: session?.access_token ?? "", page: PAGE_ID },
       }) as DuodoroSocket;
       socketRef.current = socket;
 
@@ -97,7 +101,7 @@ export function useSessionConnection({
               setConnectionState("offline");
               return;
             }
-            socket.auth = { token: fresh.access_token };
+            socket.auth = { token: fresh.access_token, page: PAGE_ID };
             if (!socket.connected) socket.connect();
           } catch {
             if (!cancelled) setConnectionState("offline");

@@ -77,7 +77,7 @@ describe("useSessionConnection", () => {
     });
 
     await waitFor(() => expect(refreshSession).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(socket.auth).toEqual({ token: "fresh-token" }));
+    await waitFor(() => expect(socket.auth).toEqual({ token: "fresh-token", page: expect.any(String) }));
     expect(socket.connect).toHaveBeenCalledTimes(1);
     act(() => socket.fire("connect"));
     expect(result.current.connectionState).toBe("connected");
@@ -113,7 +113,7 @@ describe("useSessionConnection", () => {
       socket.fire("disconnect", "io server disconnect");
     });
     expect(refreshSession).toHaveBeenCalledTimes(1);
-    expect(socket.auth).toEqual({ token: "fresh-token" });
+    expect(socket.auth).toEqual({ token: "fresh-token", page: expect.any(String) });
     expect(socket.connect).toHaveBeenCalledTimes(1);
     act(() => socket.fire("connect"));
     expect(result.current.connectionState).toBe("connected");
@@ -135,7 +135,7 @@ describe("useSessionConnection", () => {
     expect(result.current.connectionState).toBe("offline");
     expect(socket.connect).not.toHaveBeenCalled();
     await act(async () => result.current.reconnect());
-    expect(socket.auth).toEqual({ token: "fresh-token" });
+    expect(socket.auth).toEqual({ token: "fresh-token", page: expect.any(String) });
     expect(socket.connect).toHaveBeenCalledTimes(1);
   });
 
@@ -157,7 +157,7 @@ describe("useSessionConnection", () => {
     expect(socket.connect).not.toHaveBeenCalled();
 
     await act(async () => result.current.reconnect());
-    expect(socket.auth).toEqual({ token: "recovered-token" });
+    expect(socket.auth).toEqual({ token: "recovered-token", page: expect.any(String) });
     expect(socket.connect).toHaveBeenCalledTimes(1);
   });
 
@@ -239,7 +239,7 @@ describe("useSessionConnection", () => {
     hook.rerender("user-1");
     await waitFor(() => expect(config.registerSocketHandlers).toHaveBeenCalledWith(socket));
     expect(io).toHaveBeenCalledTimes(1);
-    expect(io.mock.calls[0][1]).toMatchObject({ auth: { token: "initial-token" } });
+    expect(io.mock.calls[0][1]).toMatchObject({ auth: { token: "initial-token", page: expect.any(String) } });
   });
 
   it("closes the socket on sign-out and gives the next account its own connection", async () => {
@@ -285,7 +285,7 @@ describe("useSessionConnection", () => {
     expect(result.current.connectionState).toBe("connecting");
     await waitFor(() => expect(config.registerSocketHandlers).toHaveBeenCalledWith(socket));
     expect(io).toHaveBeenCalledTimes(1);
-    expect(io.mock.calls[0][1]).toMatchObject({ auth: { token: "initial-token" } });
+    expect(io.mock.calls[0][1]).toMatchObject({ auth: { token: "initial-token", page: expect.any(String) } });
   });
 
   it("disconnects its one socket when the consumer unmounts", async () => {

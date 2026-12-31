@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { io as connect } from 'socket.io-client';
+import { io as connect, Manager } from 'socket.io-client';
 import { createRealtimeApp } from './app';
 import { createLogger, createMetrics } from './observability';
 const apps = new Set(), clients = new Set();
@@ -20,8 +20,8 @@ async function boot(options = {}) {
 function once(socket, event) {
   return new Promise((resolve, reject) => { const timer = setTimeout(() => reject(new Error(`No ${event}`)), 3000); socket.once(event, value => { clearTimeout(timer); resolve(value); }); });
 }
-async function client(url, token, options = {}, rejected = false) {
-  const socket = connect(url, { autoConnect: false, reconnection: false, transports: ['websocket'], auth: { token: `test.${Buffer.from(JSON.stringify({ sub: token, exp: Math.floor(Date.now()/1000)+3600 })).toString('base64url')}.stub` }, ...options }); clients.add(socket);
+async function client(url, token, options = {}, rejected = false, page) {
+  const socket = connect(url, { autoConnect: false, reconnection: false, transports: ['websocket'], auth: { token: `test.${Buffer.from(JSON.stringify({ sub: token, exp: Math.floor(Date.now()/1000)+3600 })).toString('base64url')}.stub`, page }, ...options }); clients.add(socket);
   const result = once(socket, rejected ? 'connect_error' : 'connect'); socket.connect();
   const error = await result; if (rejected) { socket.close(); return error; } return socket;
 }
@@ -452,6 +452,42 @@ it('ignores a new room request from a deleted account before its sockets close',
   expect(Object.keys((await answer).players ?? {})).toEqual([host.id, third.id]);
 });
 
+it("closes a page's older connection even when that one finishes signing in last", async () => {
+  const db = database(), verify = db.auth.getUser.getMockImplementation(); let finish;
+  db.auth.getUser.mockImplementationOnce(token => new Promise(resolve => { finish = () => resolve(verify(token)); }));
+  const { url } = await boot({ supabase: db });
+  const signingIn = client(url, 'owner', {}, false, 'page-1');
+  await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+  const newer = await client(url, 'owner', {}, false, 'page-1');
+  finish(); const older = await signingIn;
+  await vi.waitFor(() => expect(older.connected).toBe(false));
+  await new Promise(resolve => newer.emit('get_online_friends', { friendIds: [] }, resolve));
+  expect(newer.connected).toBe(true);
+});
+it("closes a page's older connection even when its sign-in request arrives last", async () => {
+  const { url } = await boot({ supabase: database() });
+  const transport = new Manager(url, { autoConnect: false, reconnection: false, transports: ['websocket'] });
+  await new Promise((resolve, reject) => transport.open(error => error ? reject(error) : resolve()));
+  const newer = await client(url, 'owner', {}, false, 'page-1');
+  const older = transport.socket('/', { auth: newer.auth }); clients.add(older);
+  const closed = once(older, 'disconnect'); older.connect(); await closed;
+  await new Promise(resolve => newer.emit('get_online_friends', { friendIds: [] }, resolve));
+  expect(newer.connected).toBe(true);
+});
+// The app can ask to connect again while its first sign-in is being checked.
+it('keeps a connection that signs in twice', async () => {
+  const db = database(), verify = db.auth.getUser.getMockImplementation(), held = [];
+  db.auth.getUser.mockImplementation(token => new Promise(resolve => held.push(() => resolve(verify(token)))));
+  const { url, app } = await boot({ supabase: db });
+  const signingIn = client(url, 'owner', {}, false, 'page-1');
+  await vi.waitFor(() => expect(held).toHaveLength(1));
+  const [socket] = [...clients]; socket.connect();
+  await vi.waitFor(() => expect(held).toHaveLength(2));
+  for (const finish of held) finish();
+  await signingIn; await vi.waitFor(() => expect(app.io.sockets.sockets.size).toBe(2));
+  await new Promise(resolve => socket.emit('get_online_friends', { friendIds: [] }, resolve));
+  expect(socket.connected).toBe(true);
+});
 describe('an interrupted join through an invite link', () => {
   // Opens a room and holds the guest's first focus read, or lets it through.
   async function linkedRoom(holdRead) {
@@ -483,6 +519,24 @@ describe('an interrupted join through an invite link', () => {
     if (when === 'after') { held.finish(); await new Promise(resolve => again.emit('get_online_friends', { friendIds: [] }, resolve)); }
     expect(await open(again)).toEqual([host.id, again.id]);
     held.finish();
+  });
+
+  // The server can take a while to notice that the first connection is dead.
+  it.each([
+    ["keeps a page's newer connection in the room", 'page-1', false, ['again']],
+    ['keeps a page out of the room it left on its newer connection', 'page-1', true, []],
+    ['still gives the seat to another tab', 'page-2', false, ['guest']],
+  ])('%s when the older join finishes last', async (_, page, leaves, seated) => {
+    const { url, host, held, open, start } = await linkedRoom(true);
+    const guest = await client(url, 'guest', {}, false, 'page-1');
+    start(guest); await vi.waitFor(() => expect(held.finish).toBeTypeOf('function'));
+    const again = await client(url, 'guest', {}, false, page);
+    const ids = { guest: guest.id, again: again.id };
+    expect(await open(again)).toEqual([host.id, ids.again]);
+    if (leaves) again.emit('leave_session');
+    held.finish(); await new Promise(resolve => again.emit('get_online_friends', { friendIds: [] }, resolve));
+    const synced = once(host, 'sync_state'); host.emit('request_sync');
+    expect(Object.keys((await synced).players)).toEqual([host.id, ...seated.map(name => ids[name])]);
   });
 
   it('keeps others out while the join is running, then lets someone else use the link', async () => {

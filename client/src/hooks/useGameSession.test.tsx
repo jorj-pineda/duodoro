@@ -1072,6 +1072,85 @@ describe("useGameSession connection lifecycle", () => {
     });
   });
 
+  describe("when the connection drops while an invite link is opening", () => {
+    async function connected() {
+      const { result } = renderHook(() => useGameSession(profile));
+      await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+      act(() => fakeSocket.connect());
+      return result;
+    }
+    const roomArrives = () =>
+      act(() => fakeSocket.fire("sync_state", { sessionId: "room-1", mode: "pomodoro", phase: "waiting", phaseStartTime: null, focusDuration: 1500, breakDuration: 300, players: {} }));
+    async function openingLink() {
+      const result = await connected();
+      act(() => result.current.joinShareInvite("link-token", DEFAULT_AVATAR));
+      return result;
+    }
+    const linkJoins = () =>
+      fakeSocket.emitted.filter(
+        ({ ev, payload }) => ev === "join_session" && (payload as { shareToken?: string }).shareToken,
+      );
+    const drop = () => {
+      act(() => fakeSocket.disconnect());
+      act(() => fakeSocket.connect());
+    };
+
+    it("opens the link again after every drop until the room arrives", async () => {
+      await openingLink();
+      drop();
+      drop();
+      expect(linkJoins()).toHaveLength(3);
+      expect(linkJoins()[2].payload).toEqual(linkJoins()[0].payload);
+      roomArrives();
+      drop();
+      expect(linkJoins()).toHaveLength(3);
+    });
+
+    it.each([
+      ["left", (game: Game) => game.leaveSession()],
+      ["joined another room", (game: Game) => game.joinSession("room-2", DEFAULT_AVATAR)],
+      ["started a room", (game: Game) => game.createSession(DEFAULT_AVATAR)],
+    ])("does not open it again once the user has %s", async (_, move) => {
+      const result = await openingLink();
+      act(() => move(result.current));
+      drop();
+      expect(linkJoins()).toHaveLength(1);
+    });
+
+    it("does not open it again after the server refused", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      await openingLink();
+      act(() => fakeSocket.fire("session_error", { message: "Session not found", refused: "join_session" }));
+      drop();
+      expect(linkJoins()).toHaveLength(1);
+    });
+
+    // Socket.IO delivers a request made while offline by itself.
+    it("does not repeat a link opened while already disconnected", async () => {
+      const result = await connected();
+      act(() => fakeSocket.disconnect());
+      act(() => result.current.joinShareInvite("link-token", DEFAULT_AVATAR));
+      act(() => fakeSocket.connect());
+      expect(linkJoins()).toHaveLength(1);
+      drop();
+      expect(linkJoins()).toHaveLength(2);
+    });
+
+    // The rejoin already sends this socket back to its room, and the server
+    // refuses a second room change while one is running.
+    it("returns to the current room instead when there is one", async () => {
+      const result = await connected();
+      roomArrives();
+      act(() => result.current.joinShareInvite("link-token", DEFAULT_AVATAR));
+      drop();
+      expect(linkJoins()).toHaveLength(1);
+      expect(fakeSocket.emitted).toContainEqual({
+        ev: "join_session",
+        payload: expect.objectContaining({ sessionId: "room-1" }),
+      });
+    });
+  });
+
   // The banner's action used to be a full page reload — the only recovery
   // available when nothing could re-open the socket.
   it("exposes a reconnect() the connection banner can call", async () => {
