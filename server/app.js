@@ -154,6 +154,10 @@ function totalFocusSeconds(userId) {
   return fetchTotalFocusSeconds(supabase, userId, { observe: observeRpc });
 }
 
+// One Set per sign-in check still running, of accounts deleted in the meantime.
+// Auth can confirm a user just before their account goes.
+const deletedDuringSignIn = new Set();
+
 io.use(async (socket, next) => {
   const token = socket.handshake.auth?.token;
   if (typeof token !== 'string' || !token || token.length > 8192) {
@@ -178,6 +182,8 @@ io.use(async (socket, next) => {
   const permit = abuse.beginAuth(admission.get(socket.request)?.ip || abuse.address(socket.request));
   if (!permit.allowed) return next(connectionLimitError(permit));
   let timeout;
+  const deletedMeanwhile = new Set();
+  deletedDuringSignIn.add(deletedMeanwhile);
   try {
     // Keep the concurrency slot until the actual verification settles, even
     // if its client closes or the response deadline expires.
@@ -186,7 +192,7 @@ io.use(async (socket, next) => {
     const deadline = new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('Authentication timeout')), 6000); });
     const { data: { user }, error } = await Promise.race([verification, deadline]);
     if (stopping || socket.conn.readyState !== 'open') return next(new Error('Connection unavailable'));
-    if (error || !user) {
+    if (error || !user || deletedMeanwhile.has(user.id)) {
       metrics.increment('authentication_rejections_total');
       logger.warn('authentication_rejected', {
         socket_ref: correlationRef('socket', socket.id),
@@ -208,7 +214,7 @@ io.use(async (socket, next) => {
       ...safeErrorFields(err),
     });
     return next(new Error('Authentication failed'));
-  } finally { clearTimeout(timeout); }
+  } finally { clearTimeout(timeout); deletedDuringSignIn.delete(deletedMeanwhile); }
 });
 
 // sessions[sessionId] = {
@@ -671,6 +677,7 @@ function removeUserFromLiveSessions(userId) {
     socket.accountDeleted = true;
     abandonRoomChange(socket);
   }
+  for (const deletedMeanwhile of deletedDuringSignIn) deletedMeanwhile.add(userId);
   for (const [sessionId, session] of Object.entries(sessions)) {
     const socketIds = Object.entries(session.players)
       .filter(([, player]) => player.userId === userId)
