@@ -37,7 +37,11 @@ const SHARE_JOIN_PENDING = "__share_invite__";
 
 export type { InviteData };
 
-/** `ignored`: another invite was being sent, or the account changed. */
+/**
+ * `offline` also covers a server that could not look the friend up: it answers
+ * both the same way. `ignored`: another invite was being sent, or the user
+ * changed room or account before the answer.
+ */
 export type InviteOutcome = "sent" | "offline" | "unavailable" | "ignored";
 
 export function useGameSession(profile: Profile | null) {
@@ -567,10 +571,15 @@ export function useGameSession(profile: Profile | null) {
   }, []);
 
   // ── Session actions ─────────────────────────────────────────────────────
+  // Counts the user's own room changes, so slow work can tell it was overtaken.
+  const roomMovesRef = useRef(0);
   const createSession = useCallback(
-    (avatar: AvatarConfig) => {
+    (avatar: AvatarConfig, inviteUserId: string | null = null) => {
       const socket = socketRef.current;
       if (!socket) return;
+      roomMovesRef.current++;
+      // Only this room may send the invite, never a later one.
+      pendingOutboundInvite.current = inviteUserId;
       if (sessionId) {
         socket.emit("leave_session", { sessionId });
         setSessionStarted(false);
@@ -610,6 +619,7 @@ export function useGameSession(profile: Profile | null) {
     (sid: string, avatar: AvatarConfig) => {
       const socket = socketRef.current;
       if (!socket) return;
+      roomMovesRef.current++;
       previousSessionIdRef.current = sessionIdRef.current;
       pendingJoinSessionIdRef.current = sid;
       pendingJoinIsReturnRef.current = sid === resumeSessionId || sid === profile?.current_session_id;
@@ -633,6 +643,7 @@ export function useGameSession(profile: Profile | null) {
     (shareToken: string, avatar: AvatarConfig) => {
       const socket = socketRef.current;
       if (!socket) return;
+      roomMovesRef.current++;
       previousSessionIdRef.current = sessionIdRef.current;
       pendingJoinSessionIdRef.current = SHARE_JOIN_PENDING;
       pendingJoinIsReturnRef.current = false;
@@ -686,6 +697,7 @@ export function useGameSession(profile: Profile | null) {
     notificationScopeRef.current.version++;
     const socket = socketRef.current;
     if (!socket) return;
+    roomMovesRef.current++;
     socket.emit("leave_session", { sessionId });
     setSessionStarted(false);
     observedPhaseRef.current = "waiting";
@@ -769,6 +781,8 @@ export function useGameSession(profile: Profile | null) {
     async (targetUserId: string, avatar: AvatarConfig): Promise<InviteOutcome> => {
       const socket = socketRef.current;
       const account = profile?.id;
+      const room = sessionIdRef.current;
+      const moves = roomMovesRef.current;
       if (invitingRef.current) return "ignored";
       if (!socket?.connected) return "unavailable";
       invitingRef.current = true;
@@ -780,23 +794,22 @@ export function useGameSession(profile: Profile | null) {
         });
       });
       invitingRef.current = false;
-      if (profileRef.current?.id !== account) return "ignored";
+      if (profileRef.current?.id !== account || sessionIdRef.current !== room || roomMovesRef.current !== moves) return "ignored";
       if (online === null || socketRef.current !== socket) return "unavailable";
       if (!online) return "offline";
 
       setInviteSentName(targetUserId);
       setTimeout(() => setInviteSentName(null), 2500);
 
-      if (sessionIdRef.current) {
+      if (room) {
         // No worldId: the server reads it off the session it's inviting to.
         socket.emit("send_invite", {
           targetUserId,
-          sessionId: sessionIdRef.current,
+          sessionId: room,
           fromName: inviterName(),
         });
       } else {
-        pendingOutboundInvite.current = targetUserId;
-        createSession(avatar);
+        createSession(avatar, targetUserId);
       }
       return "sent";
     },

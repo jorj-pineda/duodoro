@@ -131,6 +131,8 @@ const setVisibility = (state: "visible" | "hidden") => {
   });
 };
 
+type Game = ReturnType<typeof useGameSession>;
+
 /** Sends an invite and answers the server's online check with `online`. */
 async function invite(result: { current: ReturnType<typeof useGameSession> }, online: string[]) {
   let outcome: string | undefined;
@@ -759,6 +761,33 @@ describe("useGameSession connection lifecycle", () => {
       const { result } = await connected();
       act(() => fakeSocket.disconnect());
       expect(await result.current.sendInvite("friend-1", DEFAULT_AVATAR)).toBe("unavailable");
+    });
+
+    it.each([
+      ["left the room", (game: Game) => game.leaveSession()],
+      ["started another room", (game: Game) => game.createSession(DEFAULT_AVATAR)],
+      ["joined another room", (game: Game) => game.joinSession("room-2", DEFAULT_AVATAR)],
+    ])("drops an invite when the user %s before the answer", async (_, move) => {
+      const { result } = await connected();
+      act(() => fakeSocket.fire("session_created", { sessionId: "room-1" }));
+      const sending = result.current.sendInvite("friend-1", DEFAULT_AVATAR);
+      const { callback } = fakeSocket.emitted.at(-1)!;
+      act(() => move(result.current));
+      const before = fakeSocket.emitted.length;
+      await act(async () => { callback!(["friend-1"]); await sending; });
+      expect(await sending).toBe("ignored");
+      expect(fakeSocket.emitted.slice(before).map(({ ev }) => ev)).not.toEqual(expect.arrayContaining(["create_session"]));
+      expect(fakeSocket.emittedNames()).not.toContain("send_invite");
+    });
+
+    it("does not send an invite whose room was refused to a later room", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const { result } = await connected();
+      await invite(result, ["friend-1"]);
+      act(() => fakeSocket.fire("session_error", { message: "Too many requests, slow down", refused: "create_session" }));
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      act(() => fakeSocket.fire("session_created", { sessionId: "room-2" }));
+      expect(fakeSocket.emittedNames()).not.toContain("send_invite");
     });
 
     it("drops an invite whose account changed before the answer", async () => {
