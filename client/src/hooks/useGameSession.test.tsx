@@ -1208,38 +1208,6 @@ describe("useGameSession connection lifecycle", () => {
     expect(localStorage.getItem("duodoro:session")).toBeNull();
   });
 
-  it("keeps the saved room when the user's other tab got into it first", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { result } = renderHook(() => useGameSession(profile));
-    await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
-    act(() => fakeSocket.connect());
-    act(() => result.current.joinSession("room", DEFAULT_AVATAR));
-
-    act(() => fakeSocket.fire("session_error", { message: "This room is open in another tab", refused: "join_session" }));
-
-    expect(result.current.sessionId).toBe("");
-    expect(result.current.resumeSessionId).toBe("room");
-    expect(localStorage.getItem("duodoro:session")).toBe("room");
-  });
-
-  it("does not go back by itself to a room it joined twice and lost to another tab", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
-    const { result } = renderHook(() => useGameSession(profile));
-    await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
-    act(() => fakeSocket.connect());
-    act(() => fakeSocket.fire("sync_state", { sessionId: "room", mode: "flow", phase: "waiting", phaseStartTime: null, focusDuration: 7200, breakDuration: 60, players: {} }));
-    act(() => result.current.joinSession("room", DEFAULT_AVATAR));
-    act(() => fakeSocket.fire("session_error", { message: "This room is open in another tab", refused: "join_session" }));
-    expect(result.current.sessionId).toBe("");
-    expect(result.current.resumeSessionId).toBe("room");
-
-    const joins = () => fakeSocket.emitted.filter(({ ev }) => ev === "join_session").length;
-    const before = joins();
-    act(() => fakeSocket.disconnect());
-    act(() => fakeSocket.connect());
-    expect(joins()).toBe(before);
-  });
-
   it("keeps a pending join, and the way back, when another request is refused", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { result } = renderHook(() => useGameSession(profile));

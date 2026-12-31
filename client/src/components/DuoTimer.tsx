@@ -15,7 +15,7 @@ import { useShortcutPreference } from "@/hooks/useShortcutPreference";
 import { useQuietFocus } from "@/hooks/useQuietFocus";
 import { useAccountPreferenceSync } from "@/hooks/useAccountPreferenceSync";
 import { useAuth } from "@/hooks/useAuth";
-import { OPEN_IN_ANOTHER_TAB, useGameSession } from "@/hooks/useGameSession";
+import { useGameSession } from "@/hooks/useGameSession";
 import { formatTag } from "@/lib/format";
 import { clearSavedRoom } from "@/lib/savedRoom";
 import {
@@ -105,8 +105,6 @@ function DuoTimerContent() {
   );
   const shareJoinAttemptRef = useRef<string | null>(null);
   const resumingRef = useRef(false);
-  // The account whose other tab has the room. Resuming would take it back.
-  const openElsewhereRef = useRef<string | null>(null);
 
   const errorToastTimerRef = useRef<number | undefined>(undefined);
   const showError = (message: string) => {
@@ -275,7 +273,6 @@ function DuoTimerContent() {
   useEffect(() => {
     const error = game.sessionError;
     if (!error) return;
-    if (error.message === OPEN_IN_ANOTHER_TAB) openElsewhereRef.current = profile?.id ?? null;
     const expiredShareLink =
       error.message === "Invite link is invalid or expired";
     const fallbackSid = expiredShareLink ? resumableRoomId : null;
@@ -350,11 +347,10 @@ function DuoTimerContent() {
     // presence column the server still holds during grace.
     // Try each room once. After a refusal, going back is the user's choice.
     if (game.sessionId || !resumableRoomId || visitedRooms.includes(resumableRoomId)) return;
-    if (openElsewhereRef.current === profile?.id) return;
     resumingRef.current = true;
     game.joinSession(resumableRoomId, myAvatar);
     if (game.resumeSessionId) game.consumeResumeSession();
-  }, [appStep, game, myAvatar, pendingShareInvite, profile?.id, resumableRoomId, visitedRooms]);
+  }, [appStep, game, myAvatar, pendingShareInvite, resumableRoomId, visitedRooms]);
   useEffect(() => {
     if (resumingRef.current && game.sessionId && appStep === "home") {
       resumingRef.current = false;

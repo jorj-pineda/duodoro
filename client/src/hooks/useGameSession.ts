@@ -41,9 +41,6 @@ type RoomRequest = {
   };
 }["create_session" | "join_session"];
 
-// The server's answer when a newer connection of the same user got in first.
-export const OPEN_IN_ANOTHER_TAB = "This room is open in another tab";
-
 const SHARE_JOIN_PENDING = "__share_invite__";
 
 export type { InviteData };
@@ -291,9 +288,7 @@ export function useGameSession(profile: Profile | null) {
         const previousSessionId = previousSessionIdRef.current;
         previousSessionIdRef.current = "";
         pendingJoinSessionIdRef.current = "";
-        // A room lost to another tab is not one to go back to.
-        const lostSeat = message === OPEN_IN_ANOTHER_TAB && previousSessionId === target;
-        if (previousSessionId && !lostSeat) {
+        if (previousSessionId) {
           setSessionId(previousSessionId);
           socket.emit("request_sync");
           return;
@@ -303,9 +298,9 @@ export function useGameSession(profile: Profile | null) {
         } else if (roomIsOver) {
           clearSavedRoom();
           setResumeSessionId(null);
-        } else if ((returning || message === OPEN_IN_ANOTHER_TAB) && target) {
-          // The server was too busy, or another tab has the seat. The user's
-          // round may be running there, so keep it for "Return to session".
+        } else if (returning && target) {
+          // The server was only too busy. The user's round may still be running
+          // there, so keep the room for "Return to session".
           setResumeSessionId(target);
         } else {
           // Storage already names the room we tried, which was never ours.
