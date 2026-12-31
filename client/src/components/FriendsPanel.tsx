@@ -172,7 +172,7 @@ function FriendsPanelDialog({
     socketRef,
     connectionState,
   );
-  const { searchQuery, setSearchQuery, searchResults, loading, handleSearch, sentRequests, sendRequest, error: searchError, clearError: clearSearchError } = useFriendSearch(myProfile.id);
+  const { searchQuery, setSearchQuery, searchResults, loading, handleSearch, sentRequests, sendRequest, notice: searchNotice, error: searchError, clearError: clearSearchError } = useFriendSearch(myProfile.id);
 
   const friendIds = new Set(friends.map((f) => f.id));
   const error = listError ?? searchError;
@@ -372,6 +372,7 @@ function FriendsPanelDialog({
                     {loading ? "…" : "Go"}
                   </button>
                 </div>
+                <p role="status" className="text-faint text-sm text-center break-words">{searchNotice}</p>
                 <div className="space-y-1.5">
                   {searchResults.map((user) => {
                     const alreadyFriend = friendIds.has(user.id);
