@@ -192,10 +192,27 @@ describe("DuoTimer room navigation", () => {
     await openConnectedHome();
     await screen.findByRole("button", { name: "Return to dashboard" });
     await act(async () => fire("session_error", { message: "Server is busy. Try again shortly.", refused: "join_session" }));
+    localStorage.clear();
+    sessionStorage.clear();
     server.presence = null;
     await act(async () => server.switchAccount("user-2"));
     act(() => fire("connect"));
     expect(await screen.findByRole("button", { name: "Focus" })).toBeInTheDocument();
     expect(server.joins).toEqual([ROOM]);
+  });
+
+  it("does not take the next account into the room the last one was in", async () => {
+    await openConnectedHome();
+    await click("Focus");
+    await screen.findByRole("button", { name: "Return to dashboard" });
+    await click("Return to dashboard");
+    // Another tab signs out and in again, which clears the saved room.
+    localStorage.clear();
+    sessionStorage.clear();
+    server.presence = null;
+    await act(async () => server.switchAccount("user-2"));
+    act(() => fire("connect"));
+    expect(await screen.findByRole("button", { name: "Focus" })).toBeInTheDocument();
+    expect(server.joins).toEqual([]);
   });
 });

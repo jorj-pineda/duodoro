@@ -15,6 +15,8 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 
+const ROOM = "11111111-1111-4111-8111-111111111111";
+
 describe("account loading recovery", () => {
   it("shows an unavailable state rather than avatar setup after a profile API error", async () => {
     fake.selectResults.profile = { data: null, error: { code: "503", message: "unavailable" } };
@@ -66,6 +68,25 @@ describe("account loading recovery", () => {
     fake.sessionResult.session = null;
     act(() => { window.dispatchEvent(new Event("online")); });
     await waitFor(() => expect(result.current.appStep).toBe("landing"));
+  });
+
+  it("forgets the saved room when the account signs out", async () => {
+    fake.sessionResult.session = makeSession();
+    const { result } = renderHook(() => useAuth());
+    await waitFor(() => expect(result.current.profile).not.toBeNull());
+    localStorage.setItem("duodoro:session", ROOM);
+    sessionStorage.setItem("duodoro:session", ROOM);
+    await act(async () => { await fake.authHandlers[0]("SIGNED_OUT", null); });
+    expect(localStorage.getItem("duodoro:session")).toBeNull();
+    expect(sessionStorage.getItem("duodoro:session")).toBeNull();
+  });
+
+  it("forgets the saved room when the account was signed out while the app was closed", async () => {
+    localStorage.setItem("duodoro:session", ROOM);
+    fake.sessionResult.session = null;
+    const { result } = renderHook(() => useAuth());
+    await waitFor(() => expect(result.current.appStep).toBe("landing"));
+    expect(localStorage.getItem("duodoro:session")).toBeNull();
   });
 
   it("ignores an old session snapshot that resolves after sign-out", async () => {
