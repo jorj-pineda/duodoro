@@ -229,4 +229,24 @@ describe("DuoTimer room navigation", () => {
     expect(server.joins).toEqual([undefined, ROOM]);
     expect(localStorage.getItem("duodoro:session")).toBe(ROOM);
   });
+
+  it("gives a second error its full time on screen", async () => {
+    const dead = "This room has ended. Start a new session; check History for saved focus.";
+    writeSavedRoom(ROOM, "user-1");
+    sessionStorage.setItem("duodoro:pending-share-invite", "A".repeat(43));
+    await openConnectedHome();
+    await waitFor(() => expect(server.joins).toEqual([undefined]));
+    vi.useFakeTimers();
+    try {
+      await act(async () => fire("session_error", { message: "Invite link is invalid or expired", refused: "join_session" }));
+      await act(async () => vi.advanceTimersByTime(3000));
+      // On a slow connection, the user's own room turns out to be gone too.
+      await act(async () => fire("session_error", { message: "Session not found", refused: "join_session" }));
+      await act(async () => vi.advanceTimersByTime(3000));
+      expect(screen.getByText(dead)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+    await waitFor(() => expect(screen.getByRole("button", { name: "Focus" })).toBeInTheDocument());
+  });
 });
