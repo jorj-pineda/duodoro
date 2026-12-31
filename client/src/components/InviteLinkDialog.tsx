@@ -34,7 +34,7 @@ export default function InviteLinkDialog({
         className="bg-surface border border-line rounded-2xl p-6 max-w-xs w-full shadow-2xl text-center space-y-4"
       >
         <h2 id="invite-link-title" className="text-ink font-bold text-sm">
-          {ready ? "Your invite link is ready" : "Your friend is offline"}
+          {ready ? "Your invite link is ready" : "Your friend may be offline"}
         </h2>
         <p id="invite-link-text" role="status" className="text-muted text-sm">
           {ready

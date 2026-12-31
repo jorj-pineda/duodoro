@@ -1,7 +1,7 @@
 "use client";
 import BrowserDraftWarning from "./BrowserDraftWarning";
 import type { Task } from "@/lib/types";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { m, AnimatePresence } from "framer-motion";
@@ -106,11 +106,11 @@ function DuoTimerContent() {
   const resumingRef = useRef(false);
 
   const errorToastTimerRef = useRef<number | undefined>(undefined);
-  const showError = (message: string) => {
+  const showError = useCallback((message: string) => {
     window.clearTimeout(errorToastTimerRef.current);
     setErrorToast(message);
     errorToastTimerRef.current = window.setTimeout(() => setErrorToast(null), 4000);
-  };
+  }, []);
 
   const handleSignOut = async () => {
     try {
@@ -223,7 +223,16 @@ function DuoTimerContent() {
   const { sessionId: roomId, createShareInvite } = game;
   const creatingLink = inviteLink?.step === "creating";
   useEffect(() => {
-    if (!creatingLink || !roomId) return;
+    if (!creatingLink) return;
+    if (!roomId) {
+      // A dropped connection can lose the reply that names the new room.
+      const timeout = window.setTimeout(() => {
+        setInviteLink(null);
+        setAppStep("home");
+        showError("Couldn't create the link. Check your connection and try again.");
+      }, 10_000);
+      return () => window.clearTimeout(timeout);
+    }
     let current = true;
     void createShareInvite().then((token) => {
       if (!current) return;
@@ -231,7 +240,7 @@ function DuoTimerContent() {
       setInviteLink(url ? { step: "ready", url } : null);
     });
     return () => { current = false; };
-  }, [creatingLink, roomId, createShareInvite]);
+  }, [creatingLink, roomId, createShareInvite, setAppStep, showError]);
 
   const copyInviteLink = async (url: string) => {
     if (!navigator.clipboard?.writeText) {
@@ -405,7 +414,7 @@ function DuoTimerContent() {
         </div>
       )}
 
-      {game.pendingInvite && (
+      {game.pendingInvite && !inviteLink && (
         <InvitePopup
           invite={game.pendingInvite}
           onAccept={() => {

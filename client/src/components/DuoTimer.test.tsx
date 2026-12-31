@@ -14,6 +14,7 @@ const { ROOM, server } = vi.hoisted(() => ({
     joins: [] as string[],
     friendOnline: true,
     creates: 0,
+    losesCreate: false,
     handlers: new Map<string, ((...args: unknown[]) => void)[]>(),
   },
 }));
@@ -37,7 +38,7 @@ vi.mock("socket.io-client", () => ({
       if (event === "create_share_invite") answer?.({ ok: true, token: "t".repeat(43) });
       if (event === "create_session") server.creates++;
       if (event === "join_session") server.joins.push(payload.sessionId);
-      if (event === "create_session") {
+      if (event === "create_session" && !server.losesCreate) {
         server.presence = ROOM;
         server.handlers.get("session_created")?.forEach((handler) => handler({ sessionId: ROOM }));
       }
@@ -104,6 +105,7 @@ describe("DuoTimer room navigation", () => {
     server.joins = [];
     server.friendOnline = true;
     server.creates = 0;
+    server.losesCreate = false;
     server.handlers.clear();
     localStorage.clear();
     sessionStorage.clear();
@@ -132,7 +134,7 @@ describe("DuoTimer room navigation", () => {
     server.friendOnline = false;
     await openConnectedHome();
     await click("Invite");
-    expect(await screen.findByRole("dialog", { name: "Your friend is offline" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Your friend may be offline" })).toBeInTheDocument();
     await click("Not now");
     expect(server.creates).toBe(0);
     expect(screen.getByRole("button", { name: "Focus" })).toBeInTheDocument();
@@ -146,6 +148,33 @@ describe("DuoTimer room navigation", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Leave room" })).toBeInTheDocument();
     vi.unstubAllGlobals();
+  });
+
+  it("stops waiting for a link when the new room is never confirmed", async () => {
+    server.friendOnline = false;
+    server.losesCreate = true;
+    await openConnectedHome();
+    await click("Invite");
+    await screen.findByRole("dialog");
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Create link" }));
+      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+      expect(screen.queryByRole("button", { name: "Creating link…" })).not.toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("Couldn't create the link");
+      expect(screen.getByRole("button", { name: "Focus" })).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("holds an incoming invite until the link dialog closes", async () => {
+    server.friendOnline = false;
+    await openConnectedHome();
+    await click("Invite");
+    await screen.findByRole("dialog");
+    act(() => fire("session_invite", { sessionId: ROOM, worldId: "forest", fromName: "Alex", fromUserId: "user-2" }));
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    await click("Not now");
+    expect(await screen.findByRole("dialog", { name: /Alex invited you/ })).toBeInTheDocument();
   });
 
   it("does not rejoin a room the user left after visiting Home", async () => {
