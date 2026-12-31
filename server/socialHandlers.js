@@ -14,6 +14,8 @@ function registerSocialHandlers({
   metrics,
   logger,
 }) {
+  // Answers the online friends, or an empty list and `true` when it cannot tell.
+  // Clients from before that flag still get a list.
   onPayload(socket, 'get_online_friends', async (payload, callback) => {
     if (typeof callback !== 'function') return;
     const userId = socket.userId;
@@ -21,12 +23,13 @@ function registerSocialHandlers({
 
     const parsed = parseOnlineFriends(payload);
     if (!parsed.ok) {
-      callback([]);
+      callback([], true);
       return;
     }
 
     // A caller can only query accepted friends, even if it supplies other ids.
-    const actualFriendIds = await getFriendIds(userId);
+    let actualFriendIds;
+    try { actualFriendIds = await getFriendIds(userId); } catch { callback([], true); return; }
     const friendSet = new Set(actualFriendIds);
     const online = parsed.value.friendIds
       .filter((id) => friendSet.has(id))
@@ -35,7 +38,7 @@ function registerSocialHandlers({
   }, {
     errorEvent: null,
     onInvalid: (callback) => {
-      if (typeof callback === 'function') callback([]);
+      if (typeof callback === 'function') callback([], true);
     },
   });
 

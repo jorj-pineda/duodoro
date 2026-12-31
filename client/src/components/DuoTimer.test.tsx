@@ -13,6 +13,7 @@ const { ROOM, server } = vi.hoisted(() => ({
     switchAccount: (() => {}) as (id: string) => void,
     joins: [] as string[],
     friendOnline: true,
+    friendUnknown: false,
     creates: 0,
     moves: [] as string[],
     losesCreate: false,
@@ -37,9 +38,9 @@ vi.mock("socket.io-client", () => ({
     connect: () => {},
     disconnect: () => {},
     io: { on: () => {}, off: () => {} },
-    emit: (event: string, payload: { sessionId: string }, answer?: (reply: unknown) => void) => {
+    emit: (event: string, payload: { sessionId: string }, answer?: (...reply: unknown[]) => void) => {
       if (event === "get_online_friends") {
-        const reply = () => answer?.(server.friendOnline ? ["friend-1"] : []);
+        const reply = () => answer?.(server.friendOnline ? ["friend-1"] : [], server.friendUnknown);
         if (server.heldChecks) server.heldChecks.push(reply); else reply();
       }
       if (event === "create_share_invite" && !server.holdsLink) answer?.({ ok: true, token: "t".repeat(43) });
@@ -117,6 +118,7 @@ describe("DuoTimer room navigation", () => {
     server.presenceClearsLate = false;
     server.joins = [];
     server.friendOnline = true;
+    server.friendUnknown = false;
     server.creates = 0;
     server.moves = [];
     server.losesCreate = false;
@@ -142,6 +144,16 @@ describe("DuoTimer room navigation", () => {
     await openConnectedHome();
     await click("Invite");
     expect(await screen.findByRole("button", { name: "Leave room" })).toBeInTheDocument();
+  });
+
+  it("asks to try again, without calling the friend offline, when the server could not check", async () => {
+    server.friendOnline = false;
+    server.friendUnknown = true;
+    await openConnectedHome();
+    await click("Invite");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't send the invite. Try again in a moment.");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(server.creates).toBe(0);
   });
 
   it("offers a link for an offline friend and opens a room only when it is wanted", async () => {

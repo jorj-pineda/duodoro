@@ -222,7 +222,7 @@ function DuoTimerContent() {
     }
     const outcome = await game.sendInvite(targetUserId, myAvatar);
     if (outcome === "sent" && !game.sessionId) setAppStep("game");
-    if (outcome === "unavailable") showError("Couldn't send the invite. Check your connection and try again.");
+    if (outcome === "unavailable") showError("Couldn't send the invite. Try again in a moment.");
     if (outcome === "offline") {
       setFriendsOpen(false);
       // Another friend's link may already be on its way or on screen.

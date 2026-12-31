@@ -341,6 +341,11 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **27. An unchecked friend is not called offline** — When the server could
+      not read the friend list, or was too busy, it answered an invite's check with
+      “nobody is online”, and the app said “Your friend may be offline”. It now
+      says it could not check, and the app asks the user to try again. The online
+      dots still show such friends as offline until the next check.
 - [x] **26. New session opens a new room** — With a room open, both buttons on
       Home did the same thing: “New session” went back to that room, like “Return
       to session”. It now leaves the room and opens another, the same as Leave
