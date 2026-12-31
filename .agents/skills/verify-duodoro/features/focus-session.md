@@ -35,7 +35,6 @@ Preconditions:
 
 - The app remembers the last mode and settings in each browser. In Flow there are no sliders, so choose `Pomodoro` first.
 - Focus is at least 5 minutes and Break at least 1. A completed Pomodoro takes 5 real minutes. Flow is the fast way to a completed round.
-- Known app bug, seen 2026-12-31: every second `Return to dashboard` in a page session bounces straight back into the room, so `room-return` fails on a repeat run. `v act a reload` on Home resets it. Report the failure, and delete this line once the app is fixed.
 - `7200` is the Flow safety limit, not a chosen length. `actual_focus` holds the real seconds.
 - The `celebration` phase lasts 4 seconds. Look for the recap or the `break` phase instead.
 - `Leave room` ends a running round and saves it as stopped.
