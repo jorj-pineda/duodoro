@@ -18,6 +18,8 @@ interface Props {
   onSave: (config: AvatarConfig, displayName: string, username?: string) => void;
   initialConfig?: AvatarConfig;
   initialDisplayName?: string;
+  /** The tag of a username already chosen. It can only be chosen once. */
+  claimedTag?: string;
   /** When provided, shows a back button (edit mode, not first setup) */
   onBack?: () => void;
 }
@@ -100,6 +102,7 @@ export default function AvatarCreator({
   onSave,
   initialConfig,
   initialDisplayName,
+  claimedTag,
   onBack,
 }: Props) {
   const [config, setConfig] = useState<AvatarConfig>(
@@ -151,29 +154,35 @@ export default function AvatarCreator({
               <p className="text-faint text-xs font-semibold uppercase tracking-wider mb-2">
                 Username
               </p>
-              <input
-                aria-label="Username"
-                className={`w-full px-3 py-2 bg-raise border rounded-lg text-ink text-sm font-mono placeholder-faint focus:outline-none transition-colors ${
-                  usernameError ? "border-danger focus:border-danger" : "border-line focus:border-accent"
-                }`}
-                placeholder="e.g. jorji"
-                value={username}
-                onChange={(e) => {
-                  const val = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "");
-                  setUsername(val);
-                  if (val && (val.length < 3 || val.length > 20)) {
-                    setUsernameError("Must be 3-20 characters");
-                  } else {
-                    setUsernameError("");
-                  }
-                }}
-                maxLength={20}
-              />
-              <p className="text-faint text-[10px] mt-1">
-                Lowercase letters, numbers, underscores. A #tag will be added automatically.
-              </p>
-              {usernameError && (
-                <p className="text-danger text-xs mt-1">{usernameError}</p>
+              {claimedTag ? (
+                <p className="text-ink text-sm font-mono">@{claimedTag}</p>
+              ) : (
+                <>
+                  <input
+                    aria-label="Username"
+                    className={`w-full px-3 py-2 bg-raise border rounded-lg text-ink text-sm font-mono placeholder-faint focus:outline-none transition-colors ${
+                      usernameError ? "border-danger focus:border-danger" : "border-line focus:border-accent"
+                    }`}
+                    placeholder="e.g. jorji"
+                    value={username}
+                    onChange={(e) => {
+                      const val = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "");
+                      setUsername(val);
+                      if (val && (val.length < 3 || val.length > 20)) {
+                        setUsernameError("Must be 3-20 characters");
+                      } else {
+                        setUsernameError("");
+                      }
+                    }}
+                    maxLength={20}
+                  />
+                  <p className="text-faint text-[10px] mt-1">
+                    Lowercase letters, numbers, underscores. A #tag will be added automatically.
+                  </p>
+                  {usernameError && (
+                    <p className="text-danger text-xs mt-1">{usernameError}</p>
+                  )}
+                </>
               )}
             </div>
           </>
@@ -232,7 +241,7 @@ export default function AvatarCreator({
         </div>
 
         <button
-          onClick={() => onSave(config, displayName.trim(), !isEditing && username ? username : undefined)}
+          onClick={() => onSave(config, displayName.trim(), !isEditing && !claimedTag && username ? username : undefined)}
           className="w-full bg-ink hover:opacity-90 text-bg font-display text-lg py-3 px-4 rounded-lg transition-all tracking-wide"
         >
           {isEditing ? "Save changes →" : "Ready to focus →"}
