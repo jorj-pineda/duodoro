@@ -244,14 +244,16 @@ it.each(['the connection drops', 'the user leaves'])('lets a user join again whe
     again = await client(url, 'guest');
   } else guest.emit('leave_session');
   const errors = []; again.on('session_error', error => errors.push(error));
-  const joined = once(again, 'sync_state').catch(() => null); again.emit('join_session', payload);
+  const joined = once(again, 'sync_state').catch(() => null); again.emit('join_session', { ...payload, displayName: 'Guest again' });
   const room = await joined;
   expect(errors).toEqual([]);
   expect(Object.keys(room.players)).toEqual([host.id, again.id]);
   // The abandoned join finishes last and must not disturb the seat.
   finish(); await new Promise(resolve => again.emit('get_online_friends', { friendIds: [] }, resolve));
   const synced = once(again, 'sync_state'); again.emit('request_sync');
-  expect(Object.keys((await synced).players)).toEqual([host.id, again.id]);
+  const { players } = await synced;
+  expect(Object.keys(players)).toEqual([host.id, again.id]);
+  expect(players[again.id].displayName).toBe('Guest again');
 });
 it('keeps a third person out while a player reconnects and their old tab leaves', async () => {
   const db = database(); let finish;
