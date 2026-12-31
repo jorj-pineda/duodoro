@@ -22,6 +22,9 @@ const {
 } = require('./payloadParsers');
 const { correlationRef } = require('./observability');
 
+// Orders joins by arrival, so a slow one cannot replace a newer one.
+let joinsReceived = 0;
+
 function registerRoomMembershipHandlers({
   socket,
   io,
@@ -149,6 +152,7 @@ function registerRoomMembershipHandlers({
   // Authorization, seat reservation, and bearer-token consumption must all
   // finish before the focus-total read yields to a competing join.
   onPayload(socket, 'join_session', async (payload) => {
+    const joinOrder = ++joinsReceived;
     const revision = socket.membershipRevision;
     const userId = socket.userId || null;
     const requestedSessionId = payload.sessionId;
@@ -258,6 +262,13 @@ function registerRoomMembershipHandlers({
         return;
       }
 
+      // The same user got in on a newer connection while this one was waiting.
+      if (previousId !== socket.id && previousPlayer?.joinOrder > joinOrder && !previousPlayer.disconnected) {
+        refuse('join_session', 'This room is open in another tab');
+        reportJoinRejection('superseded', sessionId, userId);
+        return;
+      }
+
       // Only move rooms after admission is authorized and a seat is held.
       const prevSession = socketToSession[socket.id];
       if (prevSession && prevSession !== sessionId) leaveSession(socket, prevSession);
@@ -291,6 +302,7 @@ function registerRoomMembershipHandlers({
         focusSeconds: focusSeconds ?? previousPlayer?.focusSeconds ?? null,
         petAccessory,
         enteredByLink: seatLink ?? previousPlayer?.enteredByLink,
+        joinOrder,
       });
 
       if (userId) setPresence(userId, sessionId, session.world);

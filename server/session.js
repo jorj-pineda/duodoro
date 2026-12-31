@@ -163,7 +163,7 @@ function isInvited(session, userId) {
   return Boolean(userId) && session.invitedUserIds.has(userId);
 }
 
-function addPlayer(session, socketId, { avatar, displayName, userId, pet, petName, petStage, focusSeconds, petAccessory = null, enteredByLink = null }) {
+function addPlayer(session, socketId, { avatar, displayName, userId, pet, petName, petStage, focusSeconds, petAccessory = null, enteredByLink = null, joinOrder = 0 }) {
   const safePet = pet || null;
   const player = session.players[socketId] = {
     avatar,
@@ -184,6 +184,8 @@ function addPlayer(session, socketId, { avatar, displayName, userId, pet, petNam
     petAccessory: null,
     // Server-only: the invite link that got them this seat, if any.
     enteredByLink,
+    // Server-only: when the join that got them this seat arrived.
+    joinOrder,
     disconnected: false,
   };
   refreshPetAccessory(player);
@@ -324,7 +326,7 @@ function findUserSessions(sessions, userId) {
 }
 
 function publicPlayer(player) {
-  const { focusSeconds: _focusSeconds, petAccessoryChoice: _petAccessoryChoice, enteredByLink: _enteredByLink, ...rest } = player;
+  const { focusSeconds: _focusSeconds, petAccessoryChoice: _petAccessoryChoice, enteredByLink: _enteredByLink, joinOrder: _joinOrder, ...rest } = player;
   return rest;
 }
 
