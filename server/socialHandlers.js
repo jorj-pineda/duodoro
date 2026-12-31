@@ -1,4 +1,4 @@
-const { hasOpenPlayerSlot, inviteUser } = require('./session');
+const { findPlayerByUserId, hasOpenPlayerSlot, inviteUser } = require('./session');
 const { parseOnlineFriends, parseSendInvite } = require('./payloadParsers');
 const { correlationRef } = require('./observability');
 
@@ -57,10 +57,14 @@ function registerSocialHandlers({
       socket.emit('invite_error', { message: 'Session is full' });
       return;
     }
-    let friends;
-    try {
-      friends = await areFriends(socket.userId, targetUserId);
-    } catch {
+    let friends = false;
+    let unverified = false;
+    try { friends = await areFriends(socket.userId, targetUserId); } catch { unverified = true; }
+    // The sender may have left during the check. Say nothing then: an error
+    // would land on whatever they are doing now. A reconnect gives them a new
+    // socket in the same room, so look for the account too.
+    if (session && !session.players[socket.id] && !findPlayerByUserId(session, socket.userId)) return;
+    if (unverified) {
       socket.emit('invite_error', { message: 'Server is busy. Try again shortly.' });
       return;
     }
