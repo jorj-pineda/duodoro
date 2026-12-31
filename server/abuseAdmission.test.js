@@ -452,6 +452,19 @@ it('ignores a new room request from a deleted account before its sockets close',
   expect(Object.keys((await answer).players ?? {})).toEqual([host.id, third.id]);
 });
 
+it("closes a page's older connection even when that one finishes signing in last", async () => {
+  const db = database(), verify = db.auth.getUser.getMockImplementation(); let finish;
+  db.auth.getUser.mockImplementationOnce(token => new Promise(resolve => { finish = () => resolve(verify(token)); }));
+  const { url } = await boot({ supabase: db });
+  const signingIn = client(url, 'owner', {}, false, 'page-1');
+  await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+  await new Promise(resolve => setTimeout(resolve, 10));
+  const newer = await client(url, 'owner', {}, false, 'page-1');
+  finish(); const older = await signingIn;
+  await vi.waitFor(() => expect(older.connected).toBe(false));
+  await new Promise(resolve => newer.emit('get_online_friends', { friendIds: [] }, resolve));
+  expect(newer.connected).toBe(true);
+});
 describe('an interrupted join through an invite link', () => {
   // Opens a room and holds the guest's first focus read, or lets it through.
   async function linkedRoom(holdRead) {
@@ -487,17 +500,20 @@ describe('an interrupted join through an invite link', () => {
 
   // The server can take a while to notice that the first connection is dead.
   it.each([
-    ['keeps the newer connection of a page', 'page-1', 'again'],
-    ['still gives the seat to another tab', 'page-2', 'guest'],
-  ])('%s when the older join finishes last', async (_, page, winner) => {
+    ["keeps a page's newer connection in the room", 'page-1', false, ['again']],
+    ['keeps a page out of the room it left on its newer connection', 'page-1', true, []],
+    ['still gives the seat to another tab', 'page-2', false, ['guest']],
+  ])('%s when the older join finishes last', async (_, page, leaves, seated) => {
     const { url, host, held, open, start } = await linkedRoom(true);
     const guest = await client(url, 'guest', {}, false, 'page-1');
     start(guest); await vi.waitFor(() => expect(held.finish).toBeTypeOf('function'));
     const again = await client(url, 'guest', {}, false, page);
-    expect(await open(again)).toEqual([host.id, again.id]);
-    held.finish(); await new Promise(resolve => guest.emit('get_online_friends', { friendIds: [] }, resolve));
+    const ids = { guest: guest.id, again: again.id };
+    expect(await open(again)).toEqual([host.id, ids.again]);
+    if (leaves) again.emit('leave_session');
+    held.finish(); await new Promise(resolve => again.emit('get_online_friends', { friendIds: [] }, resolve));
     const synced = once(host, 'sync_state'); host.emit('request_sync');
-    expect(Object.keys((await synced).players)).toEqual([host.id, { again, guest }[winner].id]);
+    expect(Object.keys((await synced).players)).toEqual([host.id, ...seated.map(name => ids[name])]);
   });
 
   it('keeps others out while the join is running, then lets someone else use the link', async () => {

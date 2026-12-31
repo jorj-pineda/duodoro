@@ -258,13 +258,6 @@ function registerRoomMembershipHandlers({
         return;
       }
 
-      // A page has one live connection. If its newer one already got in, this one
-      // is dead, though the server may not have noticed yet.
-      const page = socket.handshake?.auth?.page;
-      const seated = io.sockets.sockets.get(previousId);
-      if (typeof page === 'string' && seated?.handshake.auth.page === page &&
-        seated.handshake.issued > socket.handshake.issued) return;
-
       // Only move rooms after admission is authorized and a seat is held.
       const prevSession = socketToSession[socket.id];
       if (prevSession && prevSession !== sessionId) leaveSession(socket, prevSession);

@@ -934,6 +934,18 @@ io.on('connection', (socket) => {
       });
     }
   });
+
+  // A page has one live connection, so close its older ones. Otherwise a dead
+  // one could finish joining a room later and take the live one's seat.
+  const { page } = socket.handshake.auth;
+  if (typeof page !== 'string') return;
+  for (const id of presence.socketsFor(socket.userId)) {
+    const other = io.sockets.sockets.get(id);
+    if (id === socket.id || other?.handshake.auth.page !== page) continue;
+    // Sign-in checks can finish out of order.
+    const older = other.handshake.issued > socket.handshake.issued ? socket : other;
+    older.disconnect(true);
+  }
 });
 
 // Live sessions are in-memory and die with the process, but profiles.

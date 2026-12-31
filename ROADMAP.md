@@ -344,8 +344,8 @@ for exercising the deployed client → server → database flow.
 - [x] **25. An invite link opens after a dropped connection** — A link sent just
       as the connection dropped was lost, and the friend stayed on “Setting up…”
       until they reloaded. `useGameSession` now sends it again on reconnect, the
-      same way it already did for Focus. The server now ignores a late
-      join from an older connection of the same page. See
+      same way it already did for Focus. The server now closes a
+      page's older connection, so its join cannot finish late. See
       `room-opening-recovery.spec.ts` and `abuseAdmission.test.js`.
 - [x] **24. An interrupted join no longer uses up an invite link** — A join takes
       the link before it reads the database, and used to keep it if the user never
