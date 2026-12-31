@@ -246,7 +246,7 @@ export function useGameSession(profile: Profile | null) {
       const pending = pendingRoomRequestRef.current;
       if (pending?.delivery !== "lost") return;
       if (pending.event === "create_session") socket.emit("create_session", pending.payload);
-      // With a room, the rejoin runs instead: the server refuses two at once.
+      // Once there is a room, the link has worked or the rejoin runs instead.
       else if (!sessionIdRef.current) socket.emit("join_session", pending.payload);
     });
 
@@ -361,7 +361,6 @@ export function useGameSession(profile: Profile | null) {
     });
 
     socket.on("sync_state", (data: SyncPayload) => {
-      if (pendingRoomRequestRef.current?.event === "join_session") pendingRoomRequestRef.current = null;
       setReactions([]);
       setCompanionFocusSeconds(data.companionFocusSeconds ?? null);
       setCompanionGrewTo(null);

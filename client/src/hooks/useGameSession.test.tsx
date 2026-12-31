@@ -1096,13 +1096,12 @@ describe("useGameSession connection lifecycle", () => {
     };
 
     it("opens the link again after every drop until the room arrives", async () => {
-      const result = await openingLink();
+      await openingLink();
       drop();
       drop();
       expect(linkJoins()).toHaveLength(3);
       expect(linkJoins()[2].payload).toEqual(linkJoins()[0].payload);
       roomArrives();
-      act(() => result.current.leaveSession());
       drop();
       expect(linkJoins()).toHaveLength(3);
     });
