@@ -290,7 +290,7 @@ describe("DuoTimer room navigation", () => {
     await click("New session");
     expect(await screen.findByRole("button", { name: "Leave room" })).toBeInTheDocument();
     expect(server.joins).toEqual([]);
-    expect(server.moves).toEqual(["leave_session", "create_session"]);
+    expect(server.moves).toEqual(["create_session"]);
   });
 
   it("keeps the current room when the server refuses New session", async () => {

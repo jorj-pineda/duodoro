@@ -105,6 +105,7 @@ function DuoTimerContent() {
   );
   const shareJoinAttemptRef = useRef<string | null>(null);
   const resumingRef = useRef(false);
+  const replacedRoomRef = useRef<{ owner: string; room: string } | null>(null);
 
   const errorToastTimerRef = useRef<number | undefined>(undefined);
   const showError = (message: string) => {
@@ -179,14 +180,25 @@ function DuoTimerContent() {
   };
 
   const handleNewSession = () => {
-    if (game.connectionState === "connected") {
-      // The profile can still name the held room, so do not resume it later.
-      if (resumableRoomId) setVisitedRooms((rooms) => [...rooms, resumableRoomId]);
-      setInviteLink(null);
-      game.leaveSession();
+    if (game.connectionState !== "connected") {
+      showError("Still connecting — try again in a moment");
+      return;
     }
+    if (profile && resumableRoomId) {
+      replacedRoomRef.current = { owner: profile.id, room: resumableRoomId };
+    }
+    setInviteLink(null);
     handleCreateSession();
   };
+
+  useEffect(() => {
+    const replaced = replacedRoomRef.current;
+    if (!replaced || !profile || replaced.owner !== profile.id) return;
+    if (!game.sessionId || game.sessionId === replaced.room) return;
+    replacedRoomRef.current = null;
+    // The profile can still name the replaced room, so do not resume it later.
+    setVisitedRooms((rooms) => (rooms.includes(replaced.room) ? rooms : [...rooms, replaced.room]));
+  }, [game.sessionId, profile]);
 
   const prepareReflectionIntention = (text: string) => {
     if (!profile || hasIntentionDraft) return false;
@@ -208,6 +220,7 @@ function DuoTimerContent() {
   };
 
   const handleLeaveSession = () => {
+    replacedRoomRef.current = null;
     setGoalDraft(null);
     setWrapScope(null);
     setInviteLink(null);
@@ -283,6 +296,7 @@ function DuoTimerContent() {
   useEffect(() => {
     const error = game.sessionError;
     if (!error) return;
+    replacedRoomRef.current = null;
     const expiredShareLink =
       error.message === "Invite link is invalid or expired";
     const fallbackSid = expiredShareLink ? resumableRoomId : null;
