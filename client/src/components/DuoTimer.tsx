@@ -696,7 +696,7 @@ function DuoTimerContent() {
         goalDraft={goalDraft}
         setGoalDraft={setGoalDraft}
         setIntentionEditing={setIntentionEditing}
-        shareInviteBusy={shareInviteBusy}
+        shareInviteBusy={shareInviteBusy || creatingLink}
         onShareInvite={handleShareInvite}
         onWrapUp={wrapUp}
         onLeave={handleLeaveSession}

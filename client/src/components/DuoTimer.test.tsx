@@ -15,6 +15,7 @@ const { ROOM, server } = vi.hoisted(() => ({
     friendOnline: true,
     creates: 0,
     losesCreate: false,
+    holdsLink: false,
     handlers: new Map<string, ((...args: unknown[]) => void)[]>(),
   },
 }));
@@ -35,7 +36,7 @@ vi.mock("socket.io-client", () => ({
     io: { on: () => {}, off: () => {} },
     emit: (event: string, payload: { sessionId: string }, answer?: (reply: unknown) => void) => {
       if (event === "get_online_friends") answer?.(server.friendOnline ? ["friend-1"] : []);
-      if (event === "create_share_invite") answer?.({ ok: true, token: "t".repeat(43) });
+      if (event === "create_share_invite" && !server.holdsLink) answer?.({ ok: true, token: "t".repeat(43) });
       if (event === "create_session") server.creates++;
       if (event === "join_session") server.joins.push(payload.sessionId);
       if (event === "create_session" && !server.losesCreate) {
@@ -75,8 +76,9 @@ vi.mock("./HomeDashboard", () => ({
       : <><button onClick={props.onFocus}>Focus</button><button onClick={() => props.onInvite("friend-1")}>Invite</button></>,
 }));
 vi.mock("./GameScreen", () => ({
-  default: (props: { setAppStep: (step: AppStep) => void; onLeave: () => void }) => (
+  default: (props: { setAppStep: (step: AppStep) => void; onLeave: () => void; shareInviteBusy: boolean }) => (
     <>
+      <button disabled={props.shareInviteBusy}>Copy invite link</button>
       <button onClick={() => props.setAppStep("home")}>Return to dashboard</button>
       <button onClick={props.onLeave}>Leave room</button>
     </>
@@ -106,6 +108,7 @@ describe("DuoTimer room navigation", () => {
     server.friendOnline = true;
     server.creates = 0;
     server.losesCreate = false;
+    server.holdsLink = false;
     server.handlers.clear();
     localStorage.clear();
     sessionStorage.clear();
@@ -162,6 +165,16 @@ describe("DuoTimer room navigation", () => {
     await click("Focus");
     expect(await screen.findByRole("button", { name: "Leave room" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  // Each new link replaces the last one, so a second request would break the first.
+  it("holds the room's own link button while the offered link is made", async () => {
+    server.friendOnline = false;
+    server.holdsLink = true;
+    await openConnectedHome();
+    await click("Invite");
+    await click("Create link");
+    expect(await screen.findByRole("button", { name: "Copy invite link" })).toBeDisabled();
   });
 
   it("takes a ready link away when its room is gone", async () => {
