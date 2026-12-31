@@ -101,9 +101,11 @@ function DuoTimerContent() {
   const shareJoinAttemptRef = useRef<string | null>(null);
   const resumingRef = useRef(false);
 
+  const errorToastTimerRef = useRef<number | undefined>(undefined);
   const showError = (message: string) => {
+    window.clearTimeout(errorToastTimerRef.current);
     setErrorToast(message);
-    window.setTimeout(() => setErrorToast(null), 4000);
+    errorToastTimerRef.current = window.setTimeout(() => setErrorToast(null), 4000);
   };
 
   const handleSignOut = async () => {
@@ -239,6 +241,7 @@ function DuoTimerContent() {
     if (fallbackSid) {
       game.clearSessionError(error);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- socket error to join
+      showError("This invite link has expired.");
       handleJoinSession(fallbackSid);
       return;
     }
