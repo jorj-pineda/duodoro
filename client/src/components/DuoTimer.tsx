@@ -239,6 +239,7 @@ function DuoTimerContent() {
     if (fallbackSid) {
       game.clearSessionError(error);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- socket error to join
+      showError("This invite link has expired.");
       handleJoinSession(fallbackSid);
       return;
     }
