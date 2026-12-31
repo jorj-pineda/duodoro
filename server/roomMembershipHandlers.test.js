@@ -202,7 +202,7 @@ describe('room admission ordering', () => {
     expect(harness.leaveSession).not.toHaveBeenCalled();
     expect(harness.emissions).toContainEqual({
       event: 'session_error',
-      payload: { message: 'This session is private' },
+      payload: { message: 'This session is private', refused: 'join_session' },
     });
   });
 
@@ -251,7 +251,7 @@ describe('room admission ordering', () => {
     });
     expect(replay.emissions).toContainEqual({
       event: 'session_error',
-      payload: { message: 'Invite link is invalid or expired' },
+      payload: { message: 'Invite link is invalid or expired', refused: 'join_session' },
     });
 
     focus.resolve(0);

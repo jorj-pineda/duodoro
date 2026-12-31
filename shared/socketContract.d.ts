@@ -173,7 +173,9 @@ export interface ServerToClientEvents {
   intentions_changed: (payload: { sessionId: string; intentions: SessionIntentions; recap: RoundRecap | null }) => void;
   companion_progress: (payload: { sessionId: string; focusSeconds: number | null; grewTo: PetStage | null }) => void;
   session_created: (payload: { sessionId: string }) => void;
-  session_error: (payload: { message: string }) => void;
+  // `refused` names the room change this error answers. Without it, the error
+  // is a notice about something else, or comes from an older server.
+  session_error: (payload: { message: string; refused?: "create_session" | "join_session" }) => void;
   focus_save_status: (payload: { state: FocusSaveState }) => void;
   round_recap: (payload: { sessionId: string; recap: RoundRecap }) => void;
   sync_state: (payload: SyncPayload) => void;

@@ -243,6 +243,9 @@ function onPayload(socket, event, handler, options = {}) {
     onInvalid = null,
   } = options;
 
+  const membership = event === 'create_session' || event === 'join_session';
+  const errorPayload = (message) => (membership ? { message, refused: event } : { message });
+
   const reportError = (error) => {
     metrics.increment('protocol_handler_failures_total');
     logger.error('protocol_handler_failed', {
@@ -250,7 +253,7 @@ function onPayload(socket, event, handler, options = {}) {
       socket_ref: correlationRef('socket', socket.id),
       ...safeErrorFields(error),
     });
-    if (errorEvent) socket.emit(errorEvent, { message: 'Request failed' });
+    if (errorEvent) socket.emit(errorEvent, errorPayload('Request failed'));
   };
 
   socket.on(event, safeSocketHandler((payload, ...args) => {
@@ -263,22 +266,21 @@ function onPayload(socket, event, handler, options = {}) {
         reason: 'non_object',
       });
       if (onInvalid) onInvalid(...args);
-      else if (errorEvent) socket.emit(errorEvent, { message: invalidMessage });
+      else if (errorEvent) socket.emit(errorEvent, errorPayload(invalidMessage));
       return;
     }
-    const membership = event === 'create_session' || event === 'join_session';
     const target = typeof payload.sessionId === 'string' ? payload.sessionId : typeof payload.shareToken === 'string' ? payload.shareToken : null;
     if (membership && socket.membershipPending) {
       // Reconnect snapshots can repeat the same join while its read is in
       // flight. Coalesce that retry without consuming a second seat or token.
-      if (socket.membershipPending.event !== event || socket.membershipPending.target !== target) socket.emit('session_error', { message: 'A room change is still in progress. Retry shortly.' });
+      if (socket.membershipPending.event !== event || socket.membershipPending.target !== target) socket.emit('session_error', errorPayload('A room change is still in progress. Retry shortly.'));
       return;
     }
     const permit = asyncEvents.has(event) ? abuse.beginAction(accountKey(socket)) : null;
     if (permit && !permit.allowed) {
       if (onInvalid) onInvalid(...args);
       else if (event === 'delete_account' && typeof args[0] === 'function') args[0]({ ok: false, message: 'Server is busy. Try again shortly.' });
-      else if (errorEvent) socket.emit(errorEvent, { message: 'Server is busy. Try again shortly.' });
+      else if (errorEvent) socket.emit(errorEvent, errorPayload('Server is busy. Try again shortly.'));
       return;
     }
     if (membership) {
@@ -701,18 +703,21 @@ io.on('connection', (socket) => {
     const supported = clientEvents.has(event);
     const result = supported ? abuse.event(accountKey(socket), event === 'stop_session' || event === 'leave_session') : null;
     if (!supported || !result.allowed) {
+      // A room change waits for an answer, so its refusal names it and is never silent.
+      const roomChange = event === 'join_session' || event === 'create_session';
+      const refusal = roomChange ? { refused: event } : {};
       if (!supported) metrics.increment('abuse_rejections_unknown_event_total');
       if (!supported || result.reason !== 'events_global') {
-        socket.emit('session_error', { message: 'Too many or unsupported requests. Wait a moment before reconnecting.' });
+        socket.emit('session_error', { message: 'Too many or unsupported requests. Wait a moment before reconnecting.', ...refusal });
         socket.disconnect(true);
       } else {
         // Global overload is not evidence that this particular user is
         // abusive. Reject work with a bounded notice; retain their room.
         const reply = args.at(-1);
         if (typeof reply === 'function') reply(event === 'get_online_friends' ? [] : { ok: false, message: 'Server is busy. Try again shortly.' });
-        if (!socket.overloadNoticeAt || performance.now() - socket.overloadNoticeAt >= 1000) {
+        if (roomChange || !socket.overloadNoticeAt || performance.now() - socket.overloadNoticeAt >= 1000) {
           socket.overloadNoticeAt = performance.now();
-          socket.emit('session_error', { message: 'Server is busy. Try again shortly.' });
+          socket.emit('session_error', { message: 'Server is busy. Try again shortly.', ...refusal });
         }
       }
       return;
