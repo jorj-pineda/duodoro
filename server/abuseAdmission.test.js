@@ -401,6 +401,31 @@ it.each([
   expect(metrics.snapshot().counters.sessions_created_total).toBe(1);
 });
 
+it('ignores a new room request from a deleted account before its sockets close', async () => {
+  const db = database();
+  const { app, url } = await boot({ supabase: db });
+  const now = Math.floor(Date.now() / 1000);
+  const claims = { sub: 'guest', session_id: 'session', exp: now + 3600, amr: [{ method: 'oauth', timestamp: now }] };
+  const host = await client(url, 'host'), third = await client(url, 'third');
+  const guest = await client(url, 'guest', { auth: { token: `test.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.stub` } });
+  const opened = once(host, 'session_created'); host.emit('create_session', { avatar, displayName: 'Host' });
+  const { sessionId } = await opened;
+  const { token } = await new Promise(resolve => host.emit('create_share_invite', { sessionId }, resolve));
+  const payload = { shareToken: token, avatar, displayName: 'Player' };
+  const guestOnServer = app.io.sockets.sockets.get(guest.id);
+  db.auth.admin = { deleteUser: async () => {
+    setImmediate(() => { for (const listener of guestOnServer.listeners('join_session')) listener(payload); });
+    return { error: null };
+  } };
+  const closed = once(guest, 'disconnect');
+  expect(await guest.timeout(2000).emitWithAck('delete_account', { confirmation: 'DELETE' })).toEqual({ ok: true });
+  await closed;
+  // Neither the seat nor the single-use link was spent on the deleted account.
+  const answer = Promise.race([once(third, 'session_error'), once(third, 'sync_state')]);
+  third.emit('join_session', payload);
+  expect(Object.keys((await answer).players ?? {})).toEqual([host.id, third.id]);
+});
+
 it('limits repeated deletion requests across tabs and acknowledges the refusal', async () => {
   const { url } = await boot({ supabase: database() });
   const first = await client(url, 'same-owner');
