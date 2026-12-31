@@ -239,6 +239,11 @@ function registerRoomMembershipHandlers({
       return;
     }
 
+    // Read this now: a player's old connection can leave during the focus read.
+    const enteredByLink = slot.newcomer
+      ? (joiningByLink ? shareToken : null)
+      : session.players[findPlayerByUserId(session, userId)].enteredByLink;
+
     try {
       const focusSeconds = await totalFocusSeconds(userId);
       if (isShuttingDown() || socket.connected === false || socket.membershipRevision !== revision) return;
@@ -285,7 +290,7 @@ function registerRoomMembershipHandlers({
         petStage,
         focusSeconds: focusSeconds ?? previousPlayer?.focusSeconds ?? null,
         petAccessory,
-        enteredByLink: joiningByLink && slot.newcomer ? shareToken : previousPlayer?.enteredByLink,
+        enteredByLink,
       });
 
       if (userId) setPresence(userId, sessionId, session.world);
