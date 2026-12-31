@@ -31,6 +31,7 @@ vi.mock("socket.io-client", () => ({
     on: (event: string, handler: () => void) =>
       server.handlers.set(event, [...(server.handlers.get(event) ?? []), handler]),
     off: () => {},
+    onAnyOutgoing: () => {},
     once: () => {},
     connect: () => {},
     disconnect: () => {},

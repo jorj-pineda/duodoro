@@ -151,10 +151,13 @@ export function useGameSession(profile: Profile | null) {
 
   // Pending outbound invite
   const pendingOutboundInvite = useRef<string | null>(null);
-  // The room request the server has not answered yet, and whether the
-  // connection has dropped since it was sent. Without a room id there is
-  // nothing to rejoin, so a lost request has to be sent again.
-  const pendingCreateRef = useRef<{ request: CreateSessionPayload; lost: boolean } | null>(null);
+  // The room request the server has not answered yet. Without a room id there
+  // is nothing to rejoin, so a request lost with its connection is sent again.
+  // A queued one is still held by Socket.IO, which delivers it by itself.
+  const pendingCreateRef = useRef<{
+    request: CreateSessionPayload;
+    delivery: "queued" | "sent" | "lost";
+  } | null>(null);
 
   // ── Resume-sync snapshot ────────────────────────────────────────────────
   // Mirrors the current session membership so we can re-join after a mobile
@@ -227,15 +230,15 @@ export function useGameSession(profile: Profile | null) {
   }, []);
 
   const registerSocketHandlers = useCallback((socket: DuodoroSocket) => {
+    socket.onAnyOutgoing((event) => {
+      if (event === "create_session" && pendingCreateRef.current) pendingCreateRef.current.delivery = "sent";
+    });
     socket.on("disconnect", () => {
-      if (pendingCreateRef.current) pendingCreateRef.current.lost = true;
+      if (pendingCreateRef.current?.delivery === "sent") pendingCreateRef.current.delivery = "lost";
     });
     socket.on("connect", () => {
-      // Socket.IO itself delivers a request made while already offline.
       const pending = pendingCreateRef.current;
-      if (!pending?.lost) return;
-      pending.lost = false;
-      socket.emit("create_session", pending.request);
+      if (pending?.delivery === "lost") socket.emit("create_session", pending.request);
     });
 
     socket.on(
@@ -633,7 +636,7 @@ export function useGameSession(profile: Profile | null) {
         petName: myPetNameRef.current,
         petAccessory: readPetAccessoryPreference(profileRef.current?.id),
       };
-      pendingCreateRef.current = { request, lost: false };
+      pendingCreateRef.current = { request, delivery: "queued" };
       socket.emit("create_session", request);
     },
     [profile, sessionId, socketRef],
