@@ -15,7 +15,6 @@ const { ROOM, server } = vi.hoisted(() => ({
     friendOnline: true,
     creates: 0,
     losesCreate: false,
-    leaves: 0,
     handlers: new Map<string, ((...args: unknown[]) => void)[]>(),
   },
 }));
@@ -43,7 +42,6 @@ vi.mock("socket.io-client", () => ({
         server.presence = ROOM;
         server.handlers.get("session_created")?.forEach((handler) => handler({ sessionId: ROOM }));
       }
-      if (event === "leave_session") server.leaves++;
       if (event === "leave_session" && !server.presenceClearsLate) server.presence = null;
     },
   }),
@@ -108,7 +106,6 @@ describe("DuoTimer room navigation", () => {
     server.friendOnline = true;
     server.creates = 0;
     server.losesCreate = false;
-    server.leaves = 0;
     server.handlers.clear();
     localStorage.clear();
     sessionStorage.clear();
@@ -153,33 +150,30 @@ describe("DuoTimer room navigation", () => {
     vi.unstubAllGlobals();
   });
 
-  it("stops waiting for a link when the new room is never confirmed", async () => {
-    server.friendOnline = false;
-    server.losesCreate = true;
-    await openConnectedHome();
-    await click("Invite");
-    await screen.findByRole("dialog");
-    vi.useFakeTimers();
-    try {
-      fireEvent.click(screen.getByRole("button", { name: "Create link" }));
-      await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
-      expect(screen.queryByRole("button", { name: "Creating link…" })).not.toBeInTheDocument();
-      expect(screen.getByRole("alert")).toHaveTextContent("Couldn't create the link");
-      expect(server.leaves).toBe(1);
-      expect(screen.getByRole("button", { name: "Focus" })).toBeInTheDocument();
-    } finally { vi.useRealTimers(); }
-  });
-
-  it("gives up the new room when the user closes the dialog before it opens", async () => {
+  it("opens the room as Focus does and drops the link if the user leaves first", async () => {
     server.friendOnline = false;
     server.losesCreate = true;
     await openConnectedHome();
     await click("Invite");
     await click("Create link");
-    await click("Not now");
-    expect(await screen.findByRole("button", { name: "Focus" })).toBeInTheDocument();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(server.leaves).toBe(1);
+    await click("Leave room");
+    server.losesCreate = false;
+    await click("Focus");
+    expect(await screen.findByRole("button", { name: "Leave room" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("takes a ready link away when its room is gone", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    server.friendOnline = false;
+    await openConnectedHome();
+    await click("Invite");
+    await click("Create link");
+    await screen.findByRole("button", { name: "Copy link" });
+    server.presence = null;
+    act(() => fire("session_error", { message: "Session not found" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("makes a new link instead of copying one that has expired", async () => {

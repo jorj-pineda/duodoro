@@ -3,7 +3,10 @@
 import { useModalAccessibility } from "@/hooks/useModalAccessibility";
 import Button from "./Button";
 
-export type InviteLink = { step: "offer" } | { step: "creating" } | { step: "ready"; url: string; createdAt: number };
+export type InviteLink =
+  | { step: "offer" }
+  | { step: "creating" }
+  | { step: "ready"; url: string; roomId: string; createdAt: number };
 
 /**
  * Offers a link when the invited friend is offline. Copying is its own step:
@@ -15,7 +18,7 @@ export default function InviteLinkDialog({
   onCopy,
   onClose,
 }: {
-  link: InviteLink;
+  link: Exclude<InviteLink, { step: "creating" }>;
   onCreate: () => void;
   onCopy: (url: string) => void;
   onClose: () => void;
@@ -50,8 +53,8 @@ export default function InviteLinkDialog({
               Copy link
             </Button>
           ) : (
-            <Button variant="go" size="sm" className="flex-1" disabled={link.step === "creating"} onClick={onCreate}>
-              {link.step === "creating" ? "Creating link…" : "Create link"}
+            <Button variant="go" size="sm" className="flex-1" onClick={onCreate}>
+              Create link
             </Button>
           )}
         </div>

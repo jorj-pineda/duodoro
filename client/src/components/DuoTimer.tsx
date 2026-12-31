@@ -1,7 +1,7 @@
 "use client";
 import BrowserDraftWarning from "./BrowserDraftWarning";
 import type { Task } from "@/lib/types";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { m, AnimatePresence } from "framer-motion";
@@ -84,7 +84,8 @@ function DuoTimerContent() {
   const [goalDraft, setGoalDraft] = useState<{ owner: string; text: string; revision?: string } | null>(null);
   const [draftAccount, setDraftAccount] = useState(auth.profile?.id);
   const [visitedRooms, setVisitedRooms] = useState<string[]>([]);
-  // Open while the user is offered a link for a friend who is offline.
+  // A link for a friend who is offline. Nothing shows while its room opens, and
+  // a ready link goes away with its room.
   const [inviteLink, setInviteLink] = useState<InviteLink | null>(null);
   if (draftAccount !== auth.profile?.id) { setDraftAccount(auth.profile?.id); setGoalDraft(null); setVisitedRooms([]); setInviteLink(null); }
   const [wrapScope, setWrapScope] = useState<{ owner: string; room: string } | null>(null);
@@ -106,11 +107,11 @@ function DuoTimerContent() {
   const resumingRef = useRef(false);
 
   const errorToastTimerRef = useRef<number | undefined>(undefined);
-  const showError = useCallback((message: string) => {
+  const showError = (message: string) => {
     window.clearTimeout(errorToastTimerRef.current);
     setErrorToast(message);
     errorToastTimerRef.current = window.setTimeout(() => setErrorToast(null), 4000);
-  }, []);
+  };
 
   const handleSignOut = async () => {
     try {
@@ -135,7 +136,8 @@ function DuoTimerContent() {
   const shortcutScreen = !!profile && (appStep === "home" || appStep === "game");
   const hasIntentionDraft = intentionEditing || Boolean(profile && goalDraft?.owner === profile.id);
   const wrapOpen = appStep === "game" && !!profile && wrapScope?.owner === profile.id && wrapScope.room === game.sessionId;
-  const shortcutBlocked = wrapOpen || shortcutsOpen || friendsOpen || notesOpen || premiumOpen || profileMenuOpen || statsOpen || fullStatsOpen || usernameModalOpen || displayNameModalOpen || !!game.pendingInvite || !!inviteLink;
+  const linkDialog = inviteLink?.step === "offer" || (inviteLink?.step === "ready" && inviteLink.roomId === game.sessionId) ? inviteLink : null;
+  const shortcutBlocked = wrapOpen || shortcutsOpen || friendsOpen || notesOpen || premiumOpen || profileMenuOpen || statsOpen || fullStatsOpen || usernameModalOpen || displayNameModalOpen || !!game.pendingInvite || !!linkDialog;
   const shortcutStart = startShortcutAction({ inGame: appStep === "game", sessionId: game.sessionId, connected: game.connectionState === "connected", playerCount: game.playerCount, sessionStarted: game.sessionStarted, intentionEditing: hasIntentionDraft, phase: game.phase });
   useKeyboardShortcuts(shortcutScreen && shortcuts.enabled, shortcutBlocked, {
     start: shortcutStart === "start" ? game.startSession : shortcutStart === "again" ? game.goAgain : undefined,
@@ -159,6 +161,7 @@ function DuoTimerContent() {
       showError("Still connecting — try again in a moment");
       return;
     }
+    setInviteLink(null);
     game.joinSession(sid, myAvatar);
     setAppStep("game");
   };
@@ -197,6 +200,7 @@ function DuoTimerContent() {
   const handleLeaveSession = () => {
     setGoalDraft(null);
     setWrapScope(null);
+    setInviteLink(null);
     game.leaveSession();
     setAppStep("home");
   };
@@ -220,33 +224,18 @@ function DuoTimerContent() {
     setInviteLink({ step: "creating" });
     if (!game.sessionId) handleCreateSession();
   };
-  const { sessionId: roomId, createShareInvite, leaveSession } = game;
+  const { sessionId: roomId, createShareInvite } = game;
   const creatingLink = inviteLink?.step === "creating";
   useEffect(() => {
-    if (!creatingLink) return;
-    if (!roomId) {
-      // A dropped connection can lose the reply that names the new room.
-      const timeout = window.setTimeout(() => {
-        leaveSession();
-        setInviteLink(null);
-        setAppStep("home");
-        showError("Couldn't create the link. Check your connection and try again.");
-      }, 10_000);
-      return () => window.clearTimeout(timeout);
-    }
+    if (!creatingLink || !roomId) return;
     let current = true;
     void createShareInvite().then((token) => {
       if (!current) return;
       const url = token ? shareInviteUrl(token, window.location.origin) : null;
-      setInviteLink(url ? { step: "ready", url, createdAt: Date.now() } : null);
+      setInviteLink(url ? { step: "ready", url, roomId, createdAt: Date.now() } : null);
     });
     return () => { current = false; };
-  }, [creatingLink, roomId, createShareInvite, leaveSession, setAppStep, showError]);
-  const handleCloseInviteLink = () => {
-    setInviteLink(null);
-    // Without a room yet, there is nothing on the game screen to stay for.
-    if (creatingLink && !roomId) handleLeaveSession();
-  };
+  }, [creatingLink, roomId, createShareInvite]);
 
   const copyInviteLink = async (url: string) => {
     if (!navigator.clipboard?.writeText) {
@@ -420,7 +409,7 @@ function DuoTimerContent() {
         </div>
       )}
 
-      {game.pendingInvite && !inviteLink && (
+      {game.pendingInvite && !linkDialog && (
         <InvitePopup
           invite={game.pendingInvite}
           onAccept={() => {
@@ -431,13 +420,13 @@ function DuoTimerContent() {
           onDismiss={game.dismissInvite}
         />
       )}
-      {inviteLink && (
+      {linkDialog && (
         <InviteLinkDialog
-          link={inviteLink}
+          link={linkDialog}
           onCreate={handleCreateInviteLink}
           onCopy={async (url) => {
             // The server keeps a link for 15 minutes. Replace one about to expire.
-            if (inviteLink.step === "ready" && Date.now() - inviteLink.createdAt > 14 * 60_000) {
+            if (linkDialog.step === "ready" && Date.now() - linkDialog.createdAt > 14 * 60_000) {
               setInviteLink({ step: "creating" });
               return;
             }
@@ -447,7 +436,7 @@ function DuoTimerContent() {
               showError("Couldn't copy the invite link. Please try again.");
             }
           }}
-          onClose={handleCloseInviteLink}
+          onClose={() => setInviteLink(null)}
         />
       )}
       <AnimatePresence>
