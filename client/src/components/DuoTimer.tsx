@@ -508,11 +508,12 @@ function DuoTimerContent() {
                 showError("Couldn't save your display name. Please try again.");
                 return;
               }
-              auth.updateProfile({
+              const current = auth.updateProfile({
                 display_name: data[0].display_name,
                 display_name_changed_at: data[0].display_name_changed_at,
                 avatar_config: config,
               });
+              if (!current) return;
             }
             setAppStep("home");
           }}

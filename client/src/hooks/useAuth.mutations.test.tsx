@@ -197,6 +197,25 @@ describe("useAuth onboarding save", () => {
     expect(JSON.parse(localStorage.getItem("duodoro_profile")!)).toMatchObject(saved);
   });
 
+  it("reports a save that finishes after sign-out as not saved", async () => {
+    const { result } = await signedIn({ avatar_config: null });
+    fake.selectResults.update = { data: [{ id: "user-1" }], error: null };
+    const { updateProfile, saveAvatar } = result.current;
+
+    let saved: boolean | undefined;
+    await act(async () => {
+      const saving = saveAvatar(AVATAR);
+      fake.authHandlers.forEach((h) => h("SIGNED_OUT", null));
+      saved = await saving;
+    });
+
+    // Onboarding opens Home on success, and Home needs a profile.
+    expect(saved).toBe(false);
+    expect(updateProfile({ display_name: "Late" })).toBe(false);
+    expect(result.current.profile).toBeNull();
+    expect(localStorage.getItem("duodoro_profile")).toBeNull();
+  });
+
   it("keeps a change made while presence is being read", async () => {
     const { result } = await signedIn();
     fake.selectResults.presence = { data: { current_session_id: "room-1", current_world_id: null, current_room: null, updated_at: null }, error: null };

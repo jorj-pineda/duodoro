@@ -323,13 +323,15 @@ export function useAuth() {
       console.error("Failed to save avatar:", error);
       return false;
     }
-    if (mergeProfile(profile.id, { avatar_config: config })) setMyAvatar(config);
+    // The account signed out or changed while the write was in flight.
+    if (!mergeProfile(profile.id, { avatar_config: config })) return false;
+    setMyAvatar(config);
     return true;
   };
 
-  const updateProfile = (updates: Partial<Profile>) => {
-    if (profile) mergeProfile(profile.id, updates);
-  };
+  /** Returns false when this account is no longer the one signed in. */
+  const updateProfile = (updates: Partial<Profile>): boolean =>
+    profile !== null && mergeProfile(profile.id, updates) !== null;
 
   /**
    * Re-read the presence columns from `profiles` and fold them into state.
@@ -362,7 +364,6 @@ export function useAuth() {
     retryAuth,
     setAppStep,
     profile,
-    setProfile,
     myAvatar,
     setMyAvatar,
     saveAvatar,
