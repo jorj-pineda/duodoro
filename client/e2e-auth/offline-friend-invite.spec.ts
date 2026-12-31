@@ -13,17 +13,19 @@ test("inviting an offline friend offers a link and opens a room only when asked"
   await onboard(b.page, "Offline Beta", `ofb_${suffix}`);
   await expect(b.page.getByRole("button", { name: "Focus", exact: true })).toBeVisible();
   requireSuccess((await admin.from("friendships").insert({ requester_id: a.id, addressee_id: b.id, status: "accepted" })).error, "Create friends");
-  // Leaving the app closes B's only connection.
-  await b.page.goto("about:blank");
-
   await a.page.setViewportSize({ width: 390, height: 844 });
   await a.page.reload();
+  const panel = a.page.getByRole("dialog", { name: "Friends", exact: true });
+  await a.page.getByRole("button", { name: "Open friends", exact: true }).click();
+  await expect(panel.getByTitle("Online")).toBeVisible();
+  // Leaving the app closes B's only connection, and the server tells A.
+  await b.page.goto("about:blank");
+  await expect(panel.getByTitle("Offline")).toBeVisible();
+  await a.page.keyboard.press("Escape");
+
   const savedRoom = () => a.page.evaluate(() => localStorage.getItem("duodoro:session"));
   const inviteFromPanel = async () => {
     await a.page.getByRole("button", { name: "Open friends", exact: true }).click();
-    const panel = a.page.getByRole("dialog", { name: "Friends", exact: true });
-    // The server has noticed that B left.
-    await expect(panel.getByTitle("Offline")).toBeVisible();
     await panel.getByRole("button", { name: "Invite", exact: true }).click();
   };
   await inviteFromPanel();
