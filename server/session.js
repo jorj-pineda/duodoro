@@ -36,7 +36,7 @@ function createSessionState(world, hostSocketId) {
     // New joins reserve a seat before awaiting focus-history reads. Without a
     // synchronous reservation, two joins can both see one player, both await,
     // and then both enter what is meant to be a two-person room.
-    // userId -> how many of that user's joins are still in flight.
+    // userId -> the Set of that user's joins still in flight, as reserved slots.
     pendingJoinUserIds: new Map(),
     // One opaque bearer invite for the remaining seat. It is deliberately
     // server-only: the room UUID is not permission to join, and sync payloads
@@ -76,7 +76,9 @@ function findSessionByShareInvite(sessions, token, now = Date.now()) {
 // Take the link for one user. Their own overlapping joins share the claim.
 function consumeShareInvite(session, token, userId, now = Date.now()) {
   const claim = session.claimedShareInvite;
-  if (claim && !claim.entered && claim.token === token && claim.userId === userId) return true;
+  if (claim && !claim.entered && claim.token === token && claim.userId === userId) {
+    return claim.expiresAt > now;
+  }
   if (!hasValidShareInvite(session, token, now)) return false;
   session.claimedShareInvite = { ...session.shareInvite, userId, entered: false };
   session.shareInvite = null;
@@ -85,12 +87,14 @@ function consumeShareInvite(session, token, userId, now = Date.now()) {
 
 // A claimed link still finds the room for the user who claimed it, for as long
 // as they hold a seat. Their connection may have dropped before they heard back.
-function findSessionByClaimedShareInvite(sessions, token, userId) {
+// Until they are in the room, it still expires like any other link.
+function findSessionByClaimedShareInvite(sessions, token, userId, now = Date.now()) {
   if (typeof token !== "string" || !token || !userId) return null;
   return Object.values(sessions).find((session) =>
     session.claimedShareInvite?.token === token &&
     session.claimedShareInvite.userId === userId &&
-    (session.pendingJoinUserIds.has(userId) || findPlayerByUserId(session, userId))) ?? null;
+    (findPlayerByUserId(session, userId) ||
+      (session.pendingJoinUserIds.has(userId) && session.claimedShareInvite.expiresAt > now))) ?? null;
 }
 
 // Call when a join ends. The link is spent for good once its user has been in
@@ -213,8 +217,8 @@ function occupiedSeats(session) {
 /**
  * Hold one of the room's two seats while a user's join is in flight.
  *
- * Every successful call must be released once, whether the join succeeds or
- * fails. A user's own overlapping joins share one seat until the last of them
+ * Every successful call must be released once, with the slot it returned,
+ * whether the join succeeds or fails. A user's own overlapping joins share one seat until the last of them
  * ends, so an interrupted join neither blocks its retry nor gives the retry's
  * seat away. A player reconnecting holds the seat they have, even if their old
  * connection leaves first. `newcomer` is false for them, because they need no
@@ -223,17 +227,21 @@ function occupiedSeats(session) {
 function reservePlayerSlot(session, userId) {
   if (!userId) return { ok: false, newcomer: false };
   const newcomer = !findPlayerByUserId(session, userId);
-  const inFlight = session.pendingJoinUserIds.get(userId) ?? 0;
+  const inFlight = session.pendingJoinUserIds.get(userId);
   if (newcomer && !inFlight && !hasOpenPlayerSlot(session)) return { ok: false, newcomer };
-  session.pendingJoinUserIds.set(userId, inFlight + 1);
-  return { ok: true, newcomer };
+  const slot = { ok: true, newcomer };
+  if (inFlight) inFlight.add(slot);
+  else session.pendingJoinUserIds.set(userId, new Set([slot]));
+  return slot;
 }
 
-function releasePlayerSlot(session, userId) {
+// False if the slot is no longer held, because the account was deleted. A newer
+// join by the same user then keeps its own slot.
+function releasePlayerSlot(session, userId, slot) {
   const inFlight = session.pendingJoinUserIds.get(userId);
-  if (inFlight > 1) session.pendingJoinUserIds.set(userId, inFlight - 1);
-  else session.pendingJoinUserIds.delete(userId);
-  return Boolean(inFlight);
+  if (!inFlight?.delete(slot)) return false;
+  if (inFlight.size === 0) session.pendingJoinUserIds.delete(userId);
+  return true;
 }
 
 function hasOpenPlayerSlot(session) {
