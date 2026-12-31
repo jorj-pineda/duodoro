@@ -329,6 +329,24 @@ it('rejects global overload without disconnecting innocent accounts and keeps St
   time = 3003; await new Promise(resolve => second.emit('get_online_friends', { friendIds: [] }, resolve));
   expect(second.connected).toBe(true);
 });
+it.each([
+  ['the friend list cannot be read', {}, 1],
+  ['the server is overloaded', { eventsGlobal: [1, 60_000] }, 2],
+  ['the account asks too often', { onlineFriends: [1, 60_000] }, 2],
+])('says it does not know who is online when %s', async (reason, limits, attempts) => {
+  const db = database();
+  if (attempts === 1) {
+    const failed = Promise.resolve({ data: null, error: new Error('unreadable') });
+    db.rpc.mockReturnValue(failed); db.from = () => { const q = { select: () => q, update: () => q, eq: () => q, not: () => q, then: (...args) => failed.then(...args) }; return q; };
+  }
+  const { url } = await boot({ supabase: db, abuseOptions: { now: () => 0, limits } });
+  const socket = await client(url, 'owner'); let answer;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    answer = await new Promise(resolve => socket.emit('get_online_friends', { friendIds: ['friend'] }, (...args) => resolve(args)));
+  }
+  // The empty list keeps older clients working.
+  expect(answer).toEqual([[], true]);
+});
 it('applies backpressure to new rounds while preserving Stop and exactly one recording for accepted focus', async () => {
   const db = database(), records = [], pending = []; let blocked = true;
   db.rpc.mockImplementation((name, payload) => {
