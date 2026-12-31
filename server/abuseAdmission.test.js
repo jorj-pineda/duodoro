@@ -165,6 +165,31 @@ it('still coalesces a repeated request after an abandoned one finishes', async (
   const created = once(socket, 'session_created'); finish[1](); await created;
   expect(metrics.snapshot().counters.sessions_created_total).toBe(1);
 });
+it.each([
+  ['sends an invite while the sender stays in the room', false],
+  ['does not send an invite for a room the sender left during the friendship check', true],
+])('%s', async (_, leaves) => {
+  const db = database(); let finish;
+  const { url, metrics } = await boot({ supabase: db });
+  const host = await client(url, 'host'), friend = await client(url, 'friend');
+  const opened = once(host, 'session_created'); host.emit('create_session', { avatar, displayName: 'Host' });
+  const { sessionId } = await opened;
+  const settled = socket => new Promise(resolve => socket.emit('get_online_friends', { friendIds: [] }, resolve));
+  await settled(host); await settled(friend);
+  db.rpc.mockImplementation((name, { target }) => name === 'list_accepted_friend_ids' && target === 'host' && !finish
+    ? new Promise(resolve => { finish = () => resolve({ data: ['friend'], error: null }); })
+    : Promise.resolve({ data: name === 'list_accepted_friend_ids' ? [] : 0, error: null }));
+  const invites = [], errors = [];
+  friend.on('session_invite', invite => invites.push(invite.sessionId)); host.on('invite_error', error => errors.push(error));
+  host.emit('send_invite', { targetUserId: 'friend', sessionId, fromName: 'Host' });
+  await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+  if (leaves) host.emit('leave_session');
+  await settled(host);
+  finish(); await settled(host); await settled(friend);
+  expect(invites).toEqual(leaves ? [] : [sessionId]);
+  expect(metrics.snapshot().counters.session_invites_sent_total).toBe(leaves ? undefined : 1);
+  expect(errors).toEqual([]);
+});
 it('does not report a refused join that the user already left', async () => {
   const db = database(); let refuseJoin;
   const { url } = await boot({ supabase: db });

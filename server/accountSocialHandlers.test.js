@@ -277,6 +277,43 @@ describe('social handlers', () => {
     });
     expect(areFriends).not.toHaveBeenCalled();
   });
+
+  function inviteDuringCheck(settle) {
+    const room = {
+      world: 'space',
+      players: { 'sender-socket': { userId: 'sender-user' } },
+      pendingJoinUserIds: new Set(),
+      invitedUserIds: new Set(),
+    };
+    let finish;
+    const areFriends = () => new Promise((resolve, reject) => { finish = () => settle(resolve, reject); });
+    const context = setup({ sessions: { room }, areFriends });
+    const sending = context.payloads.handlers.get('send_invite')({ targetUserId: 'target-user', sessionId: 'room' });
+    return { ...context, room, finish: () => { finish(); return sending; } };
+  }
+
+  it.each([
+    ['friends', (resolve) => resolve(true)],
+    ['not friends', (resolve) => resolve(false)],
+    ['unknown', (_, reject) => reject(new Error('unreadable'))],
+  ])('says and sends nothing after the sender leaves mid-check (%s)', async (_, settle) => {
+    const { room, finish, deliveries, socket } = inviteDuringCheck(settle);
+    delete room.players['sender-socket'];
+    room.players['other-socket'] = { userId: 'other-user' };
+    await finish();
+    expect(room.invitedUserIds.size).toBe(0);
+    expect(deliveries).toEqual([]);
+    expect(socket.emit).not.toHaveBeenCalled();
+  });
+
+  it('still sends when the sender only reconnected mid-check', async () => {
+    const { room, finish, deliveries } = inviteDuringCheck((resolve) => resolve(true));
+    delete room.players['sender-socket'];
+    room.players['new-sender-socket'] = { userId: 'sender-user' };
+    await finish();
+    expect(room.invitedUserIds.has('target-user')).toBe(true);
+    expect(deliveries).toHaveLength(2);
+  });
 });
 
 it.each(['stale', 'revoked', 'different account', 'offline', 'missing'])('blocks %s sessions before discarding pending rounds', async reason => {
