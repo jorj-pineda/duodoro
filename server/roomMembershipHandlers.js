@@ -202,12 +202,13 @@ function registerRoomMembershipHandlers({
     }
 
     // A refused join must not eject the caller from the room they already hold.
-    if (!joiningByLink && !(await canJoinSession(session, userId))) {
+    const allowed = joiningByLink || await canJoinSession(session, userId);
+    if (isShuttingDown() || socket.connected === false || socket.membershipRevision !== revision) return;
+    if (!allowed) {
       refuse('join_session', 'This session is private');
       reportJoinRejection('private', sessionId, userId);
       return;
     }
-    if (isShuttingDown() || socket.connected === false || socket.membershipRevision !== revision) return;
 
     // Reserve synchronously before the focus read. Existing users bypass the
     // new-seat count so reconnecting to a full room remains valid.

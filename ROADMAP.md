@@ -341,6 +341,12 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **18. Focus no longer sticks on "Setting up…"** — Two causes. Leaving a
+      room that was still opening and pressing Focus again was dropped as a repeat
+      of the first request; `leave_session` in `server/app.js` now clears it. And
+      a request lost to a dropped connection was never sent again, because there
+      was no room to rejoin; `useGameSession.ts` now resends it on reconnect. See
+      `abuseAdmission.test.js` and `room-opening-recovery.spec.ts`.
 - [x] **17. Inviting an offline friend offers a link** — Invite used to open a
       room and then say the friend was offline, leaving the user alone in it.
       `sendInvite` in `useGameSession.ts` now asks the server first, over the

@@ -17,9 +17,16 @@ function createFakeSocket() {
       m.set(ev, (m.get(ev) ?? []).filter((f) => f !== fn));
     };
 
+  // Like Socket.IO, hold what is emitted while offline or after a missed
+  // heartbeat, and send it just before the next "connect" event.
+  const outgoing: ((ev: string) => void)[] = [];
+  let buffered: string[] = [];
+  const send = (ev: string) => outgoing.forEach((fn) => fn(ev));
+
   const socket = {
     id: "sock-1",
     connected: false,
+    heartbeatExpired: false,
     auth: {} as Record<string, unknown>,
     emitted: [] as {
       ev: string;
@@ -33,6 +40,11 @@ function createFakeSocket() {
     once: add(handlers),
     emit(ev: string, payload?: unknown, callback?: (...args: unknown[]) => void) {
       socket.emitted.push({ ev, payload, callback });
+      if (socket.connected && !socket.heartbeatExpired) send(ev);
+      else buffered.push(ev);
+    },
+    onAnyOutgoing(fn: (ev: string) => void) {
+      outgoing.push(fn);
     },
     disconnect() {
       socket.connected = false;
@@ -41,6 +53,10 @@ function createFakeSocket() {
     connect() {
       socket.connectCalls++;
       socket.connected = true;
+      socket.heartbeatExpired = false;
+      const flush = buffered;
+      buffered = [];
+      flush.forEach(send);
       socket.fire("connect");
     },
     io: {
@@ -978,6 +994,82 @@ describe("useGameSession connection lifecycle", () => {
     await waitFor(() =>
       expect(fakeSocket.emittedNames()).toContain("join_session"),
     );
+  });
+
+  describe("when the connection drops while a room is opening", () => {
+    async function opening() {
+      const { result } = renderHook(() => useGameSession(profile));
+      await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+      act(() => fakeSocket.connect());
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      return result;
+    }
+    const creates = () => fakeSocket.emitted.filter(({ ev }) => ev === "create_session");
+    const drop = () => {
+      act(() => fakeSocket.disconnect());
+      act(() => fakeSocket.connect());
+    };
+
+    it("asks for the room again", async () => {
+      await opening();
+      drop();
+      expect(creates()).toHaveLength(2);
+      expect(creates()[1].payload).toEqual(creates()[0].payload);
+    });
+
+    it("asks again after every drop until the room opens", async () => {
+      await opening();
+      drop();
+      drop();
+      expect(creates()).toHaveLength(3);
+      act(() => fakeSocket.fire("session_created", { sessionId: "room-1" }));
+      drop();
+      expect(creates()).toHaveLength(3);
+    });
+
+    it.each([
+      ["left", (game: Game) => game.leaveSession()],
+      ["joined another room", (game: Game) => game.joinSession("room-2", DEFAULT_AVATAR)],
+      ["opened an invite link", (game: Game) => game.joinShareInvite("token", DEFAULT_AVATAR)],
+    ])("does not ask again once the user has %s", async (_, move) => {
+      const result = await opening();
+      act(() => move(result.current));
+      drop();
+      expect(creates()).toHaveLength(1);
+    });
+
+    it("does not ask again after the server refused", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      await opening();
+      act(() => fakeSocket.fire("session_error", { message: "Too many requests, slow down", refused: "create_session" }));
+      drop();
+      expect(creates()).toHaveLength(1);
+    });
+
+    // Socket.IO delivers a request made while offline by itself.
+    it("does not repeat a request made while already disconnected", async () => {
+      const { result } = renderHook(() => useGameSession(profile));
+      await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+      act(() => fakeSocket.connect());
+      act(() => fakeSocket.disconnect());
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      act(() => fakeSocket.connect());
+      expect(creates()).toHaveLength(1);
+      // Delivered now, so a second drop can lose it.
+      drop();
+      expect(creates()).toHaveLength(2);
+    });
+
+    // A waking tab still looks connected, but Socket.IO already holds the request.
+    it("does not repeat a request held back by a missed heartbeat", async () => {
+      const { result } = renderHook(() => useGameSession(profile));
+      await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+      act(() => fakeSocket.connect());
+      fakeSocket.heartbeatExpired = true;
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      drop();
+      expect(creates()).toHaveLength(1);
+    });
   });
 
   // The banner's action used to be a full page reload — the only recovery

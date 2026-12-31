@@ -12,6 +12,7 @@ vi.mock("socket.io-client", () => ({
     auth: {},
     on: () => {},
     off: () => {},
+    onAnyOutgoing: () => {},
     once: () => {},
     emit: () => {},
     disconnect: () => {},

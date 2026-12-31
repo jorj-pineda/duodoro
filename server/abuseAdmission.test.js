@@ -131,6 +131,56 @@ it('coalesces overlapping room creation and cancels an awaited room change when 
   const created = once(socket, 'session_created'); socket.emit('create_session', payload); await created;
   expect(metrics.snapshot().counters.sessions_created_total).toBe(1);
 });
+it('opens a new room when Leave and Focus are pressed while the first room is still opening', async () => {
+  const db = database(); let finish;
+  let focusCalls = 0;
+  db.rpc.mockImplementation(name => name === 'total_focus_seconds' && ++focusCalls === 1
+    ? new Promise(resolve => { finish = resolve; }) : Promise.resolve({ data: name === 'list_accepted_friend_ids' ? [] : 0, error: null }));
+  const { url, metrics } = await boot({ supabase: db });
+  const socket = await client(url, 'owner');
+  const payload = { avatar, displayName: 'Owner' };
+  const settled = () => new Promise(resolve => socket.emit('get_online_friends', { friendIds: [] }, resolve));
+  const created = []; socket.on('session_created', room => created.push(room));
+  socket.emit('create_session', payload); await vi.waitFor(() => expect(focusCalls).toBe(1));
+  socket.emit('leave_session'); socket.emit('create_session', payload);
+  await vi.waitFor(() => expect(created).toHaveLength(1));
+  // The abandoned request finishes last. It must not open a room of its own.
+  finish({ data: 0, error: null }); await settled();
+  expect(created).toHaveLength(1);
+  expect(metrics.snapshot().counters.sessions_created_total).toBe(1);
+});
+it('still coalesces a repeated request after an abandoned one finishes', async () => {
+  const db = database(); const finish = [];
+  db.rpc.mockImplementation(name => name === 'total_focus_seconds'
+    ? new Promise(resolve => { finish.push(() => resolve({ data: 0, error: null })); }) : Promise.resolve({ data: [], error: null }));
+  const { url, metrics } = await boot({ supabase: db });
+  const socket = await client(url, 'owner');
+  const payload = { avatar, displayName: 'Owner' };
+  const settled = () => new Promise(resolve => socket.emit('get_online_friends', { friendIds: [] }, resolve));
+  socket.emit('create_session', payload); socket.emit('leave_session'); socket.emit('create_session', payload);
+  await vi.waitFor(() => expect(finish).toHaveLength(2));
+  finish[0](); await settled();
+  socket.emit('create_session', payload); await settled();
+  expect(finish).toHaveLength(2);
+  const created = once(socket, 'session_created'); finish[1](); await created;
+  expect(metrics.snapshot().counters.sessions_created_total).toBe(1);
+});
+it('does not report a refused join that the user already left', async () => {
+  const db = database(); let refuseJoin;
+  const { url } = await boot({ supabase: db });
+  const host = await client(url, 'host'), guest = await client(url, 'guest');
+  const opened = once(host, 'session_created'); host.emit('create_session', { avatar, displayName: 'Host' });
+  const { sessionId } = await opened;
+  db.rpc.mockImplementation(name => name === 'total_focus_seconds' ? Promise.resolve({ data: 0, error: null })
+    : new Promise(resolve => { refuseJoin = () => resolve({ data: name === 'list_accepted_friend_ids' ? [] : false, error: null }); }));
+  const errors = []; guest.on('session_error', error => errors.push(error));
+  guest.emit('join_session', { sessionId, avatar, displayName: 'Guest' });
+  await vi.waitFor(() => expect(refuseJoin).toBeTypeOf('function'));
+  const created = once(guest, 'session_created');
+  guest.emit('leave_session'); guest.emit('create_session', { avatar, displayName: 'Guest' }); await created;
+  refuseJoin(); const synced = once(guest, 'sync_state'); guest.emit('request_sync'); await synced;
+  expect(errors).toEqual([]);
+});
 it('retains async-operation slots through disconnect, then releases without creating a ghost room', async () => {
   const db = database(); let finish;
   let focusCalls = 0;
