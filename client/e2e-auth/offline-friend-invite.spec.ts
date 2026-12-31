@@ -21,10 +21,13 @@ test("inviting an offline friend offers a link and opens a room only when asked"
   const savedRoom = () => a.page.evaluate(() => localStorage.getItem("duodoro:session"));
   const inviteFromPanel = async () => {
     await a.page.getByRole("button", { name: "Open friends", exact: true }).click();
-    await a.page.getByRole("dialog", { name: "Friends", exact: true }).getByRole("button", { name: "Invite", exact: true }).click();
+    const panel = a.page.getByRole("dialog", { name: "Friends", exact: true });
+    // The server has noticed that B left.
+    await expect(panel.getByTitle("Offline")).toBeVisible();
+    await panel.getByRole("button", { name: "Invite", exact: true }).click();
   };
   await inviteFromPanel();
-  const offer = a.page.getByRole("dialog", { name: "Your friend is offline" });
+  const offer = a.page.getByRole("dialog", { name: "Your friend may be offline" });
   await expect(offer).toBeVisible();
   await offer.screenshot({ path: test.info().outputPath("offline-invite-phone.png") });
   await offer.getByRole("button", { name: "Not now", exact: true }).click();

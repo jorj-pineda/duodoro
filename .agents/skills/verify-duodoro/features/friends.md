@@ -29,7 +29,7 @@ Preconditions:
 - **Invite.** Run `v act a click button Invite`, `v act b see dialog "/invited you to focus/"`, `v act b shot friends-invited`, `v act b click button Accept` and `v act b see button "Start session"`. Both are in one room.
 - **Leave.** Run `v act a press Escape`, `v act b click button "← Leave room"`, `v act a click button "← Leave room"`, `v act b see button Focus` and `v act a see button Focus`. Both are on Home.
 
-- **Offline link.** Run `v act b goto /privacy`, `v act a click button "Open friends"`, `v act a click button Invite`, `v act a see dialog "Your friend is offline"`, `v act a shot friends-offline`, `v act a click button "Create link"`, `v act a see dialog "Your invite link is ready"` and `v act a click button "Copy link"`. Then run `v act b goto "$(v act a clipboard | tail -1)"` and `v act b see button "Start session"`. Both are in one room. Repeat **Leave**.
+- **Offline link.** Run `v act b goto /privacy`, `v act a click button "Open friends"`, `v act a click button Invite`, `v act a see dialog "Your friend may be offline"`, `v act a shot friends-offline`, `v act a click button "Create link"`, `v act a see dialog "Your invite link is ready"` and `v act a click button "Copy link"`. Then run `v act b goto "$(v act a clipboard | tail -1)"` and `v act b see button "Start session"`. Both are in one room. Repeat **Leave**.
 
 ## Gotchas
 
