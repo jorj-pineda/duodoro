@@ -47,9 +47,10 @@ function registerSocialHandlers({
     const parsed = parseSendInvite(payload);
     if (!parsed.ok) return;
     const { targetUserId, sessionId, fromName } = parsed.value;
-    const session = sessionId ? sessions[sessionId] : null;
+    const session = sessionId === null ? null : sessions[sessionId];
 
-    if (session && !session.players[socket.id]) {
+    // A named room that is missing has closed, so nobody is in it.
+    if (sessionId !== null && !session?.players[socket.id]) {
       socket.emit('invite_error', { message: 'You are not in this session' });
       return;
     }
@@ -70,6 +71,11 @@ function registerSocialHandlers({
     }
     if (!friends) {
       socket.emit('invite_error', { message: 'You can only invite friends' });
+      return;
+    }
+    // Someone else may have taken the last seat during the check.
+    if (session && !hasOpenPlayerSlot(session)) {
+      socket.emit('invite_error', { message: 'Session is full' });
       return;
     }
 

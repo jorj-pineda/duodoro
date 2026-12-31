@@ -190,6 +190,43 @@ it.each([
   expect(metrics.snapshot().counters.session_invites_sent_total).toBe(leaves ? undefined : 1);
   expect(errors).toEqual([]);
 });
+it('does not send an invite when the last seat is taken during the friendship check', async () => {
+  const db = database(); let finish;
+  const { url, metrics } = await boot({ supabase: db });
+  const host = await client(url, 'host'), friend = await client(url, 'friend'), guest = await client(url, 'guest');
+  const opened = once(host, 'session_created'); host.emit('create_session', { avatar, displayName: 'Host' });
+  const { sessionId } = await opened;
+  const { token } = await new Promise(resolve => host.emit('create_share_invite', { sessionId }, resolve));
+  const settled = socket => new Promise(resolve => socket.emit('get_online_friends', { friendIds: [] }, resolve));
+  await settled(host); await settled(friend);
+  db.rpc.mockImplementation((name, { target }) => name === 'list_accepted_friend_ids' && target === 'host' && !finish
+    ? new Promise(resolve => { finish = () => resolve({ data: ['friend'], error: null }); })
+    : Promise.resolve({ data: name === 'list_accepted_friend_ids' ? [] : 0, error: null }));
+  const invites = [], errors = [];
+  friend.on('session_invite', invite => invites.push(invite)); host.on('invite_error', error => errors.push(error));
+  host.emit('send_invite', { targetUserId: 'friend', sessionId, fromName: 'Host' });
+  await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+  const joined = once(guest, 'sync_state'); guest.emit('join_session', { shareToken: token, avatar, displayName: 'Guest' }); await joined;
+  finish(); await settled(host); await settled(friend);
+  expect(invites).toEqual([]);
+  expect(errors).toEqual([{ message: 'Session is full' }]);
+  expect(metrics.snapshot().counters.session_invites_sent_total).toBeUndefined();
+});
+it('does not send an invite for a room that has closed', async () => {
+  const db = database();
+  const { url, metrics } = await boot({ supabase: db });
+  const host = await client(url, 'host'), friend = await client(url, 'friend');
+  const opened = once(host, 'session_created'); host.emit('create_session', { avatar, displayName: 'Host' });
+  const { sessionId } = await opened;
+  db.rpc.mockImplementation(async (name, { target }) => ({ data: name === 'list_accepted_friend_ids' ? (target === 'host' ? ['friend'] : []) : 0, error: null }));
+  const invites = []; friend.on('session_invite', invite => invites.push(invite));
+  const answered = once(host, 'invite_error').catch(() => null);
+  host.emit('leave_session'); host.emit('send_invite', { targetUserId: 'friend', sessionId, fromName: 'Host' });
+  expect(await answered).toEqual({ message: 'You are not in this session' });
+  await new Promise(resolve => friend.emit('get_online_friends', { friendIds: [] }, resolve));
+  expect(invites).toEqual([]);
+  expect(metrics.snapshot().counters.session_invites_sent_total).toBeUndefined();
+});
 it('does not report a refused join that the user already left', async () => {
   const db = database(); let refuseJoin;
   const { url } = await boot({ supabase: db });

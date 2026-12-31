@@ -314,6 +314,32 @@ describe('social handlers', () => {
     expect(room.invitedUserIds.has('target-user')).toBe(true);
     expect(deliveries).toHaveLength(2);
   });
+
+  it.each([
+    ['taken', (room) => { room.players['guest-socket'] = { userId: 'guest-user' }; }],
+    ['held for someone joining', (room) => { room.pendingJoinUserIds.add('guest-user'); }],
+  ])('does not invite anyone when the last seat is %s mid-check', async (_, fill) => {
+    const { room, finish, deliveries, socket } = inviteDuringCheck((resolve) => resolve(true));
+    fill(room);
+    await finish();
+    expect(room.invitedUserIds.size).toBe(0);
+    expect(deliveries).toEqual([]);
+    expect(socket.emit).toHaveBeenCalledExactlyOnceWith('invite_error', { message: 'Session is full' });
+  });
+
+  it('does not check friendship for a room that has closed', async () => {
+    const { payloads, areFriends, deliveries, socket } = setup();
+    await payloads.handlers.get('send_invite')({ targetUserId: 'target-user', sessionId: 'closed-room' });
+    expect(socket.emit).toHaveBeenCalledExactlyOnceWith('invite_error', { message: 'You are not in this session' });
+    expect(areFriends).not.toHaveBeenCalled();
+    expect(deliveries).toEqual([]);
+  });
+
+  it('still sends an invite that names no room', async () => {
+    const { payloads, deliveries } = setup();
+    await payloads.handlers.get('send_invite')({ targetUserId: 'target-user' });
+    expect(deliveries).toHaveLength(2);
+  });
 });
 
 it.each(['stale', 'revoked', 'different account', 'offline', 'missing'])('blocks %s sessions before discarding pending rounds', async reason => {
