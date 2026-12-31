@@ -341,6 +341,11 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **22. An interrupted join no longer blocks the retry** — A join holds a seat
+      while it reads the database. If the connection dropped or the user left
+      first, that held seat made their next join say "Session is full". A user's
+      own overlapping joins now share one seat (`reservePlayerSlot` in
+      `server/session.js`). See `abuseAdmission.test.js` and `session.test.js`.
 - [x] **21. No invite to a closed or full room** — `send_invite` in
       `server/socialHandlers.js` treated a closed room as no room and sent the
       invite anyway; it now refuses. It also checks for a free seat again after the
