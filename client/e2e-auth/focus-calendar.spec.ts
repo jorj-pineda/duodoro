@@ -45,6 +45,7 @@ test('calendar counts a busy month, filters saved solo/duo focus and retries ind
   await expect(full.getByText('34m · 25 completed rounds this month')).toBeVisible();
   await full.getByRole('button', { name: 'Close', exact: true }).click();
   await a.page.getByRole('button', { name: 'Focus', exact: true }).click();
+  await expect(a.page.getByRole('button', { name: 'Start solo', exact: true })).toBeVisible();
   const room = await a.page.evaluate(() => localStorage.getItem('duodoro:session'));
   if (room) roomCodes.add(room);
   await a.page.getByRole('button', { name: 'Toggle stats panel' }).click();

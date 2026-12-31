@@ -38,6 +38,7 @@ test('keep screen awake holds a lock only during focus and restores it on tab re
   const held = () => a.page.evaluate(() => (window as unknown as { __wakeHeld: () => number }).__wakeHeld());
   const requests = () => a.page.evaluate(() => (window as unknown as { __wakeLog: string[] }).__wakeLog.filter(entry => entry.startsWith('request')).length);
   await a.page.getByRole('button', { name: 'Focus', exact: true }).click();
+  await expect(a.page.getByRole('button', { name: 'Start solo', exact: true })).toBeVisible();
   const room = await a.page.evaluate(() => localStorage.getItem('duodoro:session'));
   if (!room) throw new Error('Missing keep-awake room'); roomCodes.add(room);
   const awake = a.page.getByRole('checkbox', { name: 'Keep screen awake while focusing' });

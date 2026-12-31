@@ -24,6 +24,7 @@ test('opt-in shortcuts respect typing, overlays, room eligibility and quiet focu
   await a.page.keyboard.press('Escape');
   await expect(stats).toHaveCount(0);
   await a.page.getByRole('button', { name: 'Focus', exact: true }).click();
+  await expect(a.page.getByRole('button', { name: 'Start solo', exact: true })).toBeVisible();
   const room = await a.page.evaluate(() => localStorage.getItem('duodoro:session'));
   if (!room) throw new Error('Missing shortcut room'); roomCodes.add(room);
   await a.page.getByRole('button', { name: 'Flowmodoro', exact: true }).click();

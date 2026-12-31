@@ -22,6 +22,7 @@ test('mini timer mirrors the room timer and closes with the room', async ({ duo 
   await a.page.goto('/');
   await onboard(a.page, 'Mini Alpha', `mt_${randomUUID().slice(0, 8)}`);
   await a.page.getByRole('button', { name: 'Focus', exact: true }).click();
+  await expect(a.page.getByRole('button', { name: 'Start solo', exact: true })).toBeVisible();
   const room = await a.page.evaluate(() => localStorage.getItem('duodoro:session'));
   if (!room) throw new Error('Missing mini timer room'); roomCodes.add(room);
 
