@@ -215,4 +215,16 @@ describe("DuoTimer room navigation", () => {
     expect(await screen.findByRole("button", { name: "Focus" })).toBeInTheDocument();
     expect(server.joins).toEqual([]);
   });
+
+  it.each(["Invite link is invalid or expired", "Session is full"])("returns to the user's own room when an invite link fails: %s", async (message) => {
+    // The profile does not know the room, so only the saved copy can help.
+    localStorage.setItem("duodoro:session", ROOM);
+    sessionStorage.setItem("duodoro:pending-share-invite", "A".repeat(43));
+    await openConnectedHome();
+    await waitFor(() => expect(server.joins).toEqual([undefined]));
+    await act(async () => fire("session_error", { message, refused: "join_session" }));
+    expect(await screen.findByRole("button", { name: "Return to dashboard" })).toBeInTheDocument();
+    expect(server.joins).toEqual([undefined, ROOM]);
+    expect(localStorage.getItem("duodoro:session")).toBe(ROOM);
+  });
 });
