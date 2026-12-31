@@ -429,13 +429,13 @@ it('ignores a new room request from a deleted account before its sockets close',
 describe('an interrupted join through an invite link', () => {
   // Opens a room and holds the guest's first focus read, or lets it through.
   async function linkedRoom(holdRead) {
-    const db = database(); const held = {}, friends = [];
+    const db = database(); const held = { on: holdRead }, friends = [];
     const { app, url } = await boot({ supabase: db });
     const host = await client(url, 'host'), guest = await client(url, 'guest');
     const opened = once(host, 'session_created'); host.emit('create_session', { avatar, displayName: 'Host' });
     const { sessionId } = await opened;
     const { token } = await new Promise(resolve => host.emit('create_share_invite', { sessionId }, resolve));
-    db.rpc.mockImplementation((name, { target }) => name === 'total_focus_seconds' && target === 'guest' && holdRead && !held.finish
+    db.rpc.mockImplementation((name, { target }) => name === 'total_focus_seconds' && target === 'guest' && held.on && !held.finish
       ? new Promise(resolve => { held.finish = () => resolve({ data: 0, error: null }); })
       : Promise.resolve({ data: name === 'list_accepted_friend_ids' ? friends : 0, error: null }));
     const open = async (socket) => {
@@ -444,9 +444,9 @@ describe('an interrupted join through an invite link', () => {
       const { message, players } = await answer;
       return message ?? Object.keys(players);
     };
-    const start = () => guest.emit('join_session', { shareToken: token, avatar, displayName: 'Guest' });
+    const start = (socket = guest) => socket.emit('join_session', { shareToken: token, avatar, displayName: 'Guest' });
     const gone = () => vi.waitFor(() => expect(app.io.sockets.sockets.size).toBe(1));
-    return { url, host, guest, held, open, start, gone, friends, room: sessionId };
+    return { app, url, host, guest, held, open, start, gone, friends, room: sessionId };
   }
 
   it.each(['before', 'after'])('lets the same user open the link again %s the abandoned join ends', async when => {
@@ -487,6 +487,20 @@ describe('an interrupted join through an invite link', () => {
     const back = once(guest, 'sync_state'); guest.emit('join_session', { sessionId: room, avatar, displayName: 'Guest' }); await back;
     const otherTab = await client(url, 'guest');
     expect(await open(otherTab)).toBe('Invite link is invalid or expired');
+  });
+
+  it('keeps the link when the old tab leaves while its user is reconnecting', async () => {
+    const { app, url, host, guest, held, open, start } = await linkedRoom(false);
+    expect(await open(guest)).toEqual([host.id, guest.id]);
+    held.on = true;
+    const newTab = await client(url, 'guest');
+    const rejoined = once(newTab, 'sync_state'); start(newTab);
+    await vi.waitFor(() => expect(held.finish).toBeTypeOf('function'));
+    const left = once(host, 'player_left'); guest.emit('leave_session'); await left;
+    held.finish(); await rejoined;
+    const oldId = newTab.id; newTab.close(); await vi.waitFor(() => expect(app.io.sockets.sockets.has(oldId)).toBe(false));
+    const again = await client(url, 'guest');
+    expect(await open(again)).toEqual([host.id, again.id]);
   });
 
   it("keeps a seated user's link working for them after a newer link is used", async () => {
