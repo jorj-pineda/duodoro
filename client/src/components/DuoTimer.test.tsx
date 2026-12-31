@@ -1,0 +1,129 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AppStep } from "@/lib/sessionTypes";
+import { DEFAULT_AVATAR } from "@/lib/avatarData";
+import type { Profile } from "@/lib/types";
+
+// The parts of the socket server and the profiles row this screen talks to.
+const { ROOM, server } = vi.hoisted(() => ({
+  ROOM: "11111111-1111-4111-8111-111111111111",
+  server: {
+    presence: null as string | null,
+    joins: [] as string[],
+    handlers: new Map<string, ((...args: unknown[]) => void)[]>(),
+  },
+}));
+const fire = (event: string, payload?: unknown) =>
+  (server.handlers.get(event) ?? []).forEach((handler) => handler(payload));
+
+vi.mock("socket.io-client", () => ({
+  io: () => ({
+    id: "sock-1",
+    connected: true,
+    auth: {},
+    on: (event: string, handler: () => void) =>
+      server.handlers.set(event, [...(server.handlers.get(event) ?? []), handler]),
+    off: () => {},
+    once: () => {},
+    connect: () => {},
+    disconnect: () => {},
+    io: { on: () => {}, off: () => {} },
+    emit: (event: string, payload: { sessionId: string }) => {
+      if (event === "join_session") server.joins.push(payload.sessionId);
+      if (event === "create_session") {
+        server.presence = ROOM;
+        server.handlers.get("session_created")?.forEach((handler) => handler({ sessionId: ROOM }));
+      }
+      if (event === "leave_session") server.presence = null;
+    },
+  }),
+}));
+vi.mock("@/lib/supabase", () => ({
+  getSupabase: () => ({
+    auth: { getSession: async () => ({ data: { session: { access_token: "tok" } } }) },
+  }),
+}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock("@/hooks/useAccountPreferenceSync", () => ({ useAccountPreferenceSync: () => {} }));
+vi.mock("@/hooks/useAuth", async () => {
+  const { useCallback, useState } = await import("react");
+  return {
+    useAuth: () => {
+      const [appStep, setAppStep] = useState<AppStep>("home");
+      const [profile, setProfile] = useState({ id: "user-1", username: "jorge", current_session_id: null } as Profile);
+      const refreshProfilePresence = useCallback(async () => {
+        const current_session_id = server.presence;
+        setProfile((current) => ({ ...current, current_session_id }));
+      }, []);
+      return { appStep, setAppStep, profile, myAvatar: DEFAULT_AVATAR, displayName: "Jorge", isPremium: false, sb: {}, refreshProfilePresence };
+    },
+  };
+});
+vi.mock("./HomeDashboard", () => ({
+  default: (props: { activeSessionId?: string; onRejoinSession: () => void; onFocus: () => void }) =>
+    props.activeSessionId
+      ? <button onClick={props.onRejoinSession}>Return to session</button>
+      : <button onClick={props.onFocus}>Focus</button>,
+}));
+vi.mock("./GameScreen", () => ({
+  default: (props: { setAppStep: (step: AppStep) => void; onLeave: () => void }) => (
+    <>
+      <button onClick={() => props.setAppStep("home")}>Return to dashboard</button>
+      <button onClick={props.onLeave}>Leave room</button>
+    </>
+  ),
+}));
+
+import DuoTimer from "./DuoTimer";
+
+const click = async (name: string) => {
+  fireEvent.click(await screen.findByRole("button", { name }));
+  // Let Home's presence read land.
+  await act(async () => {});
+};
+
+async function openConnectedHome() {
+  render(<DuoTimer />);
+  await waitFor(() => expect(server.handlers.has("connect")).toBe(true));
+  act(() => fire("connect"));
+}
+
+describe("DuoTimer room navigation", () => {
+  beforeEach(() => {
+    server.presence = null;
+    server.joins = [];
+    server.handlers.clear();
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it("stays on Home every time the user returns to the dashboard", async () => {
+    await openConnectedHome();
+    await click("Focus");
+    for (let visit = 1; visit <= 3; visit++) {
+      await click("Return to dashboard");
+      expect(screen.queryByRole("button", { name: "Return to session" }), `visit ${visit}`).toBeInTheDocument();
+      await click("Return to session");
+    }
+    expect(server.joins).toEqual([]);
+  });
+
+  it("does not rejoin a room the user left after visiting Home", async () => {
+    await openConnectedHome();
+    await click("Focus");
+    await click("Return to dashboard");
+    await click("Return to session");
+    server.joins = [];
+    await click("Leave room");
+    expect(await screen.findByRole("button", { name: "Focus" })).toBeInTheDocument();
+    expect(server.joins).toEqual([]);
+  });
+
+  it("resumes the held room once after a reload", async () => {
+    server.presence = ROOM;
+    localStorage.setItem("duodoro:session", ROOM);
+    await openConnectedHome();
+    expect(await screen.findByRole("button", { name: "Return to dashboard" })).toBeInTheDocument();
+    expect(server.joins).toEqual([ROOM]);
+  });
+});
