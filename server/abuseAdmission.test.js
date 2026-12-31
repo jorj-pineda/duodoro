@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { io as connect } from 'socket.io-client';
 import { createRealtimeApp } from './app';
 import { createLogger, createMetrics } from './observability';
@@ -424,6 +424,67 @@ it('ignores a new room request from a deleted account before its sockets close',
   const answer = Promise.race([once(third, 'session_error'), once(third, 'sync_state')]);
   third.emit('join_session', payload);
   expect(Object.keys((await answer).players ?? {})).toEqual([host.id, third.id]);
+});
+
+describe('an interrupted join through an invite link', () => {
+  // Opens a room and holds the guest's first focus read, or lets it through.
+  async function linkedRoom(holdRead) {
+    const db = database(); const held = {};
+    const { app, url } = await boot({ supabase: db });
+    const host = await client(url, 'host'), guest = await client(url, 'guest');
+    const opened = once(host, 'session_created'); host.emit('create_session', { avatar, displayName: 'Host' });
+    const { sessionId } = await opened;
+    const { token } = await new Promise(resolve => host.emit('create_share_invite', { sessionId }, resolve));
+    db.rpc.mockImplementation((name, { target }) => name === 'total_focus_seconds' && target === 'guest' && holdRead && !held.finish
+      ? new Promise(resolve => { held.finish = () => resolve({ data: 0, error: null }); })
+      : Promise.resolve({ data: name === 'list_accepted_friend_ids' ? [] : 0, error: null }));
+    const open = async (socket) => {
+      const answer = Promise.race([once(socket, 'session_error'), once(socket, 'sync_state')]);
+      socket.emit('join_session', { shareToken: token, avatar, displayName: 'Guest' });
+      const { message, players } = await answer;
+      return message ?? Object.keys(players);
+    };
+    const start = () => guest.emit('join_session', { shareToken: token, avatar, displayName: 'Guest' });
+    const gone = () => vi.waitFor(() => expect(app.io.sockets.sockets.size).toBe(1));
+    return { url, host, guest, held, open, start, gone };
+  }
+
+  it.each(['before', 'after'])('lets the same user open the link again %s the abandoned join ends', async when => {
+    const { url, host, guest, held, open, start, gone } = await linkedRoom(true);
+    start(); await vi.waitFor(() => expect(held.finish).toBeTypeOf('function'));
+    guest.close(); await gone();
+    const again = await client(url, 'guest');
+    if (when === 'after') { held.finish(); await new Promise(resolve => again.emit('get_online_friends', { friendIds: [] }, resolve)); }
+    expect(await open(again)).toEqual([host.id, again.id]);
+    held.finish();
+  });
+
+  it('keeps others out while the join is running, then lets someone else use the link', async () => {
+    const { url, host, guest, held, open, start } = await linkedRoom(true);
+    start(); await vi.waitFor(() => expect(held.finish).toBeTypeOf('function'));
+    const other = await client(url, 'other');
+    expect(await open(other)).toBe('Session is full');
+    guest.emit('leave_session'); await new Promise(resolve => guest.emit('get_online_friends', { friendIds: [] }, resolve));
+    held.finish(); await new Promise(resolve => guest.emit('get_online_friends', { friendIds: [] }, resolve));
+    expect(await open(other)).toEqual([host.id, other.id]);
+  });
+
+  it('lets a user back in when the connection drops before the reply arrives', async () => {
+    const { url, host, guest, open, start, gone } = await linkedRoom(false);
+    const joined = once(host, 'player_joined'); start(); await joined;
+    guest.close(); await gone();
+    const other = await client(url, 'other');
+    expect(await open(other)).toBe('Invite link is invalid or expired');
+    const again = await client(url, 'guest');
+    expect(await open(again)).toEqual([host.id, again.id]);
+  });
+
+  it('does not let a used link back in after the user leaves', async () => {
+    const { host, guest, open } = await linkedRoom(false);
+    expect(await open(guest)).toEqual([host.id, guest.id]);
+    const left = once(host, 'player_left'); guest.emit('leave_session'); await left;
+    expect(await open(guest)).toBe('Invite link is invalid or expired');
+  });
 });
 
 it('limits repeated deletion requests across tabs and acknowledges the refusal', async () => {
