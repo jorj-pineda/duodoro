@@ -150,13 +150,13 @@ const setVisibility = (state: "visible" | "hidden") => {
 type Game = ReturnType<typeof useGameSession>;
 
 /** Sends an invite and answers the server's online check with `online`. */
-async function invite(result: { current: ReturnType<typeof useGameSession> }, online: string[]) {
+async function invite(result: { current: ReturnType<typeof useGameSession> }, online: string[], unknown?: boolean) {
   let outcome: string | undefined;
   await act(async () => {
     const sending = result.current.sendInvite("friend-1", DEFAULT_AVATAR);
     const asked = fakeSocket.emitted.at(-1);
     expect(asked).toMatchObject({ ev: "get_online_friends", payload: { friendIds: ["friend-1"] } });
-    asked!.callback!(online);
+    asked!.callback!(online, unknown);
     outcome = await sending;
   });
   return outcome;
@@ -752,6 +752,13 @@ describe("useGameSession connection lifecycle", () => {
       expect(await invite(result, [])).toBe("offline");
       expect(fakeSocket.emittedNames()).not.toContain("create_session");
       expect(fakeSocket.emittedNames()).not.toContain("send_invite");
+      expect(result.current.inviteSentName).toBeNull();
+    });
+
+    it("does not call a friend offline when the server could not check", async () => {
+      const { result } = await connected();
+      expect(await invite(result, [], true)).toBe("unavailable");
+      expect(fakeSocket.emittedNames()).not.toContain("create_session");
       expect(result.current.inviteSentName).toBeNull();
     });
 
