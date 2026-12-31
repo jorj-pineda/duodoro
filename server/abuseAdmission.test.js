@@ -330,12 +330,13 @@ it('rejects global overload without disconnecting innocent accounts and keeps St
   expect(second.connected).toBe(true);
 });
 it.each([
-  ['the friend list cannot be read', {}, 1],
-  ['the server is overloaded', { eventsGlobal: [1, 60_000] }, 2],
-  ['the account asks too often', { onlineFriends: [1, 60_000] }, 2],
-])('says it does not know who is online when %s', async (reason, limits, attempts) => {
+  ['the friend list cannot be read', { unreadable: true }],
+  ['the server is overloaded', { limits: { eventsGlobal: [1, 60_000] }, attempts: 2 }],
+  ['the account asks too often', { attempts: 21 }],
+  ['the account has too much running', { limits: { actionsPerAccount: 0 } }],
+])('says it does not know who is online when %s', async (_, { unreadable = false, limits = {}, attempts = 1 }) => {
   const db = database();
-  if (attempts === 1) {
+  if (unreadable) {
     const failed = Promise.resolve({ data: null, error: new Error('unreadable') });
     db.rpc.mockReturnValue(failed); db.from = () => { const q = { select: () => q, update: () => q, eq: () => q, not: () => q, then: (...args) => failed.then(...args) }; return q; };
   }
