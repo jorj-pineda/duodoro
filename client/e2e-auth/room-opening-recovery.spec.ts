@@ -47,29 +47,17 @@ test("an invite link still opens the room when the connection drops before the s
   roomCodes.add(roomId);
   const inviteUrl = await a.page.evaluate(() => navigator.clipboard.readText());
 
-  // The link is sent as soon as the page connects, which can be before or after
-  // Socket.IO upgrades from polling, so lose it on either transport.
-  let dropped = 0;
-  const isLinkJoin = (message: unknown) => typeof message === "string" && message.includes('"shareToken"');
-  await b.page.route((url) => url.port === "3301" && url.pathname === "/socket.io/", async (route) => {
-    if (dropped === 0 && isLinkJoin(route.request().postData())) {
-      dropped++;
+  // The link is sent as soon as the page connects. Stay on polling, so that it
+  // always goes the same way; the test above covers WebSocket.
+  const isSocket = (url: URL) => url.port === "3301" && url.pathname === "/socket.io/";
+  await b.page.routeWebSocket(isSocket, (socket) => socket.close());
+  let linkJoins = 0;
+  await b.page.route(isSocket, async (route) => {
+    if (route.request().postData()?.includes('"shareToken"') && ++linkJoins === 1) {
       await route.abort("connectionreset");
       return;
     }
     await route.continue();
-  });
-  await b.page.routeWebSocket((url) => url.port === "3301" && url.pathname === "/socket.io/", (socket) => {
-    const server = socket.connectToServer();
-    socket.onMessage((message) => {
-      if (dropped === 0 && isLinkJoin(message)) {
-        dropped++;
-        void server.close();
-        void socket.close({ code: 1012, reason: "Local test connection interruption" });
-        return;
-      }
-      server.send(message);
-    });
   });
   await b.page.goto(inviteUrl);
   await expect.poll(() => b.page.evaluate(() => !!sessionStorage.getItem("duodoro:pending-share-invite"))).toBe(true);
@@ -79,5 +67,5 @@ test("an invite link still opens the room when the connection drops before the s
 
   await expect(b.page.getByRole("button", { name: "Start session", exact: true })).toBeVisible({ timeout: 20_000 });
   await expect(a.page.getByRole("button", { name: "Start session", exact: true })).toBeVisible();
-  expect(dropped).toBe(1);
+  expect(linkJoins).toBe(2);
 });
