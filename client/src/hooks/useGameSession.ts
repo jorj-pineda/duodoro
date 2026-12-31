@@ -46,9 +46,8 @@ const SHARE_JOIN_PENDING = "__share_invite__";
 export type { InviteData };
 
 /**
- * `offline` also covers a server that could not look the friend up: it answers
- * both the same way. `ignored`: this friend was already being invited, or the user
- * changed room or account before the answer.
+ * `unavailable`: nobody could check on the friend. `ignored`: this friend was
+ * already being invited, or the user changed room or account before the answer.
  */
 export type InviteOutcome = "sent" | "offline" | "unavailable" | "ignored";
 
@@ -813,9 +812,9 @@ export function useGameSession(profile: Profile | null) {
       invitingRef.current.add(targetUserId);
       const online = await new Promise<boolean | null>((resolve) => {
         const timeout = window.setTimeout(() => resolve(null), 5_000);
-        socket.emit("get_online_friends", { friendIds: [targetUserId] }, (ids) => {
+        socket.emit("get_online_friends", { friendIds: [targetUserId] }, (ids, unknown) => {
           window.clearTimeout(timeout);
-          resolve(ids.includes(targetUserId));
+          resolve(unknown ? null : ids.includes(targetUserId));
         });
       });
       invitingRef.current.delete(targetUserId);
