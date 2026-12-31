@@ -89,3 +89,19 @@ it('still calls a room private when the friend list is known', async () => {
   const refusal = await ask(await signIn(url, FRIEND), 'join_session', { sessionId });
   expect(refusal).toEqual({ message: 'This session is private', refused: 'join_session' });
 });
+
+it.each([
+  ['cannot be read', { [FRIEND_LIST]: never, [FRIEND_TABLE]: never }, 'Server is busy. Try again shortly.'],
+  ['does not include them', {}, 'You can only invite friends'],
+])('refuses to invite someone when the friend list %s', async (_, answers, message) => {
+  const { url } = await boot(answers);
+  const host = await signIn(url, HOST), friend = await signIn(url, FRIEND);
+  const { sessionId } = await ask(host, 'create_session');
+  const invites = []; friend.on('session_invite', invite => invites.push(invite));
+  const refusal = new Promise(resolve => host.once('invite_error', resolve));
+  host.emit('send_invite', { targetUserId: FRIEND, sessionId, fromName: 'Tester' });
+  expect(await refusal).toEqual({ message });
+  // The refused invite must not have let them into the room either.
+  expect(await ask(friend, 'join_session', { sessionId })).toMatchObject({ refused: 'join_session' });
+  expect(invites).toEqual([]);
+}, 15_000);
