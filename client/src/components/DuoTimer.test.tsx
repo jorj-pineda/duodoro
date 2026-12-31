@@ -330,6 +330,19 @@ describe("DuoTimer room navigation", () => {
     expect(server.joins).toEqual([ROOM, ROOM]);
   });
 
+  it("does not take a room back by itself from the user's other tab", async () => {
+    sessionStorage.setItem("duodoro:pending-share-invite", "A".repeat(43));
+    await openConnectedHome();
+    await waitFor(() => expect(server.joins).toEqual([undefined]));
+    server.presence = ROOM;
+    await act(async () => fire("session_error", { message: "This room is open in another tab", refused: "join_session" }));
+    expect(await screen.findByRole("button", { name: "Return to session" })).toBeInTheDocument();
+    expect(server.joins).toEqual([undefined]);
+
+    await click("Return to session");
+    expect(server.joins).toEqual([undefined, ROOM]);
+  });
+
   it("does not carry a room the server was too busy to resume over to the next account", async () => {
     server.presence = ROOM;
     writeSavedRoom(ROOM, "user-1");

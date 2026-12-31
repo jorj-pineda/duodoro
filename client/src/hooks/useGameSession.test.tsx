@@ -1208,6 +1208,20 @@ describe("useGameSession connection lifecycle", () => {
     expect(localStorage.getItem("duodoro:session")).toBeNull();
   });
 
+  it("keeps the saved room when the user's other tab got into it first", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { result } = renderHook(() => useGameSession(profile));
+    await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+    act(() => fakeSocket.connect());
+    act(() => result.current.joinSession("room", DEFAULT_AVATAR));
+
+    act(() => fakeSocket.fire("session_error", { message: "This room is open in another tab", refused: "join_session" }));
+
+    expect(result.current.sessionId).toBe("");
+    expect(result.current.resumeSessionId).toBe("room");
+    expect(localStorage.getItem("duodoro:session")).toBe("room");
+  });
+
   it("keeps a pending join, and the way back, when another request is refused", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { result } = renderHook(() => useGameSession(profile));
