@@ -66,7 +66,7 @@ function FriendRow({
   const name = friend.display_name ?? friend.username;
 
   return (
-    <div className="flex items-center gap-3 py-2.5 px-3 rounded-xl hover:bg-raise transition-colors group">
+    <div className="flex items-center gap-3 py-2.5 px-3 rounded-xl">
       <StatusDot online={online} inSession={inSession} />
       <div className="flex-1 min-w-0">
         <p className="text-sm font-bold text-ink truncate">{name}</p>
@@ -84,14 +84,14 @@ function FriendRow({
       {inSession && friend.current_session_id ? (
         <button
           onClick={() => onJoin(friend.current_session_id!)}
-          className="text-xs bg-go/15 hover:bg-go/30 text-go font-bold px-2.5 py-1 rounded-lg transition-colors"
+          className="min-h-11 text-xs bg-go/15 hover:bg-go/30 text-go font-bold px-3 rounded-lg transition-colors"
         >
           Join
         </button>
       ) : (
         <button
           onClick={onInvite}
-          className="text-xs bg-raise hover:bg-line text-muted font-bold px-2.5 py-1 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+          className="min-h-11 text-xs bg-raise hover:bg-line text-muted font-bold px-3 rounded-lg transition-colors"
         >
           Invite
         </button>
