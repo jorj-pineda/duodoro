@@ -10,6 +10,7 @@ const { ROOM, server } = vi.hoisted(() => ({
   server: {
     presence: null as string | null,
     presenceClearsLate: false,
+    switchAccount: (() => {}) as (id: string) => void,
     joins: [] as string[],
     handlers: new Map<string, ((...args: unknown[]) => void)[]>(),
   },
@@ -52,6 +53,7 @@ vi.mock("@/hooks/useAuth", async () => {
     useAuth: () => {
       const [appStep, setAppStep] = useState<AppStep>("home");
       const [profile, setProfile] = useState({ id: "user-1", username: "jorge", current_session_id: null } as Profile);
+      server.switchAccount = (id) => setProfile((current) => ({ ...current, id, current_session_id: null }));
       const refreshProfilePresence = useCallback(async () => {
         const current_session_id = server.presence;
         setProfile((current) => ({ ...current, current_session_id }));
@@ -155,6 +157,18 @@ describe("DuoTimer room navigation", () => {
     expect(await screen.findByRole("button", { name: "Return to dashboard" })).toBeInTheDocument();
     await act(async () => fire("session_error", { message: "Session not found" }));
     expect(await screen.findByRole("button", { name: "Focus" })).toBeInTheDocument();
+    expect(server.joins).toEqual([ROOM]);
+  });
+
+  it("resumes a room for the next account even if the last one left it", async () => {
+    await openConnectedHome();
+    await click("Focus");
+    await click("Leave room");
+    await screen.findByRole("button", { name: "Focus" });
+    server.presence = ROOM;
+    await act(async () => server.switchAccount("user-2"));
+    act(() => fire("connect"));
+    expect(await screen.findByRole("button", { name: "Return to dashboard" })).toBeInTheDocument();
     expect(server.joins).toEqual([ROOM]);
   });
 });
