@@ -209,6 +209,18 @@ describe("useOnlineFriends read integrity", () => {
       expect(checks()).toHaveLength(1);
     });
 
+    it("asks once after a reconnect, however often the friend list reloaded before it", async () => {
+      const { rerender } = await checked();
+      act(() => checks()[0].respond!([]));
+      socket.connected = false;
+      rerender({ state: "reconnecting" });
+      for (let reload = 0; reload < 3; reload++) await act(async () => { await fake.realtimeHandlers[0](); });
+      expect(checks()).toHaveLength(1);
+      socket.connected = true;
+      rerender({ state: "connected" });
+      expect(checks()).toHaveLength(2);
+    });
+
     // Checks share a budget with invites, so a lasting failure must not spend it.
     it("asks less and less often while the server keeps failing", async () => {
       await checked();
