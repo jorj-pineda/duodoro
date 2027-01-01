@@ -1457,7 +1457,11 @@ describe("useGameSession connection lifecycle", () => {
       expect(firstRequestId).toEqual(expect.any(Number));
 
       act(() => result.current.leaveSession());
-      await invite(result, ["friend-2"]);
+      await act(async () => {
+        const sending = result.current.sendInvite("friend-2", DEFAULT_AVATAR);
+        fakeSocket.emitted.at(-1)!.callback!(["friend-2"]);
+        await sending;
+      });
       const secondRequestId = (fakeSocket.emitted.findLast(({ ev }) => ev === "create_session")?.payload as { requestId?: number })?.requestId;
       expect(secondRequestId).toBeGreaterThan(firstRequestId!);
 

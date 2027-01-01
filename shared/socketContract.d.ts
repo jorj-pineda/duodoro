@@ -74,6 +74,7 @@ export interface SyncPayload {
   players: Record<string, PlayerData>;
   playerCount: number;
   sessionId: string;
+  requestId?: number;
 }
 
 export interface PhaseChangePayload {
@@ -137,6 +138,7 @@ export interface ClientToServerEvents {
     pet?: PetType | null;
     petName?: string | null;
     petAccessory?: PetAccessory | null;
+    requestId?: number;
   }) => void;
   create_share_invite: (
     payload: { sessionId: string },
@@ -150,6 +152,7 @@ export interface ClientToServerEvents {
     pet?: PetType | null;
     petName?: string | null;
     petAccessory?: PetAccessory | null;
+    requestId?: number;
   }) => void;
   start_session: (payload: {
     sessionId: string;
@@ -173,7 +176,7 @@ export interface ServerToClientEvents {
   room_reaction: (payload: RoomReaction) => void;
   intentions_changed: (payload: { sessionId: string; intentions: SessionIntentions; recap: RoundRecap | null }) => void;
   companion_progress: (payload: { sessionId: string; focusSeconds: number | null; grewTo: PetStage | null }) => void;
-  session_created: (payload: { sessionId: string }) => void;
+  session_created: (payload: { sessionId: string; requestId?: number }) => void;
   // `refused` names the room change this error answers. Without it, the error
   // is a notice about something else, or comes from an older server.
   session_error: (payload: { message: string; refused?: "create_session" | "join_session" }) => void;

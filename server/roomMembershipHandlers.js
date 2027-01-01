@@ -70,7 +70,7 @@ function registerRoomMembershipHandlers({
       refuse('create_session', 'Invalid avatar');
       return;
     }
-    const { avatar, displayName, pet, petName, petAccessory } = parsed.value;
+    const { avatar, displayName, pet, petName, petAccessory, requestId } = parsed.value;
     const safeWorld = currentWorld();
 
     const prevSession = socketToSession[socket.id];
@@ -105,8 +105,11 @@ function registerRoomMembershipHandlers({
       world: safeWorld,
     });
 
-    socket.emit('session_created', { sessionId });
-    socket.emit('sync_state', buildSyncPayload(session, socket.id));
+    socket.emit('session_created', requestId ? { sessionId, requestId } : { sessionId });
+    socket.emit(
+      'sync_state',
+      requestId ? { ...buildSyncPayload(session, socket.id), requestId } : buildSyncPayload(session, socket.id),
+    );
   });
 
   // create_share_invite: { sessionId }, acknowledgement: { ok, token, expiresAt }
@@ -184,6 +187,7 @@ function registerRoomMembershipHandlers({
       pet,
       petName,
       petAccessory,
+      requestId,
     } = parsed.value;
 
     let session;
@@ -312,7 +316,10 @@ function registerRoomMembershipHandlers({
         petStage,
         petAccessory: session.players[socket.id].petAccessory,
       });
-      socket.emit('sync_state', buildSyncPayload(session, socket.id));
+      socket.emit(
+        'sync_state',
+        requestId ? { ...buildSyncPayload(session, socket.id), requestId } : buildSyncPayload(session, socket.id),
+      );
     } finally {
       if (releasePlayerSlot(session, userId, slot)) settleShareInvite(session, userId);
     }
