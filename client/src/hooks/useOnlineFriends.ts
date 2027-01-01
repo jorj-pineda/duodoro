@@ -18,7 +18,9 @@ type FriendshipRow = {
   addressee: Profile | null;
 };
 
-const RECHECK_MS = 15_000;
+// Invites spend the same request budget, so a lasting failure is asked about less often.
+const FIRST_RECHECK_MS = 15_000;
+const LAST_RECHECK_MS = 5 * 60_000;
 
 export function useOnlineFriends(
   userId: string,
@@ -99,12 +101,15 @@ export function useOnlineFriends(
 
     const friendIds = friends.map((f) => f.id);
     let recheck: number | undefined;
+    let wait = FIRST_RECHECK_MS;
     let closed = false;
     const check = () => {
       socket.emit("get_online_friends", { friendIds }, (online, unknown) => {
-        if (!unknown) setOnlineFriendIds(new Set(online));
+        if (closed) return;
+        if (!unknown) { setOnlineFriendIds(new Set(online)); return; }
         // Keep what we knew, and ask again later: the server may be busy.
-        else if (!closed) recheck = window.setTimeout(check, RECHECK_MS);
+        recheck = window.setTimeout(check, wait);
+        wait = Math.min(wait * 2, LAST_RECHECK_MS);
       });
     };
     check();
