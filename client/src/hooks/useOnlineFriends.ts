@@ -18,6 +18,8 @@ type FriendshipRow = {
   addressee: Profile | null;
 };
 
+const RECHECK_MS = 15_000;
+
 export function useOnlineFriends(
   userId: string,
   socketRef: { current: DuodoroSocket | null },
@@ -96,9 +98,16 @@ export function useOnlineFriends(
     if (!socket || friends.length === 0) return;
 
     const friendIds = friends.map((f) => f.id);
-    socket.emit("get_online_friends", { friendIds }, (online) => {
-      setOnlineFriendIds(new Set(online));
-    });
+    let recheck: number | undefined;
+    let closed = false;
+    const check = () => {
+      socket.emit("get_online_friends", { friendIds }, (online, unknown) => {
+        if (!unknown) setOnlineFriendIds(new Set(online));
+        // Keep what we knew, and ask again later: the server may be busy.
+        else if (!closed) recheck = window.setTimeout(check, RECHECK_MS);
+      });
+    };
+    check();
 
     const handlePresence = ({ userId, online }: PresenceUpdate) => {
       setOnlineFriendIds((prev) => {
@@ -111,6 +120,8 @@ export function useOnlineFriends(
 
     socket.on("presence_update", handlePresence);
     return () => {
+      closed = true;
+      window.clearTimeout(recheck);
       socket.off("presence_update", handlePresence);
     };
   }, [socketRef, friends, connectionState]);
