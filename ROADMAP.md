@@ -341,6 +341,13 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **29. Leaving during setup drops late room events and pending invites** —
+      Clicking Leave while “Setting up…” was in flight could still process an
+      already-sent `session_created` or `sync_state`, reviving the left room on
+      Home and firing a pending `send_invite` that the server rejected.
+      `useGameSession` now clears `pendingOutboundInvite` on leave or join and
+      ignores late room events until the user opens or joins another room. See
+      `useGameSession.test.tsx` and `DuoTimer.test.tsx`.
 - [x] **28. Refused New session keeps the current room** — Pressing “New
       session” used to leave the current room before asking for another, so a
       rate-limited or busy server dropped the user on Home with no room. It now
