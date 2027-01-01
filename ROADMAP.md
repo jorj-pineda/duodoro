@@ -341,6 +341,10 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **31. Friend statuses work with more than 100 friends** — The server
+      refused to check more than 100 friends at once, so someone with 101 saw all
+      of them as offline. It now accepts 1,000, which is also the most the app
+      loads. See `abuseAdmission.test.js`.
 - [x] **30. A failed check does not turn friends offline** — When the server could
       not check who is online, the friends lists showed everyone as offline until
       something else asked again. `useOnlineFriends` now keeps what it knew and
