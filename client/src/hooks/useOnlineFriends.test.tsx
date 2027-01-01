@@ -53,6 +53,7 @@ function createFakeSocket() {
   const handlers = new Map<string, ((...args: unknown[]) => void)[]>();
   const emitted: { event: string; payload: unknown; respond?: Respond }[] = [];
   return {
+    connected: true,
     emitted,
     emit: vi.fn((event: string, payload?: unknown, respond?: Respond) => {
       emitted.push({ event, payload, respond });
@@ -156,12 +157,13 @@ describe("useOnlineFriends read integrity", () => {
         error: null,
       });
       socketRef.current = socket;
+      vi.useFakeTimers();
       const view = renderHook(
         ({ state }: { state: ConnectionState }) => useOnlineFriends("me", socketRef, state),
         { initialProps: { state: "connected" as ConnectionState } },
       );
-      await waitFor(() => expect(checks()).toHaveLength(1));
-      vi.useFakeTimers();
+      await act(async () => {});
+      expect(checks()).toHaveLength(1);
       return view;
     }
     afterEach(() => { vi.useRealTimers(); });
@@ -187,6 +189,24 @@ describe("useOnlineFriends read integrity", () => {
       expect([...result.current.onlineFriendIds]).toEqual(["friend-1"]);
       act(() => vi.advanceTimersByTime(60_000));
       expect(checks()).toHaveLength(2);
+    });
+
+    it("asks again when no answer comes, and still accepts a late one", async () => {
+      const { result } = await checked();
+      act(() => vi.advanceTimersByTime(15_000));
+      expect(checks()).toHaveLength(2);
+      act(() => checks()[0].respond!(["friend-1"]));
+      expect([...result.current.onlineFriendIds]).toEqual(["friend-1"]);
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(checks()).toHaveLength(2);
+    });
+
+    // Socket.IO would hold them all and send them at once. Reconnecting asks anyway.
+    it("does not pile up checks while disconnected", async () => {
+      await checked();
+      socket.connected = false;
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(checks()).toHaveLength(1);
     });
 
     // Checks share a budget with invites, so a lasting failure must not spend it.
