@@ -159,7 +159,7 @@ export function useGameSession(profile: Profile | null) {
   // is nothing to rejoin, so a request lost with its connection is sent again.
   // A queued one is still held by Socket.IO, which delivers it by itself.
   const pendingRoomRequestRef = useRef<
-    (RoomRequest & { delivery: "queued" | "sent" | "lost" }) | null
+    (RoomRequest & { delivery: "queued" | "sent" | "lost"; reconnected?: boolean }) | null
   >(null);
 
   // ── Resume-sync snapshot ────────────────────────────────────────────────
@@ -244,7 +244,10 @@ export function useGameSession(profile: Profile | null) {
     socket.on("connect", () => {
       const pending = pendingRoomRequestRef.current;
       if (pending?.delivery !== "lost") return;
-      if (pending.event === "create_session") socket.emit("create_session", pending.payload);
+      if (pending.event === "create_session") {
+        pending.reconnected = true;
+        socket.emit("create_session", pending.payload);
+      }
       // Once there is a room, the link has worked or the rejoin runs instead.
       else if (!sessionIdRef.current) socket.emit("join_session", pending.payload);
     });
@@ -253,6 +256,9 @@ export function useGameSession(profile: Profile | null) {
       "session_created",
       ({ sessionId: sid }) => {
         pendingRoomRequestRef.current = null;
+        previousSessionIdRef.current = "";
+        setResumeSessionId(null);
+        sessionIdRef.current = sid;
         setSessionId(sid);
         const target = pendingOutboundInvite.current;
         if (target) {
@@ -269,30 +275,44 @@ export function useGameSession(profile: Profile | null) {
     socket.on("session_error", ({ message, refused }) => {
       console.error("Session error:", message);
       // DuoTimer returns Home on any error without a room, so stop asking.
+      const pendingRequest = pendingRoomRequestRef.current;
       pendingRoomRequestRef.current = null;
+      const createRefused =
+        refused === "create_session" &&
+        pendingRequest?.event === "create_session";
+      if (createRefused) pendingOutboundInvite.current = null;
       setSessionError({ message });
-      // When a join is refused, restore the room the socket was already in, or
-      // clear the optimistic id when there was no previous room, so the UI never
-      // sits in a session the server refused. Other errors change nothing.
+      // When a join or create is refused, restore the room the socket was
+      // already in, or clear the optimistic id when there was no previous room,
+      // so the UI never sits in a session the server refused. Other errors
+      // change nothing.
+      const serverRestarted =
+        message === "Room ended during a server restart. Check History for your focus time.";
       const roomIsOver =
+        serverRestarted ||
         message === "Session not found" ||
-        message === "Room ended during a server restart. Check History for your focus time." ||
         message === "This session is private" ||
         message === "Session is full" ||
         message === "Invite link is invalid or expired";
-      if (roomIsOver || refused === "join_session") {
+      if (roomIsOver || refused === "join_session" || createRefused) {
         // Nothing pending means the connection hook was rejoining this room.
         const target = pendingJoinSessionIdRef.current || sessionIdRef.current;
         const returning = !pendingJoinSessionIdRef.current || pendingJoinIsReturnRef.current;
         const previousSessionId = previousSessionIdRef.current;
         previousSessionIdRef.current = "";
         pendingJoinSessionIdRef.current = "";
-        if (previousSessionId) {
-          setSessionId(previousSessionId);
-          socket.emit("request_sync");
-          return;
-        }
-        if (target === SHARE_JOIN_PENDING) {
+        if (previousSessionId && !serverRestarted) {
+          if (refused === "create_session" && pendingRequest?.reconnected) {
+            setResumeSessionId(previousSessionId);
+          } else {
+            sessionIdRef.current = previousSessionId;
+            setSessionId(previousSessionId);
+            socket.emit("request_sync");
+            return;
+          }
+        } else if (refused === "create_session") {
+          // Keep any held room: creating a new room failed, not the held one.
+        } else if (target === SHARE_JOIN_PENDING) {
           // The link named some other room, so a saved room is still the user's.
         } else if (roomIsOver) {
           clearSavedRoom();
@@ -360,6 +380,12 @@ export function useGameSession(profile: Profile | null) {
     });
 
     socket.on("sync_state", (data: SyncPayload) => {
+      if (pendingRoomRequestRef.current?.event === "create_session") {
+        if (previousSessionIdRef.current && data.sessionId === previousSessionIdRef.current) {
+          return;
+        }
+        pendingRoomRequestRef.current = null;
+      }
       setReactions([]);
       setCompanionFocusSeconds(data.companionFocusSeconds ?? null);
       setCompanionGrewTo(null);
@@ -606,14 +632,34 @@ export function useGameSession(profile: Profile | null) {
   // ── Session actions ─────────────────────────────────────────────────────
   // Counts the user's own room changes, so slow work can tell it was overtaken.
   const roomMovesRef = useRef(0);
-  // Leave the current room first: this only opens one.
+  // The server leaves any current room after accepting create_session.
   const createSession = useCallback(
     (avatar: AvatarConfig, inviteUserId: string | null = null) => {
       const socket = socketRef.current;
       if (!socket) return;
+      if (pendingRoomRequestRef.current?.event === "create_session") return;
       roomMovesRef.current++;
       // Only this room may send the invite, never a later one.
       pendingOutboundInvite.current = inviteUserId;
+      previousSessionIdRef.current = sessionIdRef.current;
+      pendingJoinSessionIdRef.current = "";
+      pendingJoinIsReturnRef.current = false;
+      if (sessionIdRef.current) {
+        sessionIdRef.current = "";
+        setSessionId("");
+        setSessionStarted(false);
+        observedPhaseRef.current = "waiting";
+        breakStartRef.current = null;
+        setBreakExtension(null);
+        setCompletedRounds(0);
+        setRoundRecap(null);
+        setIntentions({ current: {}, next: {} });
+        setReactions([]);
+        setCompanionFocusSeconds(null);
+        setCompanionGrewTo(null);
+        setPhase("waiting");
+        setPlayers({});
+      }
       // Optimistic, so the scene doesn't flash forest while sync_state is in
       // flight. The server assigns the real one from the same clock and it
       // arrives moments later; the only way the two disagree is a create that

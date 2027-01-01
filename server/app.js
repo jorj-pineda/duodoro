@@ -663,6 +663,18 @@ function leaveSession(socket, sessionId) {
   finalizePlayerRemoval(sessionId, socket.id);
 }
 
+function leaveDisconnectedSessions(userId) {
+  if (!userId) return;
+  for (const [sessionId, session] of Object.entries(sessions)) {
+    for (const [socketId, player] of Object.entries(session.players)) {
+      if (player.userId === userId && player.disconnected) {
+        cancelPendingDisconnect(socketId);
+        finalizePlayerRemoval(sessionId, socketId);
+      }
+    }
+  }
+}
+
 // The new revision abandons any create or join still in flight, so the next one
 // is a fresh request rather than a repeat of it.
 function abandonRoomChange(socket) {
@@ -830,6 +842,7 @@ io.on('connection', (socket) => {
     socketToSession,
     getSession,
     leaveSession,
+    leaveDisconnectedSessions,
     canJoinSession,
     cancelPendingDisconnect,
     totalFocusSeconds,

@@ -5,8 +5,9 @@ import { DEFAULT_AVATAR } from "@/lib/avatarData";
 import type { Profile } from "@/lib/types";
 
 // The parts of the socket server and the profiles row this screen talks to.
-const { ROOM, server } = vi.hoisted(() => ({
+const { ROOM, ROOM_2, server } = vi.hoisted(() => ({
   ROOM: "11111111-1111-4111-8111-111111111111",
+  ROOM_2: "22222222-2222-4222-8222-222222222222",
   server: {
     presence: null as string | null,
     presenceClearsLate: false,
@@ -48,8 +49,9 @@ vi.mock("socket.io-client", () => ({
       if (event === "leave_session" || event === "create_session") server.moves.push(event);
       if (event === "join_session") server.joins.push(payload.sessionId);
       if (event === "create_session" && !server.losesCreate) {
-        server.presence = ROOM;
-        server.handlers.get("session_created")?.forEach((handler) => handler({ sessionId: ROOM }));
+        const nextRoom = server.presence === ROOM ? ROOM_2 : ROOM;
+        server.presence = nextRoom;
+        server.handlers.get("session_created")?.forEach((handler) => handler({ sessionId: nextRoom }));
       }
       if (event === "leave_session" && !server.presenceClearsLate) server.presence = null;
     },
@@ -290,7 +292,39 @@ describe("DuoTimer room navigation", () => {
     await click("New session");
     expect(await screen.findByRole("button", { name: "Leave room" })).toBeInTheDocument();
     expect(server.joins).toEqual([]);
-    expect(server.moves).toEqual(["leave_session", "create_session"]);
+    expect(server.moves).toEqual(["create_session"]);
+  });
+
+  it("keeps the current room when the server refuses New session", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await openConnectedHome();
+    await click("Focus");
+    await click("Return to dashboard");
+    server.moves = [];
+    server.losesCreate = true;
+    await click("New session");
+    await act(async () => fire("session_error", { message: "Too many requests, slow down", refused: "create_session" }));
+    expect(server.moves).toEqual(["create_session"]);
+    expect(screen.getByRole("alert")).toHaveTextContent("Too many requests, slow down");
+    expect(screen.getByRole("button", { name: "Leave room" })).toBeInTheDocument();
+  });
+
+  it("keeps the held room available on Home when the server refuses New session", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    server.presence = ROOM;
+    writeSavedRoom(ROOM, "user-1");
+    await openConnectedHome();
+    await screen.findByRole("button", { name: "Return to dashboard" });
+    await act(async () => fire("session_error", { message: "Server is busy. Try again shortly.", refused: "join_session" }));
+    server.joins = [];
+    server.moves = [];
+    server.losesCreate = true;
+    await click("New session");
+    await act(async () => fire("session_error", { message: "Too many requests, slow down", refused: "create_session" }));
+    expect(server.moves).toEqual(["create_session"]);
+    expect(screen.getByRole("alert")).toHaveTextContent("Too many requests, slow down");
+    expect(screen.getByRole("button", { name: "Return to session" })).toBeInTheDocument();
+    expect(server.joins).toEqual([]);
   });
 
   it("opens a new room instead of the held one, and does not go back to it later", async () => {

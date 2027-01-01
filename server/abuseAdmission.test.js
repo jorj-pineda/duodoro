@@ -621,6 +621,34 @@ describe('an interrupted join through an invite link', () => {
   });
 });
 
+it('releases a disconnected grace slot in the old room when a new room opens on reconnect', async () => {
+  const { url } = await boot({ supabase: database() });
+  const host = await client(url, 'host');
+  const guest = await client(url, 'guest');
+
+  const created = once(host, 'session_created');
+  host.emit('create_session', { avatar, displayName: 'Host' });
+  const { sessionId: oldRoom } = await created;
+  const { token } = await new Promise(resolve => host.emit('create_share_invite', { sessionId: oldRoom }, resolve));
+
+  const joined = once(guest, 'sync_state');
+  guest.emit('join_session', { shareToken: token, avatar, displayName: 'Guest' });
+  await joined;
+
+  const disconnected = once(host, 'player_disconnected');
+  const oldGuestId = guest.id;
+  guest.close();
+  expect(await disconnected).toEqual({ playerId: oldGuestId });
+
+  const reconnected = await client(url, 'guest');
+  const left = once(host, 'player_left');
+  const newCreated = once(reconnected, 'session_created');
+  reconnected.emit('create_session', { avatar, displayName: 'Guest' });
+  const { sessionId: newRoom } = await newCreated;
+  expect(newRoom).not.toBe(oldRoom);
+  expect(await left).toEqual({ playerId: oldGuestId });
+});
+
 it('limits repeated deletion requests across tabs and acknowledges the refusal', async () => {
   const { url } = await boot({ supabase: database() });
   const first = await client(url, 'same-owner');
