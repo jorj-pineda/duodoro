@@ -104,12 +104,14 @@ export function useOnlineFriends(
     let wait = FIRST_RECHECK_MS;
     let closed = false;
     const check = () => {
+      // Until the server can tell, keep what we knew and ask again later. This
+      // effect runs again on a reconnect, so do not queue checks before it.
+      recheck = window.setTimeout(() => { if (socket.connected) check(); }, wait);
+      wait = Math.min(wait * 2, LAST_RECHECK_MS);
       socket.emit("get_online_friends", { friendIds }, (online, unknown) => {
-        if (closed) return;
-        if (!unknown) { setOnlineFriendIds(new Set(online)); return; }
-        // Keep what we knew, and ask again later: the server may be busy.
-        recheck = window.setTimeout(check, wait);
-        wait = Math.min(wait * 2, LAST_RECHECK_MS);
+        if (closed || unknown) return;
+        window.clearTimeout(recheck);
+        setOnlineFriendIds(new Set(online));
       });
     };
     check();
