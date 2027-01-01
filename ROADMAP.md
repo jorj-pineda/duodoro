@@ -341,6 +341,10 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **33. Friend checks do not queue while disconnected** — Each reload of the
+      friend list while the connection was down queued another check, and they all
+      went out on reconnect. `useOnlineFriends` now waits for the reconnect and
+      asks once. See `useOnlineFriends.test.tsx`.
 - [x] **32. A friend check with no answer is asked again** — If the server never
       answered, the friend statuses waited for a reconnect or another change.
       `useOnlineFriends` now asks again as it does after a failed check (30). See
