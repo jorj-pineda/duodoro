@@ -341,6 +341,10 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **32. A friend check with no answer is asked again** — If the server never
+      answered, the friend statuses waited for a reconnect or another change.
+      `useOnlineFriends` now asks again as it does after a failed check (30). See
+      `useOnlineFriends.test.tsx`.
 - [x] **31. Friend statuses work with more than 100 friends** — The server
       refused to check more than 100 friends at once, so someone with 101 saw all
       of them as offline. It now accepts 1,000, which is also the most the app
