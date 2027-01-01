@@ -156,6 +156,38 @@ describe('room creation and share invites', () => {
     });
   });
 
+  it('echoes a valid requestId on session_created and sync_state for create and join', async () => {
+    const harness = setup();
+    await harness.handlers.get('create_session')({
+      avatar: AVATAR,
+      displayName: 'Host',
+      requestId: 7,
+    });
+
+    expect(harness.socket.emit).toHaveBeenCalledWith(
+      'session_created',
+      expect.objectContaining({ requestId: 7 }),
+    );
+    expect(harness.socket.emit).toHaveBeenCalledWith(
+      'sync_state',
+      expect.objectContaining({ requestId: 7 }),
+    );
+
+    const room = Object.values(harness.sessions)[0];
+    harness.socket.emit.mockClear();
+    await harness.handlers.get('join_session')({
+      sessionId: room.id,
+      avatar: AVATAR,
+      displayName: 'Host',
+      requestId: 9,
+    });
+
+    expect(harness.socket.emit).toHaveBeenCalledWith(
+      'sync_state',
+      expect.objectContaining({ sessionId: room.id, requestId: 9 }),
+    );
+  });
+
   it('only issues a share token to a participant while a seat is open', () => {
     const harness = setup();
     const session = roomWithHost();

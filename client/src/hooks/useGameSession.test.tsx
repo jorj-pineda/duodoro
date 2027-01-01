@@ -1449,6 +1449,41 @@ describe("useGameSession connection lifecycle", () => {
       expect(result.current.sessionId).toBe("room-2");
       expect(fakeSocket.emittedNames()).not.toContain("send_invite");
     });
+
+    it("ignores late session_created and sync_state from an abandoned create after starting another room", async () => {
+      const result = await connected();
+      await invite(result, ["friend-1"]);
+      const firstRequestId = (fakeSocket.emitted.findLast(({ ev }) => ev === "create_session")?.payload as { requestId?: number })?.requestId;
+      expect(firstRequestId).toEqual(expect.any(Number));
+
+      act(() => result.current.leaveSession());
+      await invite(result, ["friend-2"]);
+      const secondRequestId = (fakeSocket.emitted.findLast(({ ev }) => ev === "create_session")?.payload as { requestId?: number })?.requestId;
+      expect(secondRequestId).toBeGreaterThan(firstRequestId!);
+
+      act(() => {
+        fakeSocket.fire("session_created", { sessionId: "abandoned-room", requestId: firstRequestId });
+        fakeSocket.fire("sync_state", {
+          sessionId: "abandoned-room",
+          requestId: firstRequestId,
+          mode: "pomodoro",
+          phase: "waiting",
+          phaseStartTime: null,
+          focusDuration: 1500,
+          breakDuration: 300,
+          players: {},
+        });
+      });
+
+      expect(result.current.sessionId).toBe("");
+      expect(fakeSocket.emittedNames()).not.toContain("send_invite");
+
+      act(() => fakeSocket.fire("session_created", { sessionId: "new-room", requestId: secondRequestId }));
+      expect(result.current.sessionId).toBe("new-room");
+      expect(fakeSocket.emitted.find(({ ev }) => ev === "send_invite")).toMatchObject({
+        payload: { targetUserId: "friend-2", sessionId: "new-room" },
+      });
+    });
   });
 
   it("offers the room again when a busy server refuses the rejoin after a reconnect", async () => {
