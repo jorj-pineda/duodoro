@@ -1370,6 +1370,87 @@ describe("useGameSession connection lifecycle", () => {
     expect(result.current.resumeSessionId).toBeNull();
   });
 
+  describe("when leaving while a room is still opening", () => {
+    async function connected() {
+      const { result } = renderHook(() => useGameSession(profile));
+      await waitFor(() => expect(fakeSocket.listenerCount("connect")).toBeGreaterThan(0));
+      act(() => fakeSocket.connect());
+      return result;
+    }
+
+    it("ignores late session_created and sync_state and drops a pending invite", async () => {
+      const result = await connected();
+      await invite(result, ["friend-1"]);
+      expect(result.current.inviteSentName).toBe("friend-1");
+
+      act(() => result.current.leaveSession());
+      expect(result.current.inviteSentName).toBeNull();
+
+      act(() => {
+        fakeSocket.fire("session_created", { sessionId: "room-1" });
+        fakeSocket.fire("sync_state", {
+          sessionId: "room-1",
+          mode: "pomodoro",
+          phase: "waiting",
+          phaseStartTime: null,
+          focusDuration: 1500,
+          breakDuration: 300,
+          players: { "sock-1": { userId: profile.id, avatar: DEFAULT_AVATAR, displayName: "Jorge", pet: null } },
+        });
+      });
+
+      expect(result.current.sessionId).toBe("");
+      expect(result.current.playerCount).toBe(0);
+      expect(localStorage.getItem("duodoro:session")).toBeNull();
+      expect(fakeSocket.emittedNames()).not.toContain("send_invite");
+    });
+
+    it("ignores late sync_state after leaving an in-flight join", async () => {
+      const result = await connected();
+      act(() => result.current.joinShareInvite("link-token", DEFAULT_AVATAR));
+      act(() => result.current.leaveSession());
+
+      act(() => {
+        fakeSocket.fire("sync_state", {
+          sessionId: "room-1",
+          mode: "pomodoro",
+          phase: "waiting",
+          phaseStartTime: null,
+          focusDuration: 1500,
+          breakDuration: 300,
+          players: { "sock-1": { userId: profile.id, avatar: DEFAULT_AVATAR, displayName: "Jorge", pet: null } },
+        });
+      });
+
+      expect(result.current.sessionId).toBe("");
+      expect(result.current.playerCount).toBe(0);
+      expect(localStorage.getItem("duodoro:session")).toBeNull();
+    });
+
+    it("accepts a new room again once the user starts one after leaving", async () => {
+      const result = await connected();
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      act(() => result.current.leaveSession());
+      act(() => fakeSocket.fire("session_created", { sessionId: "room-1" }));
+      expect(result.current.sessionId).toBe("");
+
+      act(() => result.current.createSession(DEFAULT_AVATAR));
+      act(() => fakeSocket.fire("session_created", { sessionId: "room-2" }));
+      expect(result.current.sessionId).toBe("room-2");
+    });
+
+    it("ignores late session_created when the user switched to joining another room", async () => {
+      const result = await connected();
+      await invite(result, ["friend-1"]);
+      act(() => result.current.joinSession("room-2", DEFAULT_AVATAR));
+
+      act(() => fakeSocket.fire("session_created", { sessionId: "room-1" }));
+
+      expect(result.current.sessionId).toBe("room-2");
+      expect(fakeSocket.emittedNames()).not.toContain("send_invite");
+    });
+  });
+
   it("offers the room again when a busy server refuses the rejoin after a reconnect", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const { result } = renderHook(() => useGameSession(profile));
