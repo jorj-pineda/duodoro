@@ -40,7 +40,7 @@ describe('account and social payload parsers', () => {
     });
     expect(parseOnlineFriends({ friendIds: 'a' }).ok).toBe(false);
     expect(parseOnlineFriends({ friendIds: [null] }).ok).toBe(false);
-    expect(parseOnlineFriends({ friendIds: Array(101).fill('a') }).ok).toBe(false);
+    expect(parseOnlineFriends({ friendIds: Array(1001).fill('a') }).ok).toBe(false);
   });
 
   it('requires an invite target and normalizes untrusted presentation fields', () => {

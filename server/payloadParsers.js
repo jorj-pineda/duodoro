@@ -53,9 +53,13 @@ function parseDeleteAccount(payload) {
     : invalid('confirmation');
 }
 
+// As many friends as the app can load: max_rows in supabase/config.toml. That
+// many ids is about 39 KB, within the socket's 100 KB limit.
+const MAX_FRIEND_IDS = 1000;
+
 function parseOnlineFriends(payload) {
   const { friendIds } = payload;
-  if (!Array.isArray(friendIds) || friendIds.length > 100 ||
+  if (!Array.isArray(friendIds) || friendIds.length > MAX_FRIEND_IDS ||
       friendIds.some((id) => typeof id !== 'string')) {
     return invalid('friend_ids');
   }
