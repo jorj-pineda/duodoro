@@ -344,8 +344,9 @@ for exercising the deployed client → server → database flow.
 - [x] **30. A failed check does not turn friends offline** — When the server could
       not check who is online, the friends lists showed everyone as offline until
       something else asked again. `useOnlineFriends` now keeps what it knew and
-      asks again every 15 seconds until it gets an answer. Friends it has never
-      checked still show as offline until then. See `useOnlineFriends.test.tsx`.
+      asks again until it gets an answer, after 15 seconds and then less often.
+      Friends it has never checked still show as offline until then. See
+      `useOnlineFriends.test.tsx`.
 - [x] **29. Leaving during setup drops late room events and pending invites** —
       Clicking Leave while “Setting up…” was in flight could still process an
       already-sent `session_created` or `sync_state`, reviving the left room on
