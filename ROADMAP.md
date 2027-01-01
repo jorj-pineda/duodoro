@@ -344,9 +344,10 @@ for exercising the deployed client → server → database flow.
 - [x] **28. Refused New session keeps the current room** — Pressing “New
       session” used to leave the current room before asking for another, so a
       rate-limited or busy server dropped the user on Home with no room. It now
-      asks for the new room directly, letting the server leave the old one only
-      after accepting, and restores the current or held room if refused. See
-      `DuoTimer.test.tsx` and `useGameSession.test.tsx`.
+      asks for the new room directly, letting the server leave the old room (or
+      any disconnected grace slot) only after accepting, and restores the
+      current or held room if refused. See `DuoTimer.test.tsx`,
+      `useGameSession.test.tsx`, and `abuseAdmission.test.js`.
 - [x] **27. An unchecked friend is not called offline** — When the server could
       not read the friend list, or was too busy, it answered an invite's check with
       “nobody is online”, and the app said “Your friend may be offline”. It now
@@ -354,8 +355,8 @@ for exercising the deployed client → server → database flow.
       dots still show such friends as offline until the next check.
 - [x] **26. New session opens a new room** — With a room open, both buttons on
       Home did the same thing: “New session” went back to that room, like “Return
-      to session”. It now leaves the room and opens another, the same as Leave
-      room followed by Focus. See `new-session.spec.ts`.
+      to session”. It now opens a new room instead (updated in item 28 to keep
+      the old room if the server refuses). See `new-session.spec.ts`.
 - [x] **25. An invite link opens after a dropped connection** — A link sent just
       as the connection dropped was lost, and the friend stayed on “Setting up…”
       until they reloaded. `useGameSession` now sends it again on reconnect, the
