@@ -173,21 +173,42 @@ describe("useOnlineFriends read integrity", () => {
       rerender({ state: "connected" });
       answer([], true);
       expect([...result.current.onlineFriendIds]).toEqual(["friend-1"]);
+      act(() => vi.advanceTimersByTime(15_000));
       answer([]);
       expect([...result.current.onlineFriendIds]).toEqual([]);
     });
 
     it("asks again by itself until it gets an answer", async () => {
       const { result } = await checked();
-      for (const attempt of [2, 3]) {
-        answer([], true);
-        act(() => vi.advanceTimersByTime(15_000));
-        expect(checks()).toHaveLength(attempt);
-      }
+      answer([], true);
+      act(() => vi.advanceTimersByTime(15_000));
+      expect(checks()).toHaveLength(2);
       answer(["friend-1"]);
       expect([...result.current.onlineFriendIds]).toEqual(["friend-1"]);
       act(() => vi.advanceTimersByTime(60_000));
-      expect(checks()).toHaveLength(3);
+      expect(checks()).toHaveLength(2);
+    });
+
+    // Checks share a budget with invites, so a lasting failure must not spend it.
+    it("asks less and less often while the server keeps failing", async () => {
+      await checked();
+      const waits = [15, 30, 60, 120, 240, 300, 300];
+      waits.forEach((seconds, index) => {
+        answer([], true);
+        act(() => vi.advanceTimersByTime(seconds * 1000 - 1));
+        expect(checks()).toHaveLength(index + 1);
+        act(() => vi.advanceTimersByTime(1));
+        expect(checks()).toHaveLength(index + 2);
+      });
+    });
+
+    it("ignores an old answer that arrives after a newer one", async () => {
+      const { result, rerender } = await checked();
+      rerender({ state: "reconnecting" });
+      const [older, newer] = checks();
+      act(() => newer.respond!(["friend-1"]));
+      act(() => older.respond!([]));
+      expect([...result.current.onlineFriendIds]).toEqual(["friend-1"]);
     });
 
     it.each(["before", "after"])("stops asking when the list closes %s the answer", async (when) => {
