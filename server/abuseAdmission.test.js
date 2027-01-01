@@ -348,6 +348,14 @@ it.each([
   // The empty list keeps older clients working.
   expect(answer).toEqual([[], true]);
 });
+it.each([100, 101, 1000])('shows who is online to someone with %i friends', async count => {
+  const friends = Array.from({ length: count }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
+  const db = database(); db.rpc.mockImplementation(async name => ({ data: name === 'list_accepted_friend_ids' ? friends : 0, error: null }));
+  const { url } = await boot({ supabase: db });
+  await client(url, friends.at(-1)); const socket = await client(url, 'owner');
+  const answer = await new Promise(resolve => socket.emit('get_online_friends', { friendIds: friends }, (...args) => resolve(args)));
+  expect(answer).toEqual([[friends.at(-1)]]);
+});
 it('applies backpressure to new rounds while preserving Stop and exactly one recording for accepted focus', async () => {
   const db = database(), records = [], pending = []; let blocked = true;
   db.rpc.mockImplementation((name, payload) => {
