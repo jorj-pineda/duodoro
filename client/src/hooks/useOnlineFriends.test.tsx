@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Result = { data: unknown; error: unknown };
 
@@ -47,13 +47,15 @@ import type { DuodoroSocket } from "@/lib/socketContract";
 
 const socketRef: { current: DuodoroSocket | null } = { current: null };
 
+type Respond = (online: string[], unknown?: boolean) => void;
+
 function createFakeSocket() {
   const handlers = new Map<string, ((...args: unknown[]) => void)[]>();
-  const emitted: { event: string; payload: unknown }[] = [];
+  const emitted: { event: string; payload: unknown; respond?: Respond }[] = [];
   return {
     emitted,
-    emit: vi.fn((event: string, payload?: unknown) => {
-      emitted.push({ event, payload });
+    emit: vi.fn((event: string, payload?: unknown, respond?: Respond) => {
+      emitted.push({ event, payload, respond });
     }),
     on: (event: string, handler: (...args: unknown[]) => void) => {
       handlers.set(event, [...(handlers.get(event) ?? []), handler]);
@@ -62,7 +64,7 @@ function createFakeSocket() {
       handlers.set(event, (handlers.get(event) ?? []).filter((item) => item !== handler));
     },
   } as unknown as DuodoroSocket & {
-    emitted: { event: string; payload: unknown }[];
+    emitted: { event: string; payload: unknown; respond?: Respond }[];
   };
 }
 
@@ -142,5 +144,80 @@ describe("useOnlineFriends read integrity", () => {
     await waitFor(() =>
       expect(socket.emitted.some((entry) => entry.event === "get_online_friends")).toBe(true),
     );
+  });
+
+  describe("when the server could not check who is online", () => {
+    const checks = () => socket.emitted.filter(({ event }) => event === "get_online_friends");
+    const answer = (...reply: Parameters<Respond>) => act(() => checks().at(-1)!.respond!(...reply));
+
+    async function checked() {
+      fake.setResult({
+        data: [{ requester_id: "me", addressee_id: "friend-1", requester: { id: "me" }, addressee: { id: "friend-1" } }],
+        error: null,
+      });
+      socketRef.current = socket;
+      const view = renderHook(
+        ({ state }: { state: ConnectionState }) => useOnlineFriends("me", socketRef, state),
+        { initialProps: { state: "connected" as ConnectionState } },
+      );
+      await waitFor(() => expect(checks()).toHaveLength(1));
+      vi.useFakeTimers();
+      return view;
+    }
+    afterEach(() => { vi.useRealTimers(); });
+
+    it("keeps showing a friend it knew was online", async () => {
+      const { result, rerender } = await checked();
+      answer(["friend-1"]);
+      rerender({ state: "reconnecting" });
+      rerender({ state: "connected" });
+      answer([], true);
+      expect([...result.current.onlineFriendIds]).toEqual(["friend-1"]);
+      act(() => vi.advanceTimersByTime(15_000));
+      answer([]);
+      expect([...result.current.onlineFriendIds]).toEqual([]);
+    });
+
+    it("asks again by itself until it gets an answer", async () => {
+      const { result } = await checked();
+      answer([], true);
+      act(() => vi.advanceTimersByTime(15_000));
+      expect(checks()).toHaveLength(2);
+      answer(["friend-1"]);
+      expect([...result.current.onlineFriendIds]).toEqual(["friend-1"]);
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(checks()).toHaveLength(2);
+    });
+
+    // Checks share a budget with invites, so a lasting failure must not spend it.
+    it("asks less and less often while the server keeps failing", async () => {
+      await checked();
+      const waits = [15, 30, 60, 120, 240, 300, 300];
+      waits.forEach((seconds, index) => {
+        answer([], true);
+        act(() => vi.advanceTimersByTime(seconds * 1000 - 1));
+        expect(checks()).toHaveLength(index + 1);
+        act(() => vi.advanceTimersByTime(1));
+        expect(checks()).toHaveLength(index + 2);
+      });
+    });
+
+    it("ignores an old answer that arrives after a newer one", async () => {
+      const { result, rerender } = await checked();
+      rerender({ state: "reconnecting" });
+      const [older, newer] = checks();
+      act(() => newer.respond!(["friend-1"]));
+      act(() => older.respond!([]));
+      expect([...result.current.onlineFriendIds]).toEqual(["friend-1"]);
+    });
+
+    it.each(["before", "after"])("stops asking when the list closes %s the answer", async (when) => {
+      const { unmount } = await checked();
+      if (when === "before") unmount();
+      answer([], true);
+      unmount();
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(checks()).toHaveLength(1);
+    });
   });
 });

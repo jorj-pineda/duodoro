@@ -341,6 +341,12 @@ for exercising the deployed client → server → database flow.
 
 ## Next up (recommended order)
 
+- [x] **30. A failed check does not turn friends offline** — When the server could
+      not check who is online, the friends lists showed everyone as offline until
+      something else asked again. `useOnlineFriends` now keeps what it knew and
+      asks again until it gets an answer, after 15 seconds and then less often.
+      Friends it has never checked still show as offline until then. See
+      `useOnlineFriends.test.tsx`.
 - [x] **29. Leaving during setup drops late room events and pending invites** —
       Clicking Leave while “Setting up…” was in flight could still process an
       already-sent `session_created` or `sync_state`, reviving the left room on
@@ -361,8 +367,7 @@ for exercising the deployed client → server → database flow.
 - [x] **27. An unchecked friend is not called offline** — When the server could
       not read the friend list, or was too busy, it answered an invite's check with
       “nobody is online”, and the app said “Your friend may be offline”. It now
-      says it could not check, and the app asks the user to try again. The online
-      dots still show such friends as offline until the next check.
+      says it could not check, and the app asks the user to try again.
 - [x] **26. New session opens a new room** — With a room open, both buttons on
       Home did the same thing: “New session” went back to that room, like “Return
       to session”. It now opens a new room instead (updated in item 28 to keep

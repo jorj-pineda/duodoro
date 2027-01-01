@@ -18,6 +18,10 @@ type FriendshipRow = {
   addressee: Profile | null;
 };
 
+// Invites spend the same request budget, so a lasting failure is asked about less often.
+const FIRST_RECHECK_MS = 15_000;
+const LAST_RECHECK_MS = 5 * 60_000;
+
 export function useOnlineFriends(
   userId: string,
   socketRef: { current: DuodoroSocket | null },
@@ -96,9 +100,19 @@ export function useOnlineFriends(
     if (!socket || friends.length === 0) return;
 
     const friendIds = friends.map((f) => f.id);
-    socket.emit("get_online_friends", { friendIds }, (online) => {
-      setOnlineFriendIds(new Set(online));
-    });
+    let recheck: number | undefined;
+    let wait = FIRST_RECHECK_MS;
+    let closed = false;
+    const check = () => {
+      socket.emit("get_online_friends", { friendIds }, (online, unknown) => {
+        if (closed) return;
+        if (!unknown) { setOnlineFriendIds(new Set(online)); return; }
+        // Keep what we knew, and ask again later: the server may be busy.
+        recheck = window.setTimeout(check, wait);
+        wait = Math.min(wait * 2, LAST_RECHECK_MS);
+      });
+    };
+    check();
 
     const handlePresence = ({ userId, online }: PresenceUpdate) => {
       setOnlineFriendIds((prev) => {
@@ -111,6 +125,8 @@ export function useOnlineFriends(
 
     socket.on("presence_update", handlePresence);
     return () => {
+      closed = true;
+      window.clearTimeout(recheck);
       socket.off("presence_update", handlePresence);
     };
   }, [socketRef, friends, connectionState]);
