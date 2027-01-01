@@ -73,6 +73,10 @@ function parseSendInvite(payload) {
   });
 }
 
+function parseRequestId(value) {
+  return Number.isSafeInteger(value) && value >= 1 ? value : null;
+}
+
 function parseCreateSession(payload) {
   const avatar = parseAvatar(payload.avatar);
   if (!avatar) return invalid('avatar');
@@ -82,6 +86,7 @@ function parseCreateSession(payload) {
     pet: parsePet(payload.pet),
     petName: companionName(parsePet(payload.pet), payload.petName),
     petAccessory: parsePetAccessory(payload.petAccessory),
+    requestId: parseRequestId(payload.requestId),
   });
 }
 
@@ -113,6 +118,7 @@ function parseJoinSession(payload) {
     pet: parsePet(payload.pet),
     petName: companionName(parsePet(payload.pet), payload.petName),
     petAccessory: parsePetAccessory(payload.petAccessory),
+    requestId: parseRequestId(payload.requestId),
   });
 }
 

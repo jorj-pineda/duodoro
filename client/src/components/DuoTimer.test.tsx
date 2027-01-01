@@ -284,6 +284,52 @@ describe("DuoTimer room navigation", () => {
     expect(server.joins).toEqual([]);
   });
 
+  it("stays on plain Focus if a room confirms after Leave during setup", async () => {
+    server.losesCreate = true;
+    await openConnectedHome();
+    await click("Focus");
+    await click("Leave room");
+    await act(async () => {
+      fire("session_created", { sessionId: ROOM });
+      fire("sync_state", {
+        sessionId: ROOM,
+        mode: "pomodoro",
+        phase: "waiting",
+        phaseStartTime: null,
+        focusDuration: 1500,
+        breakDuration: 300,
+        players: {},
+      });
+    });
+    expect(screen.getByRole("button", { name: "Focus" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Return to session" })).not.toBeInTheDocument();
+  });
+
+  it("stays out of a room left during setup even while the profile still names it", async () => {
+    server.losesCreate = true;
+    server.presenceClearsLate = true;
+    await openConnectedHome();
+    await click("Focus");
+    // The server wrote presence before leave_session arrived, while session_created is still on the wire.
+    server.presence = ROOM;
+    await click("Leave room");
+    await act(async () => {
+      fire("session_created", { sessionId: ROOM });
+      fire("sync_state", {
+        sessionId: ROOM,
+        mode: "pomodoro",
+        phase: "waiting",
+        phaseStartTime: null,
+        focusDuration: 1500,
+        breakDuration: 300,
+        players: {},
+      });
+    });
+    expect(server.joins).toEqual([]);
+    expect(screen.getByRole("button", { name: "Focus" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Return to session" })).not.toBeInTheDocument();
+  });
+
   it("leaves the current room for a new one from New session", async () => {
     await openConnectedHome();
     await click("Focus");

@@ -84,10 +84,11 @@ function DuoTimerContent() {
   const [goalDraft, setGoalDraft] = useState<{ owner: string; text: string; revision?: string } | null>(null);
   const [draftAccount, setDraftAccount] = useState(auth.profile?.id);
   const [visitedRooms, setVisitedRooms] = useState<string[]>([]);
+  const [leftOnThisPage, setLeftOnThisPage] = useState(false);
   // A link for a friend who is offline. Nothing shows while its room opens, and
   // a ready link goes away with its room.
   const [inviteLink, setInviteLink] = useState<InviteLink | null>(null);
-  if (draftAccount !== auth.profile?.id) { setDraftAccount(auth.profile?.id); setGoalDraft(null); setVisitedRooms([]); setInviteLink(null); }
+  if (draftAccount !== auth.profile?.id) { setDraftAccount(auth.profile?.id); setGoalDraft(null); setVisitedRooms([]); setLeftOnThisPage(false); setInviteLink(null); }
   const [wrapScope, setWrapScope] = useState<{ owner: string; room: string } | null>(null);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [notesOpen, setNotesOpen] = useState(false);
@@ -132,7 +133,7 @@ function DuoTimerContent() {
   if (game.sessionId && !visitedRooms.includes(game.sessionId)) setVisitedRooms((rooms) => [...rooms, game.sessionId]);
   const profileRoomId = profile?.current_session_id ?? null;
   const resumableRoomId =
-    game.resumeSessionId || (profileRoomId && !visitedRooms.includes(profileRoomId) ? profileRoomId : null);
+    game.resumeSessionId || (!leftOnThisPage && profileRoomId && !visitedRooms.includes(profileRoomId) ? profileRoomId : null);
 
   const shortcutScreen = !!profile && (appStep === "home" || appStep === "game");
   const hasIntentionDraft = intentionEditing || Boolean(profile && goalDraft?.owner === profile.id);
@@ -221,6 +222,7 @@ function DuoTimerContent() {
 
   const handleLeaveSession = () => {
     replacedRoomRef.current = null;
+    setLeftOnThisPage(true);
     setGoalDraft(null);
     setWrapScope(null);
     setInviteLink(null);

@@ -76,8 +76,11 @@ describe('session entry payload parsers', () => {
         pet: null,
         petName: null,
         petAccessory: null,
+        requestId: null,
       },
     });
+    expect(parseCreateSession({ avatar: AVATAR, requestId: 4 }).value.requestId).toBe(4);
+    expect(parseCreateSession({ avatar: AVATAR, requestId: 0 }).value.requestId).toBeNull();
   });
 
   it.each([
@@ -104,6 +107,7 @@ describe('session entry payload parsers', () => {
         pet: null,
         petName: null,
         petAccessory: null,
+        requestId: null,
       },
     });
     expect(parseJoinSession({

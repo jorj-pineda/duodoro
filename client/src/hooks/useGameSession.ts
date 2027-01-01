@@ -161,6 +161,11 @@ export function useGameSession(profile: Profile | null) {
   const pendingRoomRequestRef = useRef<
     (RoomRequest & { delivery: "queued" | "sent" | "lost"; reconnected?: boolean }) | null
   >(null);
+  // Set on leaveSession so late in-flight room events from the abandoned room
+  // cannot revive it until the user starts or joins another room.
+  const leftRoomRef = useRef(false);
+  // Counts the user's own room changes, so slow work can tell it was overtaken.
+  const roomMovesRef = useRef(0);
 
   // ── Resume-sync snapshot ────────────────────────────────────────────────
   // Mirrors the current session membership so we can re-join after a mobile
@@ -200,10 +205,12 @@ export function useGameSession(profile: Profile | null) {
     setPlayers({});
   }
   useEffect(() => {
+    roomMovesRef.current++;
     previousSessionIdRef.current = "";
     pendingJoinSessionIdRef.current = "";
     pendingOutboundInvite.current = null;
     pendingRoomRequestRef.current = null;
+    leftRoomRef.current = false;
   }, [profile?.id]);
   useEffect(() => {
     if (sessionId && profile?.id) writeSavedRoom(sessionId, profile.id);
@@ -254,7 +261,9 @@ export function useGameSession(profile: Profile | null) {
 
     socket.on(
       "session_created",
-      ({ sessionId: sid }) => {
+      ({ sessionId: sid, requestId }) => {
+        if (leftRoomRef.current || pendingJoinSessionIdRef.current) return;
+        if (requestId !== undefined && requestId !== roomMovesRef.current) return;
         pendingRoomRequestRef.current = null;
         previousSessionIdRef.current = "";
         setResumeSessionId(null);
@@ -280,7 +289,10 @@ export function useGameSession(profile: Profile | null) {
       const createRefused =
         refused === "create_session" &&
         pendingRequest?.event === "create_session";
-      if (createRefused) pendingOutboundInvite.current = null;
+      if (createRefused) {
+        pendingOutboundInvite.current = null;
+        setInviteSentName(null);
+      }
       setSessionError({ message });
       // When a join or create is refused, restore the room the socket was
       // already in, or clear the optimistic id when there was no previous room,
@@ -380,6 +392,8 @@ export function useGameSession(profile: Profile | null) {
     });
 
     socket.on("sync_state", (data: SyncPayload) => {
+      if (leftRoomRef.current) return;
+      if (data.requestId !== undefined && data.requestId !== roomMovesRef.current) return;
       if (pendingRoomRequestRef.current?.event === "create_session") {
         if (previousSessionIdRef.current && data.sessionId === previousSessionIdRef.current) {
           return;
@@ -430,6 +444,7 @@ export function useGameSession(profile: Profile | null) {
     });
 
     socket.on("phase_change", (data: PhaseChangePayload) => {
+      if (leftRoomRef.current) return;
       if (observedPhaseRef.current === "focus" && data.phase === "celebration") {
         const userId = profileRef.current?.id;
         const sessionId = sessionIdRef.current;
@@ -474,6 +489,7 @@ export function useGameSession(profile: Profile | null) {
         petStage,
         petAccessory,
       }) => {
+        if (leftRoomRef.current) return;
         setPlayers((prev) => ({
           ...prev,
           [playerId]: {
@@ -630,15 +646,14 @@ export function useGameSession(profile: Profile | null) {
   }, []);
 
   // ── Session actions ─────────────────────────────────────────────────────
-  // Counts the user's own room changes, so slow work can tell it was overtaken.
-  const roomMovesRef = useRef(0);
   // The server leaves any current room after accepting create_session.
   const createSession = useCallback(
     (avatar: AvatarConfig, inviteUserId: string | null = null) => {
       const socket = socketRef.current;
       if (!socket) return;
       if (pendingRoomRequestRef.current?.event === "create_session") return;
-      roomMovesRef.current++;
+      leftRoomRef.current = false;
+      const requestId = ++roomMovesRef.current;
       // Only this room may send the invite, never a later one.
       pendingOutboundInvite.current = inviteUserId;
       previousSessionIdRef.current = sessionIdRef.current;
@@ -674,6 +689,7 @@ export function useGameSession(profile: Profile | null) {
         pet: myPetRef.current,
         petName: myPetNameRef.current,
         petAccessory: readPetAccessoryPreference(profileRef.current?.id),
+        requestId,
       };
       pendingRoomRequestRef.current = { event: "create_session", payload, delivery: "queued" };
       socket.emit("create_session", payload);
@@ -685,7 +701,9 @@ export function useGameSession(profile: Profile | null) {
     (sid: string, avatar: AvatarConfig) => {
       const socket = socketRef.current;
       if (!socket) return;
-      roomMovesRef.current++;
+      leftRoomRef.current = false;
+      const requestId = ++roomMovesRef.current;
+      pendingOutboundInvite.current = null;
       pendingRoomRequestRef.current = null;
       previousSessionIdRef.current = sessionIdRef.current;
       pendingJoinSessionIdRef.current = sid;
@@ -701,6 +719,7 @@ export function useGameSession(profile: Profile | null) {
         pet: myPetRef.current,
         petName: myPetNameRef.current,
         petAccessory: readPetAccessoryPreference(profileRef.current?.id),
+        requestId,
       });
     },
     [profile, resumeSessionId, socketRef],
@@ -710,7 +729,9 @@ export function useGameSession(profile: Profile | null) {
     (shareToken: string, avatar: AvatarConfig) => {
       const socket = socketRef.current;
       if (!socket) return;
-      roomMovesRef.current++;
+      leftRoomRef.current = false;
+      const requestId = ++roomMovesRef.current;
+      pendingOutboundInvite.current = null;
       previousSessionIdRef.current = sessionIdRef.current;
       pendingJoinSessionIdRef.current = SHARE_JOIN_PENDING;
       pendingJoinIsReturnRef.current = false;
@@ -724,6 +745,7 @@ export function useGameSession(profile: Profile | null) {
         pet: myPetRef.current,
         petName: myPetNameRef.current,
         petAccessory: readPetAccessoryPreference(profileRef.current?.id),
+        requestId,
       };
       pendingRoomRequestRef.current = { event: "join_session", payload, delivery: "queued" };
       socket.emit("join_session", payload);
@@ -766,8 +788,11 @@ export function useGameSession(profile: Profile | null) {
     notificationScopeRef.current.version++;
     const socket = socketRef.current;
     if (!socket) return;
+    leftRoomRef.current = true;
     roomMovesRef.current++;
+    pendingOutboundInvite.current = null;
     pendingRoomRequestRef.current = null;
+    setInviteSentName(null);
     socket.emit("leave_session", { sessionId });
     setSessionStarted(false);
     observedPhaseRef.current = "waiting";
