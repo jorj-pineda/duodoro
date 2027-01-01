@@ -30,6 +30,7 @@ function registerRoomMembershipHandlers({
   socketToSession,
   getSession,
   leaveSession,
+  leaveDisconnectedSessions = () => {},
   canJoinSession,
   cancelPendingDisconnect,
   totalFocusSeconds,
@@ -78,6 +79,7 @@ function registerRoomMembershipHandlers({
     const userId = socket.userId || null;
     const focusSeconds = await totalFocusSeconds(userId);
     if (isShuttingDown() || socket.connected === false || socket.membershipRevision !== revision) return;
+    if (userId) leaveDisconnectedSessions(userId);
     const session = createSessionState(safeWorld, socket.id);
     const sessionId = session.id;
     sessions[sessionId] = session;
